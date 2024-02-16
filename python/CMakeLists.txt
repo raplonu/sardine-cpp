@@ -1,24 +1,53 @@
-cmake_minimum_required(VERSION 3.18)
+cmake_minimum_required(VERSION 3.27)
 
-message(STATUS "sardine wrap - configuring")
+project(sardine-python LANGUAGES CXX)
 
-project(_sardine VERSION 0.1 LANGUAGES CXX)
-
-find_package(pybind11 REQUIRED)
-
-if (PYBIND11_PYTHON_VERSION)
-    message(STATUS "Python version: ${PYBIND11_PYTHON_VERSION}")
+# Warn if the user invokes CMake directly
+if (NOT SKBUILD)
+  message(WARNING "\
+  This CMake file is meant to be executed using 'scikit-build-core'.
+  Running it directly will almost certainly not produce the desired
+  result. If you are a user trying to install this package, use the
+  command below, which will install all necessary build dependencies,
+  compile the package in an isolated environment, and then install it.
+  =====================================================================
+   $ pip install .
+  =====================================================================
+  If you are a software developer, and this is your own package, then
+  it is usually much more efficient to install the build dependencies
+  in your environment once and use the following command that avoids
+  a costly creation of a new virtual environment at every compilation:
+  =====================================================================
+   $ pip install nanobind scikit-build-core[pyproject]
+   $ pip install --no-build-isolation -ve .
+  =====================================================================
+  You may optionally add -Ceditable.rebuild=true to auto-rebuild when
+  the package is imported. Otherwise, you need to rerun the above
+  after editing C++ files.")
 endif()
 
-pybind11_add_module(_sardine MODULE
+# in this configuration, pybind11 can't find the python interpreter by itself.
+find_package(Python 3.8
+  REQUIRED COMPONENTS Interpreter Development.Module
+  OPTIONAL_COMPONENTS Development.SABIModule)
+find_package(nanobind CONFIG REQUIRED)
+find_package(sardine REQUIRED)
+find_package(emu-python REQUIRED)
+
+nanobind_add_module(_sardine MODULE
     src/_sardine.cpp
-    src/json.cpp
-    src/ipc/json_shm.cpp
-    src/cast/url.cpp
+    src/managed.cpp
+    # src/json.cpp
+    # src/semaphore.cpp
+    # src/region/host.cpp
+    # src/region/device.cpp
 )
 
 target_include_directories(_sardine PUBLIC include)
 
-target_link_libraries(_sardine PRIVATE sardine)
+target_compile_features(_sardine PUBLIC cxx_std_20)
 
-install(TARGETS _sardine LIBRARY DESTINATION .)
+target_link_libraries(_sardine PRIVATE sardine::sardine emu::python)
+
+# Install the python module in the sardine python package.
+install(TARGETS _sardine LIBRARY DESTINATION sardine)

@@ -1,32 +1,57 @@
+default: install
 
-default: configure build run
+# Install sardine in conan cache and in pip
+install *args:
+    just cpp-install {{args}}
+    just python-install
 
-python_version := `python --version | cut -d' ' -f2 | cut -d'.' -f1,2`
+# Install sardine
+cpp-install *args:
+    conan create . -b missing {{args}}
 
-# install deps and configure project
-configure *args:
-	mkdir -p build
-	conan install . -if build --build=missing -pr:h=default -pr:b=default -o python_version={{python_version}} {{args}}
-	conan build -c . -bf build
+# Install sardine-python
+python-install *args:
+    pip install .  {{args}}
 
-configure_test *args: (configure "-o test=True " + args)
+# Install sardine in developer mode (editable) in conan and pip
+dev *args:
+    just cpp-dev {{args}}
+    just python-dev
 
-# Build project
-build:
-	cmake --build build
+cpp-dev *args:
+    conan editable add .
+    conan build . -b missing {{args}}
 
-# Run executable
-run:
-	build/sardine_main
+python-dev *args:
+    pip install --no-build-isolation -ve . {{args}}
 
-export PYTHONPATH := "build/python:$PYTHONPATH"
+build build_type="release":
+    just cpp-build {{build_type}}
+    just python-build
 
-python:
-	ipython -i -c "print(\"import _sardine\"); import _sardine"
+cpp-build build_type="release":
+    cmake --build --preset "conan-{{build_type}}"
 
-test:
-	build/test/sardine_test
+python-build:
+    pip install --no-build-isolation -Ceditable.rebuild=true -ve .
 
-# Clean
-clean:
-	rm -rf build/*
+# Run tests
+test build_type="release":
+    just cpp-test {{build_type}}
+
+cpp-test build_type="release":
+    ctest --preset conan-{{build_type}}
+
+# Register sardine as editable in conan
+@register:
+    conan editable add .
+
+# Unregister sardine as editable in conan
+@unregister:
+    conan editable remove .
+
+@clean:
+    just unregister
+    rm -rf						        \
+        build/*					        \
+        CMakeUserPresets.json

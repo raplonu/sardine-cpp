@@ -28,6 +28,9 @@ struct Centroider
 {
     int nvalid;
 
+    marlin::Value<float> scale;
+    marlin::Value<float> offset;
+
     Centroider(cuda::Context ctx, int nvalid) : nvalid(nvalid)
     {
         ctx.log("toto");
@@ -35,7 +38,16 @@ struct Centroider
 
     ~Centroider() = default;
 
-    void process(cuda::Context ctx, float scale)
+    void process(cuda::Context ctx, const float* input, float* output, const float* aux)
+    {
+        ctx.log(fmt::format("toto: {}\n", scale));
+    }
+    void process(cuda::Context ctx, const float* input, float* output)
+    {
+        ctx.log(fmt::format("toto: {}\n", scale));
+    }
+    // or
+    void process(cuda::Context ctx, const float* input, float* output, std::optional<const float*> aux)
     {
         ctx.log(fmt::format("toto: {}\n", scale));
     }
@@ -65,9 +77,33 @@ SARDINE_REGISTER(m)
                });
 
     // Register class for both ipc and python.
-    sa::Class<Centroider>(m, "Centroider")
+    marlin::Class<Centroider>(m, "Centroider")
         // .def(sa::init<int>())
         .def("process", &Centroider::process)
+        .def_factory("process", [](cuda::Context ctx, Map &map) {
+            if (map.contains("aux"))
+                return [ // create a persistent state for the task.
+                        i   = marlin::Input(map["input"], ctx)
+                      , o   = marlin::Output(map["output"], ctx)
+                      , aux = marlin::Input(map["aux"], ctx)
+                ](Centroider &c, cuda::Context ctx) {
+                    i.recv(ctx);
+                    o.recv(ctx); // check if output point to the last version of the data.
+                    aux.recv();
+                    c.process(ctx, i.data(), o.data(), aux.data());
+                    o.send(ctx);
+                };
+            else
+                return [ // create a persistent state for the task.
+                        i   = marlin::Input(map["input"], ctx)
+                      , o   = marlin::Output(map["output"], ctx)
+                ](Centroider &c, cuda::Context ctx) {
+                    i.recv(ctx);
+                    o.recv(ctx); // check if output point to the last version of the data.
+                    c.process(ctx, i.data(), o.data());
+                    o.send(ctx );
+                };
+        })
         .def_readwrite("nvalid", &Centroider::nvalid);
 }
 

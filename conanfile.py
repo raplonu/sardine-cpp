@@ -1,61 +1,51 @@
-from conans import ConanFile
-from conan.tools.cmake import CMake, CMakeToolchain
+from conan import ConanFile
+from conan.tools.cmake import CMake, cmake_layout
 
 class sardineConan(ConanFile):
     name = 'sardine'
-    version = '0.1.0'
+    version = '1.0.0'
     license = ''
 
+    exports_sources = 'CMakeLists.txt', 'include/*', 'src/*', 'test/*'
+
     settings = 'os', 'compiler', 'build_type', 'arch'
-    generators = 'CMakeDeps'
 
     options = {
         'fPIC'          : [True, False],
         'shared'        : [True, False],
-        'test'          : [True, False],
-        # 'python'        : [True, False],
-        'python_version': 'ANY',
     }
 
     default_options = {
-        'fPIC'          : True,
-        'shared'        : False,
-        'test'       : False,
-        # 'emu:cuda'   : True
+        'fPIC'         : True,
+        'shared'       : False,
+        # 'emu/*:cuda'   : True,
     }
 
-    requires = [
-        'emu/0.2.0@cosmic/stable',
-        'fmt/9.1.0',
-        'jsoncons/0.169.0',
-        # 'taskflow/3.4.0',
-        'pybind11/2.10.1',
-        # 'half/2.1.0@cosmic/stable',
-        'boost/1.81.0',
-        'TE/latest'
-    ]
-
     def requirements(self):
-        if self.options.test:
-            self.requires('gtest/1.12.1', private=True)
+        self.requires('emu/1.0.0', transitive_headers=True)
+        self.requires('fmt/10.0.0', transitive_headers=True)
+        self.requires('boost/1.82.0', transitive_headers=True)
+        self.requires('jsoncons/0.170.2.a', transitive_headers=True)
+        # self.requires('capnproto/1.0.1', transitive_headers=True)
 
-    def generate(self):
-        cmake = CMakeToolchain(self)
+        self.test_requires('gtest/1.13.0')
 
-        cmake.variables['sardine_build_test'] = self.options.test
+    def layout(self):
+        cmake_layout(self)
 
-        cmake.variables['PYBIND11_PYTHON_VERSION'] = self.options.python_version
-
-        cmake.generate()
+    generators = 'CMakeDeps', 'CMakeToolchain'
 
     def build(self):
         cmake = CMake(self)
 
-        if self.should_configure:
-            cmake.configure()
+        cmake.configure()
+        cmake.build()
 
-        if self.should_build:
-            cmake.build()
+        cmake.test()
 
-        if self.should_test and self.options.test:
-            cmake.test()
+    def package(self):
+        cmake = CMake(self)
+        cmake.install()
+
+    def package_info(self):
+        self.cpp_info.libs = ['sardine']

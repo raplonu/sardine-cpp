@@ -1,16 +1,18 @@
 cmake_minimum_required(VERSION 3.18)
 
+enable_testing()
+
 find_package(GTest REQUIRED)
+include(GoogleTest)
 
-add_executable(sardine_test
-    src/test.cpp
+add_executable(sardinetest
+    src/main.cpp
+    src/managed_test.cpp
+    src/box_test.cpp
+    src/producer_consumer_test.cpp
 )
 
-target_link_libraries(sardine_test PRIVATE
-    GTest::gtest GTest::gtest_main sardine
-)
+target_include_directories(sardinetest PRIVATE include)
 
-add_test(NAME sardine_test
-    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/test
-    COMMAND sardine_test
-)
+target_link_libraries(sardinetest PRIVATE GTest::gtest sardine)
+gtest_discover_tests(sardinetest)

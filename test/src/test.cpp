@@ -1,7 +1,5 @@
 #include <gtest/gtest.h>
 
-#include <sardine/sardine.h>
-
 
 namespace
 {

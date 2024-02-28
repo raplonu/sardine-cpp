@@ -32,6 +32,7 @@ namespace detail
 } // namespace detail
 
     emu::optional<url> url_of(json_t json);
+
     template<can_handle_type T>
     result<T> from_url(url_view u) {
         return detail::from_url(u)

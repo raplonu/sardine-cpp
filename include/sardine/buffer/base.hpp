@@ -23,20 +23,8 @@ namespace sardine
      */
     using map_t = json_t;
 
-namespace cpts
+namespace buffer
 {
-
-    template<typename T>
-    concept view = emu::cpts::span<T>
-                or emu::cpts::mdspan<T>
-                or emu::cuda::cpts::span<T>
-                or emu::cuda::cpts::mdspan<T>;
-
-    template<typename T>
-    concept mdview = emu::cpts::mdspan<T>
-                  or emu::cuda::cpts::mdspan<T>;
-
-} // namespace cpts
 
 namespace detail
 {
@@ -45,14 +33,14 @@ namespace detail
     struct adaptor_type {
         using value_type = T;
         using proxy_type = T;
-        using return_type = T&;
+        using interface_type = T&;
     };
 
     template <cpts::view V>
     struct adaptor_type< V > {
         using value_type = typename V::value_type;
         using proxy_type = std::span<value_type>;
-        using return_type = V;
+        using interface_type = V;
     };
 
 } // namespace detail
@@ -67,10 +55,72 @@ namespace detail
 
     /// Type returned by producer and consumer.
     template<typename T>
-    using return_type = typename detail::adaptor_type<T>::return_type;
+    using interface_type = typename detail::adaptor_type<T>::interface_type;
 
-namespace buffer
+namespace interface
 {
+
+    struct buffer
+    {
+        virtual ~buffer() = default;
+
+        virtual span_b view() = 0;
+        virtual sardine::url url() = 0;
+    };
+
+    template <typename Ctx>
+    struct producer
+    {
+        virtual ~producer() = default;
+
+        virtual span_b view() = 0;
+        virtual void   send(Ctx&) = 0;
+        virtual void   revert() = 0;
+
+        virtual sardine::url url() = 0;
+    };
+
+    template <typename Ctx>
+    struct consumer
+    {
+        virtual ~consumer() = default;
+
+        virtual span_b view() = 0;
+        virtual void   recv(Ctx&) = 0;
+        virtual void   revert() = 0;
+
+        virtual sardine::url url() = 0;
+    };
+
+} // namespace interface
+
+} // namespace buffer
+
+    template<typename Ctx>
+    using s_producer = std::shared_ptr< buffer::interface::producer<Ctx> >;
+
+    template<typename Ctx>
+    using s_consumer = std::shared_ptr< buffer::interface::consumer<Ctx> >;
+
+namespace buffer::interface
+{
+
+    template<typename Ctx>
+    struct factory : sardine::interface::md_descriptor
+    {
+        virtual ~factory() = default;
+
+        //Note: factory cannot guarantee that the producer and consumer are always available.
+        // Some factories may be read-only, some may be write-only (unlikely).
+
+        virtual result< s_producer<Ctx> > create_producer() = 0;
+        virtual result< s_consumer<Ctx> > create_consumer() = 0;
+    };
+
+} // namespace buffer::interface
+
+    template<typename Ctx>
+    using s_factory = std::shared_ptr< buffer::interface::factory<Ctx> >;
 
     template<typename T>
     struct storage
@@ -113,70 +163,21 @@ namespace buffer
         }
     };
 
-namespace interface
-{
-
-    template <typename Ctx>
-    struct producer
-    {
-        virtual ~producer() = default;
-
-        virtual span_b view() = 0;
-        virtual void   send(Ctx&) = 0;
-        virtual void   revert() = 0;
-    };
-
-    template <typename Ctx>
-    struct consumer
-    {
-        virtual ~consumer() = default;
-
-        virtual span_b view() = 0;
-        virtual void   recv(Ctx&) = 0;
-        virtual void   revert() = 0;
-    };
-
-} // namespace interface
-
-} // namespace buffer
-
-    template<typename Ctx>
-    using s_producer = std::shared_ptr< buffer::interface::producer<Ctx> >;
-
-    template<typename Ctx>
-    using s_consumer = std::shared_ptr< buffer::interface::consumer<Ctx> >;
-
-namespace buffer::interface
-{
-
-    template<typename Ctx>
-    struct factory : sardine::interface::md_descriptor
-    {
-        virtual ~factory() = default;
-
-        //Note: factory cannot guarantee that the producer and consumer are always available.
-        // Some factories may be read-only, some may be write-only (unlikely).
-
-        virtual result< s_producer<Ctx> > create_producer() = 0;
-        virtual result< s_consumer<Ctx> > create_consumer() = 0;
-    };
-
-} // namespace buffer::interface
-
-    template<typename Ctx>
-    using s_factory = std::shared_ptr< buffer::interface::factory<Ctx> >;
-
     template<typename T>
     struct box
     {
+        using interface_t = buffer::interface_type<T>;
+
         s_producer<host_ctx> prod_impl;
         s_consumer<host_ctx> cons_impl;
 
         // accessor may be empty if the T is not a mdspan.
         [[no_unique_address]] sardine::accessor<T> accessor;
         // storage may be empty if the T is not a view.
-        [[no_unique_address]] buffer::storage<T> storage;
+        [[no_unique_address]] sardine::storage<T> storage;
         T value;
+
+        box(interface_t view);
 
         box(
             s_producer<host_ctx> p_impl,
@@ -205,47 +206,55 @@ namespace buffer::interface
             cons_impl->revert();
         }
 
+        sardine::url url() const { return cons_impl->url(); }
+
         static auto open(url_view u, map_t parameter = map_t()) -> result<box>;
-        static auto open(json_t json, map_t parameter = map_t()) -> result<box>;
+        // static auto open(json_t json, map_t parameter = map_t()) -> result<box>;
     };
 
     template <typename T, typename Ctx>
     struct producer
     {
-        using return_t = return_type<T>;
+        using interface_t = buffer::interface_type<T>;
 
         s_producer<Ctx> impl;
         [[no_unique_address]] sardine::accessor<T> accessor;
 
-        return_t view() const {
+        producer(interface_t view);
+
+        interface_t view() const {
             return accessor.convert(impl->view());
         }
 
         void send(Ctx& ctx) { impl->send(ctx); }
         void revert() { impl->revert(); }
+        sardine::url url() const { return impl->url(); }
 
         static auto open(url_view u, map_t parameter = map_t()) -> result<producer>;
-        static auto open(json_t json, map_t parameter = map_t()) -> result<producer>;
+        // static auto open(json_t json, map_t parameter = map_t()) -> result<producer>;
 
     };
 
     template <typename T, typename Ctx>
     struct consumer
     {
-        using return_t = return_type<T>;
+        using interface_t = buffer::interface_type<T>;
 
         s_consumer<Ctx> impl;
         [[no_unique_address]] sardine::accessor<T> accessor;
 
-        return_t view() const {
+        consumer(interface_t view);
+
+        interface_t view() const {
             return accessor.convert(impl->view());
         }
 
         void recv(Ctx& ctx) { impl->recv(ctx); }
         void revert() { impl->revert(); }
+        sardine::url url() const { return impl->url(); }
 
         static auto open(url_view u, map_t parameter = map_t()) -> result<consumer>;
-        static auto open(json_t json, map_t parameter = map_t()) -> result<consumer>;
+        // static auto open(json_t json, map_t parameter = map_t()) -> result<consumer>;
 
     };
 
@@ -266,32 +275,28 @@ namespace buffer::interface
         static auto create(json_t j, map_t parameter = map_t()) -> result<factory>;
 
         result< box<T> > create_box() {
-            return impl->create_producer().and_then([&](s_producer<Ctx> s_prod) {
-                return impl->create_consumer().map ([&](s_consumer<Ctx> s_cons) {
-                    return box<T>{
-                        std::move(s_prod),
-                        std::move(s_cons),
-                        accessor
-                    };
-                });
-            });
+            auto prod = impl->create_producer();
+            if (!prod) return unexpected(prod.error());
+
+            auto cons = impl->create_consumer();
+            if (!cons) return unexpected(cons.error());
+
+            return box<T>{
+                *std::move(prod),
+                *std::move(cons),
+                accessor
+            };
         }
 
         result< producer<T, Ctx> > create_producer() {
             return impl->create_producer().map([&](s_producer<Ctx> s_prod) {
-                return producer<T, Ctx>{
-                    std::move(s_prod),
-                    accessor
-                };
+                return producer<T, Ctx>{ std::move(s_prod), accessor };
             });
         }
 
         result< consumer<T, Ctx> > create_consumer() {
             return impl->create_consumer().map([&](s_consumer<Ctx> s_cons) {
-                return consumer<T, Ctx>{
-                    std::move(s_cons),
-                    accessor
-                };
+                return consumer<T, Ctx>{ std::move(s_cons), accessor };
             });
         }
 

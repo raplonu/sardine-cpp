@@ -66,7 +66,7 @@ namespace cpts
 {
 
     template<typename T>
-    concept json = emu::is_specialization<std::decay_t<T>, jsoncons::basic_json> or emu::cpts::equivalent<T, json_t>;
+    concept json = emu::is_specialization<std::decay_t<T>, jsoncons::basic_json> or std::same_as<T, json_t>;
 
     template <typename T>
     concept json_parsable = requires(T value, shm::json_t json)

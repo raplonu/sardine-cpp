@@ -1,8 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
-
-#include <emu/concepts.hpp>
+#include <sardine/concepts.hpp>
 
 #define BOOST_URL_NO_LIB
 #include <boost/url.hpp>
@@ -36,18 +35,6 @@ namespace urls
     //     pr.append({key, fmt::to_string(fmt::join(s, ","))});
     // }
 
-namespace cpts
-{
-
-    template<typename T>
-    concept url = emu::cpts::equivalent<T, sardine::url>
-               or emu::cpts::equivalent<T, sardine::url_view>;
-
-    template<typename T>
-    concept url_params = emu::cpts::equivalent<T, sardine::urls::params_ref>
-                      or emu::cpts::equivalent<T, sardine::urls::params_view>;
-
-} // namespace cpts
 
 } // namespace sardine
 
@@ -106,7 +93,7 @@ template <sardine::cpts::url Url> struct fmt::formatter<Url> : ostream_formatter
 template<typename CharT>
 struct fmt::formatter<boost::core::basic_string_view<CharT>> : fmt::formatter<fmt::basic_string_view<CharT>> {
     template <typename FormatContext>
-    auto format(boost::core::basic_string_view<CharT> const &data, FormatContext &ctx) const {
+    auto format(boost::core::basic_string_view<CharT> data, FormatContext &ctx) const {
         return fmt::formatter<fmt::basic_string_view<CharT>>::format({data.data(), data.size()}, ctx);
     }
 };

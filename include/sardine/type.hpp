@@ -1,34 +1,37 @@
 #pragma once
 
+#include <emu/type_traits.hpp>
 #include <emu/expected.hpp>
+#include <emu/optional.hpp>
+#include <emu/cstring_view.hpp>
 
-#include <boost/core/demangle.hpp>
 #include <boost/interprocess/creation_tags.hpp>
-
-#include <fmt/format.h>
 
 #include <cstddef>
 #include <span>
-#include <variant>
 
 namespace sardine
 {
 
+    using emu::cstring_view;
+
     using span_b = std::span<std::byte>;
     using span_cb = std::span<const std::byte>;
+
+    using emu::optional;
+
+    using emu::unexpected;
 
     template<typename T>
     using result = emu::expected<T, std::string>;
 
-    // template<typename T>
-    // using intermediate_result = std::variant<std::monostate, result<T>>;
-
-    template<typename Data>
-    struct UpdatableData
-    {
-        Data data;
-        bool updated = false;
-    };
+    /**
+     * @brief This is a helper type that is used to bypass the optional/expected limitation of not being able to hold a reference.
+     *
+     * @tparam T
+     */
+    template<typename T>
+    using return_type = std::conditional_t<emu::is_ref<T>, std::reference_wrapper<std::remove_reference_t<T>>, T>;
 
     using boost::interprocess::create_only_t;
     using boost::interprocess::open_only_t;

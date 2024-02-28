@@ -33,25 +33,6 @@ namespace managed::spe
     {
         using char_ptr_holder_t = managed::char_ptr_holder_t;
 
-        // enum class mode_t {
-        //     error,
-        //     open,
-        //     override
-        // };
-
-        // template<typename T>
-        // struct factory {
-        //     managed_t& managed;
-        //     mode_t mode;
-
-
-        //     template<typename T, typename... Args>
-        //     operator(Args&&... args) -> decltype(auto) {
-        //         ...
-        //     }
-
-        // };
-
         managed::shared_memory* shm_;
 
         managed_t(managed::shared_memory* shm)
@@ -294,12 +275,13 @@ namespace spe
     struct managed_area {
         managed_t shm;
         span_b region;
+        std::size_t element_size;
     };
 
 namespace detail
 {
 
-    emu::optional<url> url_of(span_cb region);
+    emu::optional<url> url_of(span_cb region, std::size_t element_size);
 
     result<managed_area> from_url(url_view u);
 
@@ -309,27 +291,32 @@ namespace detail
     using from_region_type = std::invoke_result_t<decltype(managed::spe::managed_adaptor<T>::from_region), managed_t, span_b>;
 
     template<typename T>
-    emu::optional<url> url_of(const T& value) {
-        auto region = spe::managed_adaptor<T>::region_of(value);
-
-        return detail::url_of(region).map([&](auto url) {
-            // update the url with the value shape and strides.
-            update_url(url, value);
-
-            return url;
-        });
+    constexpr auto element_size(std::size_t region_size) -> std::size_t {
+        if constexpr (emu::cpts::view<T>) {
+            return sizeof(typename T::element_type);
+        } else {
+            return region_size;
+        }
     }
 
-    template<emu::cpts::mdspan MdSpan>
-    emu::optional<url> url_of(const MdSpan& mdspan) {
-        // create a span of the memory region covered by the mdspan.
-        std::span span{mdspan.data_handle(), mdspan.mapping().required_span_size()};
+    template<typename T>
+    constexpr decltype(auto) region_view(const T& value) {
+        if constexpr (emu::cpts::mdspan<T>) {
+            return std::span(value.data_handle(), value.mapping().required_span_size());
+        } else {
+            return value;
+        }
+    }
 
-        auto region = spe::managed_adaptor<decltype(span)>::region_of(span);
+    template<typename T>
+    emu::optional<url> url_of(const T& value) {
+        // region_view will convert mdspan to span and forward the value otherwise.
+        // then we get the region of the value.
+        auto region = spe::managed_adaptor<T>::region_of(region_view(value));
 
-        return detail::url_of(region).map([&](auto url) {
-            // update the url with the mdspan shape and strides.
-            update_url(url, mdspan);
+        return detail::url_of(region, element_size<T>(region.size())).map([&](auto url) {
+            // update the url with the value shape and strides.
+            update_url(url, value);
 
             return url;
         });
@@ -340,29 +327,30 @@ namespace detail
                            or emu::cpts::span<T>
                            or emu::cpts::mdspan<T>;
 
-    template<typename T>
-    using return_type = std::conditional_t<emu::is_ref<T>, std::reference_wrapper<std::remove_reference_t<T>>, T>;
-
     auto view_of(url_view u) -> emu::optional<span_b>;
 
     template<typename T>
-        // requires (not emu::cpts::mdspan<T>)
     auto from_url(url_view url) -> result<return_type<T>> {
         static_assert(can_handle_type<T>, "Invalid type T. Cannot be constructed from managed.");
-        return detail::from_url(url)
-            .and_then([&](managed_area ma) -> result<return_type<T>> {
-                auto [shm, span] = ma;
 
-                // shm is only used for non view types.
-                if constexpr (emu::cpts::mdspan<T> or emu::cpts::span<T>) {
-                    auto j = ::sardine::json::from_url_param(url.params());
+        auto ma = detail::from_url(url);
+        if (not ma) return unexpected(ma.error());
 
-                    return make_accessor<T>(j).map([&](auto as) { return as.convert(span); });
-                } else {
-                    decltype(auto) res = managed::spe::managed_adaptor<std::decay_t<T>>::from_region(shm, span);
-                    return res;
-                }
-            });
+        auto [shm, span, element_size] = *ma;
+
+        // if (element_size != element_size_of<T>)
+        //     return unexpected( fmt::format("Element size mismatch: {} != {}",
+        //             element_size, element_size_of<T>
+        //     ));
+
+        // shm is only used for non view types.
+        if constexpr (emu::cpts::mdspan<T> or emu::cpts::span<T>) {
+            auto j = ::sardine::json::from_url_param(url.params());
+
+            return make_accessor<T>(j).map([&](auto as) { return as.convert(span); });
+        } else
+            return managed::spe::managed_adaptor<std::decay_t<T>>::from_region(shm, span);
+
     }
 
     constexpr auto url_scheme = "managed";

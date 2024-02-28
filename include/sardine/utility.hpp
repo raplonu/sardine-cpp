@@ -4,15 +4,19 @@
 
 #include <fmt/format.h>
 
+#include <boost/interprocess/shared_memory_object.hpp>
+
 #include <type_traits>
 #include <stdexcept>
 #include <ranges>
 #include <string_view>
 
-void fun();
-
 namespace sardine
 {
+
+    inline void remove(cstring_view name) {
+        boost::interprocess::shared_memory_object::remove(name.c_str());
+    }
 
     // auto split_string(std::string_view words, std::string_view delim = " ") {
     //     return std::views::split(words, delim) | std::views::transform([](auto sr) {
@@ -74,14 +78,3 @@ namespace detail
     }
 
 } // namespace sardine
-
-template <typename T>
-struct fmt::formatter<sardine::UpdatableData<T>> {
-    constexpr auto parse(format_parse_context& ctx) { return ctx.begin(); }
-
-    template <typename FormatContext>
-    auto format(sardine::UpdatableData<T> const &data, FormatContext &ctx) const {
-        return fmt::format_to(ctx.out(), "{{data: {}, updated: {}}}", data.data, data.updated);
-    }
-};
-

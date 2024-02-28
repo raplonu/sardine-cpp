@@ -1,441 +1,229 @@
 #include <fmt/core.h>
 #include <fmt/ranges.h>
 
-#include <sardine/json.hpp>
-#include <sardine/managed.hpp>
+// #include <sardine/json.hpp>
+// #include <sardine/managed.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/url.hpp>
-
+#include <sardine/utility.hpp>
+#include <sardine/ring.hpp>
 #include <sardine/buffer.hpp>
 
 #include <numeric>
+#include <memory_resource>
+
+#include <boost/interprocess/shared_memory_object.hpp>
+
+template <typename T = std::byte>
+using pa = std::pmr::polymorphic_allocator<T>;
+
+using std::span;
+using emu::mdspan;
 
 using namespace sardine;
 
-struct Toto{
-    int* a;
-};
-
-namespace sardine::managed::spe
-{
-
-    template<>
-    struct managed_adaptor<Toto>
-    {
-
-        static auto create(managed_t shm, char_ptr_holder_t name) -> Toto {
-            auto& seg = shm.segment_manager();
-
-            return Toto(seg.construct<int>(name)());
-        }
-
-        static auto exist(managed_t shm, char_ptr_holder_t name) -> bool {
-            auto& seg = shm.segment_manager();
-            return seg.find<int>(name).first != 0;
-        }
-
-        static auto destroy(managed_t shm, char_ptr_holder_t name) -> bool {
-            auto& seg = shm.segment_manager();
-            return seg.destroy<int>(name);
-        }
-
-        static auto from_region(managed_t shm, span_b region) -> Toto {
-
-            return Toto(reinterpret_cast<int*>(region.data()));
-        }
-
-        static auto region_of(const Toto& value) -> span_cb {
-            return std::as_bytes(std::span{value.a, 1});
-            // reinterpret_cast<std::byte*>(&(*value));
-        }
-
-    };
-
-} // namespace sardine::managed::spe
-
-
-// #define gpuErrchk(ans) { gpuAssert((ans), __FILE__, __LINE__); }
-// inline void gpuAssert(cudaError_t code, const char *file, int line, bool abort=true)
-// {
-//    if (code != cudaSuccess)
-//    {
-//       fprintf(stderr,"GPUassert: %s %s %d\n", cudaGetErrorString(code), file, line);
-//       if (abort) exit(code);
-//    }
-// }
-
-
-struct A {
-    int a;
-    double b;
-};
-
-// namespace cuda::memory
-// {
-
-//     auto format_as(type_t t) {
-//         switch (t) {
-//             case host_ : return "host";
-//             case device_ : return "device";
-//             case array : return "array";
-//             case managed_ : return "managed";
-//             case non_cuda : return "non_cuda";
-//         }
-//         return "unknown";
-//     }
-
-// } // namespace cuda::memory
-
-
-int main() {
-    fmt::print("Hello, World!\n");
-
+void f0() {
     struct shm_remove {
-            shm_remove() {
-                boost::interprocess::shared_memory_object::remove("test");
-                boost::interprocess::shared_memory_object::remove("mem");
-            }
-            ~shm_remove(){
-                boost::interprocess::shared_memory_object::remove("test");
-                boost::interprocess::shared_memory_object::remove("mem");
-            }
+        shm_remove() {
+            sardine::remove("f1_counter"); sardine::remove("f1_mem");
+        }
+        ~shm_remove(){
+            sardine::remove("f1_counter"); sardine::remove("f1_mem");
+        }
     } remover;
 
-    // create managed shared memory
-    auto managed = managed::create("test", 1024*1024);
-    auto host_region = region::host::create("mem", 1024*1024);
-    auto host_view = host_region.subspan(0, 12 * sizeof(float));
 
-    {
-        auto memory = host_region.subspan(0, 4 * 5 * sizeof(float));
+    // buffer of 3 * 3 wfs of 128 * 128 pixels
+    span buffer = emu::as_t<float>(region::host::create("f1_mem", 5*3*128*128*sizeof(float)));
+    mdspan<float, emu::_4d> wfs(buffer.data(), 5, 3, 128, 128);
 
-        auto s = emu::as_t<float>(memory);
+    // 5 * 3 * 128 * 128 = 245760
+    // 245760 * 4 = 983040
 
-        fmt::print("host memory: {}\n", emu::info(s));
+    auto u = url_of(wfs); // host://f1_mem/0/983040/4?extent=[5,3,128,128]
 
-        // fill s with a range
-        std::iota(s.begin(), s.end(), 0.f);
+    fmt::print("url: {}\n", u);
 
-        //creating mdspan
-        auto mdspan = emu::mdspan_2d<float>(s.data(), 4, 5);
+    std::size_t& counter = emu::as_t<std::size_t>(region::host::create("f1_counter", sizeof(std::size_t))).front();
 
-        fmt::print("mdspan: {} @ {}\n", emu::info(mdspan), fmt::ptr(mdspan.data_handle()));
+    fmt::print("url of counter {}\n", url_of(counter)); // host://f1_counter/0/8/8?extent=[1]
 
-        auto u = url_of(mdspan).value();
+    // create box from counter
 
-        fmt::print("url of mdspan: {}\n", u);
+    // ring::index idx(counter, /*buffer_nb= */ 5);
 
-        auto mdspan2_res = from_url<emu::mdspan_2d<float>>(u);
+//     auto idx_url = url_of(idx); // url=host://f1_counter/0/8/8?exts=[1]&bnb=5&policy=next
 
-        if (mdspan2_res) {
-            auto mdspan2 = mdspan2_res.value();
-            fmt::print("mdspan2: {} @ {}\n", emu::info(mdspan2), fmt::ptr(mdspan2.data_handle()));
-        } else
-            fmt::print("mdspan2 error: {}\n", mdspan2_res.error());
+//     auto buffer = ring::buffer::create(idx, wfs, ring::use_leading_dimension); // -> return a ring::buffer<mdspan<float, _3d>>
 
-    }
+//     auto wfs_0 = submdbuffer(buffer, 0);
+//     auto wfs_1 = submdbuffer(buffer, 1);
+//     auto wfs_2 = submdbuffer(buffer, 2);
 
-
-
-    {
-        auto t = managed.create<Toto>("toto");
-        int& ra = *(t.a);
-        ra = 42;
-
-        auto u = url_of(t).value();
-        auto u_a = url_of(ra).value();
-
-        fmt::print("url of t is {}\n", u);
-        // box<Toto> v = box<Toto>::open(u).value();
-
-        fmt::print("url of a is {}\n", u_a);
-        auto box_res = box<int>::open(u_a);
-        if (not box_res) {
-            fmt::print("error: {}\n", box_res.error());
-            return -1;
-        }
-        box<int> v_i = box_res.value();
-
-        // fmt::print("v.view().a = {}\n", *(v.value.a));
-
-        Toto t2 = from_url<Toto>(u).value();
-        int& r = from_url<int&>(u_a).value();
-        std::span<int> s = from_url<std::span<int>>(u_a).value();
-
-        fmt::print("t2.a = {}\n", *(t2.a));
-        fmt::print("s = {}\n", s);
-    }
-
-    {
-        auto s = emu::as_t<float>(host_view);
-
-        // fill s with a range
-        std::iota(s.begin(), s.end(), 0.f);
-
-
-        fmt::print("s: {}\n", s);
-
-        auto u = url_of(s).value();
-        fmt::print("url of span: {}\n", u);
-
-        auto parameter = json_t::parse(R"(
-            {
-                "buffer": {
-                    "index" : 0,
-                    "size" : 8,
-                    "offset": 8,
-                    "nb" : 3,
-                    "policy" : "next"
-                },
-                "extent" : [1, 2]
-            }
-        )");
-
-
-
-
-        auto s2 = from_url<std::span<float>>(u).value();
-
-        fmt::print("s2: {}\n", s2);
-
-        fmt::print("set s[0] = 42\n");
-
-        s[0] = 42;
-
-        fmt::print("s2: {}\n", s2);
-
-        auto value_span    = box<emu::span<float>>::open(u).value();
-
-        fmt::print("create producer\n");
-        auto prod = producer<emu::span<float>, host_ctx>::open(u, parameter); //.value();
-        fmt::print("producer: {}\n", prod.has_value());
-
-        auto producer_span = prod.value();
-        auto producer_mdspan = producer<emu::mdspan_2d<float>, host_ctx>::open(u, parameter).value();
-
-        fmt::print("create consumer\n");
-        fmt::print("url: {}\njson: {}\n", u, parameter);
-        auto consumer_span = consumer<emu::span<float>, host_ctx>::open(u, parameter).value();
-
-        host_ctx ctx;
-
-        fmt::print("producer_span 1: {}\n", producer_span);
-        fmt::print("consumer_span 1: {}\n\n", consumer_span);
-        producer_span.send(ctx);
-
-        fmt::print("producer_span 1.5: {}\n", producer_span);
-        fmt::print("consumer_span 1.5: {}\n\n", consumer_span);
-
-        producer_span.send(ctx);
-        producer_span.send(ctx);
-        consumer_span.recv(ctx);
-
-        fmt::print("producer_span 2: {}\n", producer_span);
-        fmt::print("consumer_span 2: {}\n\n", consumer_span);
-
-        producer_span.revert();
-        consumer_span.revert();
-
-        fmt::print("producer_span 3: {}\n", producer_span);
-        fmt::print("consumer_span 3: {}\n\n", consumer_span);
-
-    }
-
-    fmt::print("\n\n");
-
-    {
-        auto s = managed.create<std::span<int>>("span", 10);
-
-        auto u = managed::url_of(s).value();
-
-        fmt::print("url of span: {}\n", u);
-
-        auto producer_span = producer<emu::span<int>, host_ctx>::open(u).value();
-
-        fmt::print("producer_span: {}\n", producer_span);
-
-
-
-    }
-
-    fmt::print("\n\n");
-
-    {
-        // create struct A in shared memory
-        auto& a1 = managed.create<A>("A", 42);
-
-        a1.b = 1e-3;
-
-        {
-            // generate url that point to a1
-            auto url = url_of(a1).value();
-
-            fmt::print("url of a: {}\n", url);
-
-            // open struct A from url.
-            A& a2 = from_url<A&>(url).value();
-
-            fmt::print("a1: {}\n", fmt::ptr(&a1));
-            fmt::print("a2: {}\n", fmt::ptr(&a2));
-        }
-
-        {
-            // generate url that point to a1.a
-            auto url = url_of(a1.b).value();
-
-            fmt::print("url of a1.b: {}\n", url);
-
-            // open int from url.
-            double& b2 = from_url<double&>(url).value();
-
-            fmt::print("a1.b: {} -> {}\n", fmt::ptr(&a1.b), a1.b);
-            fmt::print("b2  : {} -> {}\n", fmt::ptr(&b2), b2);
-        }
-    }
-
-    // // create json value
-    // auto json_shm = managed.create<json_t>("json");
-
-    // fmt::print("json exist {}\n", managed.exist<json_t>("json"));
-
-    // {
-    //     // adds a key-value pair to the object
-    //     json_shm->try_emplace("pi", 3.141);
-
-    //     auto pi_j = json_shm.at("pi");
-
-    //     auto pi_u = *json::url_of(pi_j);
-
-    //     fmt::print("pi url: {}\n", pi_u);
-
-    //     auto pi2_j = from_url<json_t>(pi_u).value();
-    //     auto pi = from_url<double>(pi_u).value();
-
-    //     fmt::print("pi_j : {}@{}\n", pi_j, fmt::ptr(&(*pi_j)));
-    //     fmt::print("pi2_j: {}@{}\n", pi2_j, fmt::ptr(&(*pi2_j)));
-    //     fmt::print("pi: {}\n", pi);
-
-    // }
-
-    // {
-
-    //     // create an url that points to the json value
-    //     url u("json://test/json/1?/toto=123&/titi=mom#/pi");
-
-    //     auto pi_v = box<double>::open(u, map_t::parse(R"(
-    //         {
-    //             "pi": 3.141,
-    //             "toto": 42
-    //         }
-    //     )"));
-
-    //     if (not pi_v) {
-    //         fmt::print("error: {}\n", pi_v.error());
-    //         return -1;
-    //     }
-
-    //     auto pi = pi_v.value();
-
-
-    //     fmt::print("pi: {}\n", *pi);
-
-    //     fmt::print("updating value to 42\n");
-    //     *pi = 42;
-    //     pi.send();
-
-    //     fmt::print("json_shm: {}\n", json_shm);
-
-    //     fmt::print("updating shm to 3.141\n");
-    //     json_shm.at("pi") = 3.141;
-
-    //     pi.recv();
-    //     fmt::print("pi: {}\n", *pi);
-    // }
-
-
+//     auto url_0 = url_of(wfs_0); // ring:///?url="host://f1_mem/0/983040/4?exts=[5,3,128,128]"&idxurl="index:///?url=host://f1_counter/0/8/8?exts=[1]"&offset=0&size=983040&stride=983040"
+//     auto url_1 = url_of(wfs_1);
+//     auto url_2 = url_of(wfs_2);
 
 }
 
 
+// void f0() {
+
+//     // buffer of 3 * 3 wfs of 128 * 128 pixels
+//     std::span buffer = emu::as_t<float>(region::host::create("f1_mem", 5*3*128*128*sizeof(float)));
+//     mdspan<float, _4d> wfs(buffer, 5, 3, 128, 128);
+
+//     // 5 * 3 * 128 * 128 = 245760
+//     // 245760 * 4 = 983040
+
+//     auto u = url_of(wfs); // host://f1_mem/0/983040/4?exts=[5, 3, 128, 128]
+
+//     std::size_t& counter = emu::as_t<std::size_t>(region::host::create("f1_counter", sizeof(std::size_t))).front();
+
+//     ring::index idx(counter, /*buffer_nb= */ 5);
+
+//     auto idx_url = url_of(idx); // index:///?url=host://f1_counter/0/8/8?exts=[1]"
+
+//     auto buffer = ring::buffer::create<mdspan<float, _3d>>(idx, u, /*offset= */ 0, /*size= */ 3*128*128, /*stride= */ 3*128*128); // -> return a ring::buffer<mdspan<float, _3d>>
+
+//     auto wfs_0 = submdbuffer(buffer, 0);
+//     auto wfs_1 = submdbuffer(buffer, 1);
+//     auto wfs_2 = submdbuffer(buffer, 2);
+
+//     auto url_0 = url_of(wfs_0);
+//     auto url_1 = url_of(wfs_1);
+//     auto url_2 = url_of(wfs_2);
+
+// }
+
+// void f0() {
+
+//     // buffer of 3 * 3 wfs of 128 * 128 pixels
+//     std::span wfs = emu::as_t<float>(region::host::create("f1_mem", 5*3*128*128*sizeof(float)));
+//     // mdspan<float, _4d> wfs(buffer, 5, 3, 128, 128);
+
+//     // 5 * 3 * 128 * 128 = 245760
+//     // 245760 * 4 = 983040
+
+//     auto u = url_of(wfs); // host://f1_mem/0/983040/4?exts=[245760]
+
+//     std::size_t& counter = emu::as_t<std::size_t>(region::host::create("f1_counter", sizeof(std::size_t))).front();
+
+//     ring::index idx(counter, /*buffer_nb= */ 5);
+
+//     auto idx_url = url_of(idx); // index:///?url=host://f1_counter/0/8/8?exts=[1]"
+
+//     auto buffer = ring::buffer::create<mdspan<float, _3d>>(idx, u, /*offset= */ 0, /*size= */ 3*128*128, /*stride= */ 3*128*128); // -> return a ring::buffer<mdspan<float, _3d>>
+//     // if size(exts) == 1, then view = span(data, 3*128*128)
+
+//     auto wfs_0 = submdbuffer(buffer, 0);
+//     auto wfs_1 = submdbuffer(buffer, 1);
+//     auto wfs_2 = submdbuffer(buffer, 2);
+
+//     auto url_0 = url_of(wfs_0);
+//     auto url_1 = url_of(wfs_1);
+//     auto url_2 = url_of(wfs_2);
+
+// }
 
 
 
 
+// void f1() {
+
+//     struct shm_remove {
+//         using boost::interprocess::shared_memory_object::remove;
+//         shm_remove() { remove("f1_test"); remove("f1_mem"); }
+//         ~shm_remove(){ remove("f1_test"); remove("f1_mem"); }
+//     } remover;
 
 
+//     auto host_region = region::host::create("f1_mem", 1024*1024);
+//     auto managed = managed::create("f1_test", 1024*1024);
+
+//     // without fallback memory allocation on heap
+//     std::pmr::monotonic_buffer_resource pool{host_region.data(), host_region.size(),
+//                                              std::pmr::null_memory_resource()};
+
+//     pa<float> float_alloc{&pool};
+//     pa<std::size_t> size_t_alloc{float_alloc};
+
+//     // Can be access using URL
+//     std::span buffer(float_alloc.allocate(10), 10);
+
+//     // Can be access using URL
+//     std::size_t& counter = *size_t_alloc.allocate(1);
+
+//     std::iota(buffer.being(), buffer.end(), 0.0f);
+//     counter = 0;
 
 
+//     sardine::ring::index idx(counter, /*nb= */ 5);
+
+//     // sardine::producer<std::span<float>> producer(buffer, counter, /*size= */ 2, /*nb= */ 5, /*offset= */ 0);
+//     // sardine::consumer<std::span<float>> consumer(buffer, counter, /*size= */ 2, /*nb= */ 5, /*offset= */ 0);
+
+//     // both buffer and counter should be able to be json or other
+//     auto url_1 = sardine::ring_buffer(buffer, counter, sardine::use_leading_dimension);
+//     auto url_2 = sardine::ring_buffer(buffer, counter, /*size= */ 2, /*nb= */ 5, /*offset= */ 0);
+
+//     auto prod = sardine::producer<std::span<float>>::create(url_1);
+//     if (not prod) {
+//         fmt::print("Failed to create producer: {}\n", prod.error());
+//     }
+//     fmt::print("Producer created: {}\n", *prod);
+
+//     auto cons = sardine::consumer<std::span<float>>::create(url_1);
+//     if (not cons) {
+//         fmt::print("Failed to create consumer: {}\n", cons.error());
+//     }
+//     fmt::print("Consumer created: {}\n", *cons);
+
+// }
 
 
+// void f2() {
+
+//     struct shm_remove {
+//         using boost::interprocess::shared_memory_object::remove;
+//         shm_remove() { remove("f2_test"); }
+//         ~shm_remove(){ remove("f2_test"); }
+//     } remover;
+
+//     auto managed = managed::create("f2_test", 1024*1024);
+
+//     // Can be access using URL
+//     auto json_array = managed.create<json_t>("json", jsoncons::json_array_arg, jsoncons::semantic_tag::none);
+
+//     // Can be access using URL
+//     std::size_t& counter = managed.create<std::size_t>("counter", 0);
+
+//     for (auto i = 0; i < 10; ++i) { json_array.emplace_back(i); }
+//     counter = 0;
 
 
+//     sardine::index idx(counter, /*size= */ 2, /*nb= */ 5, /*offset= */ 0);
 
+//     // sardine::producer<std::span<float>> producer(buffer, counter, /*size= */ 2, /*nb= */ 5, /*offset= */ 0);
+//     // sardine::consumer<std::span<float>> consumer(buffer, counter, /*size= */ 2, /*nb= */ 5, /*offset= */ 0);
 
+//     auto url = /* should include buffer + counter info + float info */;
 
+//     auto prod = sardine::producer<std::span<float>>::create(url);
+//     if (not prod) {
+//         fmt::print("Failed to create producer: {}\n", prod.error());
+//     }
+//     fmt::print("Producer created: {}\n", *prod);
 
+//     auto cons = sardine::consumer<std::span<float>>::create(url);
+//     if (not cons) {
+//         fmt::print("Failed to create consumer: {}\n", cons.error());
+//     }
+//     fmt::print("Consumer created: {}\n", *cons);
 
+// }
 
+int main() {
+    f0();
 
-
-
-
-
-
-    //     auto device = ::cuda::device::current::get();
-    //     auto device_2 = ::cuda::device::get(2);
-
-    //     float* device_ptr_0 = nullptr;
-    //     float* device_ptr_2 = nullptr;
-    //     {
-    //         cuda::device::current::set(device);
-
-    //         gpuErrchk(cudaHostRegister(s.data(), s.size_bytes(), cudaHostRegisterMapped));
-
-    //         gpuErrchk(cudaHostGetDevicePointer(&device_ptr_0, s.data(), 0));
-
-    //         auto device_span = emu::cuda::span<float>(device_ptr_0, 5, emu::cuda::location::device(device.id()));
-
-    //         float arr[] = {1, 2, 3, 4, 5};
-
-    //         emu::cuda::copy(device_span.data(), arr, 5);
-
-    //         device.synchronize();
-
-    //         auto type = cuda::memory::type_of(device_span.data());
-
-    //         cuda::device::current::set(device);
-    //         auto pptr = cuda::memory::pointer::wrap(device_span.data());
-
-    //         fmt::print("type: {}\n", type);
-    //         fmt::print("host ptr: {}\ndevice ptr: {}\n", fmt::ptr(s.data()), fmt::ptr(device_span.data()));
-    //         fmt::print("device: {}\ndevice ptr: {}\nhost ptr: {}\n", pptr.device().id(), fmt::ptr(pptr.get_for_device()), fmt::ptr(pptr.get_for_host()));
-
-    //     }
-
-    //     // unregister device_ptr_0
-    //     gpuErrchk(cudaHostUnregister(device_ptr_0));
-
-    //     {
-    //         cuda::device::current::set(device_2);
-
-    //         gpuErrchk(cudaHostRegister(s.data(), s.size_bytes(), cudaHostRegisterMapped));
-
-    //         gpuErrchk(cudaHostGetDevicePointer(&device_ptr_2, s.data(), 0));
-
-    //         auto device_span = emu::cuda::span<float>(device_ptr_2, 5, emu::cuda::location::device(device.id()));
-
-    //         float arr[] = {1, 2, 3, 4, 5};
-
-    //         emu::cuda::copy(device_span.data(), arr, 5);
-
-    //         device.synchronize();
-
-    //         auto type = cuda::memory::type_of(device_span.data());
-
-    //         cuda::device::current::set(device);
-    //         auto pptr = cuda::memory::pointer::wrap(device_span.data());
-
-    //         fmt::print("type: {}\n", type);
-    //         fmt::print("host ptr: {}\ndevice ptr: {}\n", fmt::ptr(s.data()), fmt::ptr(device_span.data()));
-    //         fmt::print("device: {}\ndevice ptr: {}\nhost ptr: {}\n", pptr.device().id(), fmt::ptr(pptr.get_for_device()), fmt::ptr(pptr.get_for_host()));
-    //     }
+}

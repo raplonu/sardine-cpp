@@ -20,6 +20,10 @@ namespace sardine
 
 namespace json
 {
+    constexpr auto object_arg = jsoncons::json_object_arg;
+    constexpr auto array_arg = jsoncons::json_array_arg;
+
+    using jsoncons::semantic_tag;
 
     struct sorted_policy
     {
@@ -48,7 +52,7 @@ namespace cpts
     concept base_json = emu::is_specialization<std::decay_t<T>, jsoncons::basic_json>;
 
     template<typename T>
-    concept json = emu::cpts::equivalent<T, json_t> or base_json<T>;
+    concept json = std::same_as<T, json_t> or base_json<T>;
 
     template<typename T>
     concept json_non_compatible = jsoncons::json_type_traits<json::impl_t, T>::is_compatible == false;

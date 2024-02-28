@@ -44,39 +44,46 @@ namespace managed
 namespace detail
 {
 
-    emu::optional<url> url_of(span_cb region) {
+    emu::optional<url> url_of(span_cb region, std::size_t element_size) {
         return find_handle(region.data()).map([&](auto handle) {
 
             auto named = handle.shm.named();
 
             if (auto it = std::ranges::find(named, region.data(), &named_value_t::value); it != named.end())
-                return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, handle.name, it->name(), region.size()));
+                return sardine::url(fmt::format("{}://{}/{}/{}/{}", url_scheme, handle.name, it->name(), region.size(), element_size));
             else
-                return sardine::url(fmt::format("{}://{}/+{}/{}", url_scheme, handle.name, handle.offset, region.size()));
+                return sardine::url(fmt::format("{}://{}/+{}/{}/{}", url_scheme, handle.name, handle.offset, region.size(), element_size));
         });
     }
 
     result<managed_area> from_url(url_view url) {
         auto shm = open(url.host());
 
-        // auto path = url.path().substr(1);
-
         auto segments = url.segments();
 
-        if (segments.size() != 2)
-            return emu::unexpected(fmt::format("Invalid url {}: path {} should contains 2 segments", url, url.path()));
-
-        auto position = segments.front();
+        if (segments.size() != 3)
+            return emu::unexpected(fmt::format("Invalid url {}: path should contains 3 segments", url));
 
         try {
+            auto seg = segments.begin();
+
+            auto position = *seg;
 
             std::byte* ptr = (position[0] == '+')
                 ? &shm.from_offset<std::byte>(boost::lexical_cast<std::size_t>(position)) // we can ignore the first character '+'
                 : &shm.open<std::byte>(position.c_str());
 
-            auto count = boost::lexical_cast<std::size_t>(segments.back());
+            seg++;
 
-            return managed_area(shm, span_b{ptr, count});
+            auto size = boost::lexical_cast<std::size_t>(*seg);
+
+            seg++;
+
+            auto element_size = boost::lexical_cast<std::size_t>(*seg);
+            if (size % element_size != 0)
+                return emu::unexpected(fmt::format("Invalid url {}: size {} is not a multiple of element size {}", url, size, element_size));
+
+            return managed_area(shm, span_b{ptr, size}, element_size);
 
         } catch (const boost::bad_lexical_cast& e) {
             return emu::unexpected(fmt::format("Invalid url {}: path {} should contains a valid position and offset: {}", url, url.path(), e.what()));

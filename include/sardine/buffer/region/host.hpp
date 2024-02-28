@@ -19,9 +19,11 @@ namespace sardine::region::host
     struct producer_consumer
     {
         span_b shm_data;
+        sardine::url u;
 
-        producer_consumer(span_b data)
+        producer_consumer(span_b data, sardine::url u)
             : shm_data(data)
+            , u(std::move(u))
         {}
 
         span_b view() {
@@ -31,6 +33,7 @@ namespace sardine::region::host
         void recv(Ctx&) {}
         void send(Ctx&) {}
         void revert() {}
+        url_view url() const { return u; }
     };
 
     template<typename Ctx>
@@ -39,11 +42,15 @@ namespace sardine::region::host
         span_b shm_data;
         map_t parameters;
         md_descriptor_impl md_descriptor;
+        std::size_t element_size;
+        url u;
 
-        factory(span_b shm_data, map_t parameters, md_descriptor_impl md_descriptor)
+        factory(span_b shm_data, map_t parameters, md_descriptor_impl md_descriptor, std::size_t element_size, url_view u)
             : shm_data(shm_data)
             , parameters(std::move(parameters))
             , md_descriptor(std::move(md_descriptor))
+            , element_size(element_size)
+            , u(u)
         {}
 
         std::span<const std::size_t> extents() const override { return md_descriptor.extents(); }
@@ -51,9 +58,9 @@ namespace sardine::region::host
         std::span<const std::size_t> strides() const override { return md_descriptor.strides(); }
 
         result< s_producer<Ctx> > create_producer() override {
-            auto prod = producer_consumer<Ctx>{shm_data};
+            producer_consumer<Ctx> prod{shm_data, u};
             if (parameters->contains("buffer")) {
-                auto buffer_prod = buffer::circular_producer<Ctx, producer_consumer<Ctx>>{std::move(prod), parameters["buffer"]};
+                buffer::circular_producer<Ctx, producer_consumer<Ctx>> buffer_prod{std::move(prod), parameters["buffer"], element_size};
 
                 return buffer::make_s_producer<Ctx>(std::move(buffer_prod));
             }
@@ -61,9 +68,9 @@ namespace sardine::region::host
         }
 
         result< s_consumer<Ctx> > create_consumer() override {
-            auto cons = producer_consumer<Ctx>{shm_data};
+            producer_consumer<Ctx> cons{shm_data, u};
             if (parameters->contains("buffer")) {
-                auto buffer_cons = buffer::circular_consumer<Ctx, producer_consumer<Ctx>>{std::move(cons), parameters["buffer"]};
+                buffer::circular_consumer<Ctx, producer_consumer<Ctx>> buffer_cons{std::move(cons), parameters["buffer"], element_size};
 
                 return buffer::make_s_consumer<Ctx>(std::move(buffer_cons));
             }
@@ -71,13 +78,13 @@ namespace sardine::region::host
         }
 
         static result< s_factory<Ctx> > create(url_view u, map_t parameters) {
-            auto view = detail::from_url(u);
-            if (not view) return emu::unexpected(view.error());
+            auto memory_h = detail::from_url(u);
+            if (not memory_h) return emu::unexpected(memory_h.error());
 
             auto md = make_md_descriptor(parameters);
             if (not md) return emu::unexpected(md.error());
 
-            return std::make_shared<factory>(*view, std::move(parameters), *std::move(md));
+            return std::make_shared<factory>(memory_h->view, std::move(parameters), *std::move(md), memory_h->element_size, u);
         }
     };
 

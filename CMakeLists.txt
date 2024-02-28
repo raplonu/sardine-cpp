@@ -5,18 +5,18 @@ project(sardine VERSION 0.1.0 LANGUAGES CXX)
 add_compile_options (-fdiagnostics-color=always -fconcepts-diagnostics-depth=6)
 
 add_library(sardine
-    src/url.cpp
-    src/utility.cpp
-    src/managed.cpp
-    src/managed/manager.cpp
-    src/json.cpp
-    src/context.cpp
-    # src/value/json.cpp
     src/region/host.cpp
     src/region/host/manager.cpp
+    src/url.cpp
+    # src/utility.cpp
+    # src/managed.cpp
+    # src/managed/manager.cpp
+    # src/json.cpp
+    # src/context.cpp
+    # src/value/json.cpp
     # src/region/device.cpp
     # src/region/device/manager.cpp
-    src/buffer/adaptor.cpp
+    # src/buffer/adaptor.cpp
 
 
     # src/shm/json/utility.cpp

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <sardine/type.hpp>
 #include <sardine/region/host/utility.hpp>
 
 #include <emu/cstring_view.hpp>
@@ -24,13 +25,13 @@ namespace sardine::region::host
         manager(const manager &) = delete;
         manager(manager &&) = delete;
 
-        view_b open(std::string name);
-        view_b create(std::string name, std::size_t size);
-        view_b open_or_create(std::string name, std::size_t size);
+        span_b open(std::string name);
+        span_b create(std::string name, std::size_t size);
+        span_b open_or_create(std::string name, std::size_t size);
 
-        view_b at(emu::cstring_view name);
+        span_b at(emu::cstring_view name);
 
-        emu::optional<shm_handle> find_handle(const std::byte* ptr);
+        emu::optional<memory_handle> find_handle(const std::byte* ptr);
     };
 
 } // namespace sardine::region::host

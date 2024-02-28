@@ -12,6 +12,31 @@
 namespace sardine::buffer
 {
 
+namespace native
+{
+
+    template <typename Ctx>
+    struct producer {
+        span_b view_;
+
+        void         send  (Ctx& ctx) {                                }
+        void         revert(        ) {                                }
+        span_b       view  (        ) { return view_;                  }
+        sardine::url url   (        ) { return sardine::url_of(view_); }
+    };
+
+    template <typename Ctx>
+    struct consumer {
+        span_b view_;
+
+        void         recv  (Ctx& ctx) {                                }
+        void         revert(        ) {                                }
+        span_b       view  (        ) { return view_;                  }
+        sardine::url url   (        ) { return sardine::url_of(view_); }
+    };
+
+} // namespace native
+
 namespace adaptor
 {
 
@@ -24,9 +49,10 @@ namespace adaptor
             : impl(std::move(impl))
         {}
 
-        span_b view()         override { return impl.view(); }
-        void   send(Ctx& ctx) override { impl.send(ctx);     }
-        void   revert()       override { impl.revert();      }
+        void         send  (Ctx& ctx) override { impl.send(ctx);     }
+        void         revert(        ) override { impl.revert();      }
+        span_b       view  (        ) override { return impl.view(); }
+        sardine::url url   (        ) override { return impl.url();  }
     };
 
     template <typename Ctx, typename Impl>
@@ -38,9 +64,10 @@ namespace adaptor
             : impl(std::move(impl))
         {}
 
-        span_b view()         override { return impl.view(); }
-        void   recv(Ctx& ctx) override { impl.recv(ctx);     }
-        void   revert()       override { impl.revert();      }
+        void         recv  (Ctx& ctx) override { impl.recv(ctx);     }
+        void         revert(        ) override { impl.revert();      }
+        span_b       view  (        ) override { return impl.view(); }
+        sardine::url url   (        ) override { return impl.url();  }
     };
 
 } // namespace adaptor
@@ -55,111 +82,72 @@ namespace adaptor
         return std::make_shared< adaptor::consumer<Ctx, Impl> >(std::move(impl));
     }
 
-    struct index
-    {
-        enum class next_policy
-        {
-            last,
-            next
-        };
+    // template<typename Ctx, typename Impl>
+    // struct circular_producer
+    // {
 
-        enum class usage
-        {
-            producer,
-            consumer
-        };
+    //     circular_producer(Impl impl, map_t parameter, std::size_t element_size)
+    //         : impl  (std::move(impl))
+    //         , idx (parameter, element_size)
+    //     {
+    //         // Set the index to the next position for writing.
+    //         idx.incr_local();
+    //     }
 
-        box<std::size_t> global_index; // move to 2 values to but able to detect full vs empty.
-        std::size_t local_index;
-        std::size_t buffer_nb;
-        std::size_t size;
-        std::size_t offset;
+    //     Impl impl;
+    //     index idx;
 
-        next_policy policy;
+    //     span_b view() {
+    //         return  idx.subspan(impl.view());
+    //     }
 
-        std::size_t save_index;
+    //     void send(Ctx& ctx) {
+    //         // order does not matter here.
+    //         idx.send();
+    //         impl.send(ctx);
+    //     }
 
-        index(map_t parameter, usage u);
+    //     void revert() {
+    //         idx.revert_send();
+    //     }
 
-        // check if the next index is available
-        bool has_next();
+    //     url_view url() {
+    //         return impl.url();
+    //     }
 
-        void send();
-        void recv();
+    // };
 
-        void revert_send();
-        void revert_recv();
+    // template<typename Ctx, typename Impl>
+    // struct circular_consumer
+    // {
 
-        span_b subspan(span_b span) {
-            //TODO: adds size of element !!!!!
-            return span.subspan(local_index * offset, size);
-        }
+    //     circular_consumer(Impl impl, map_t parameter, std::size_t element_size)
+    //         : impl  (std::move(impl))
+    //         , idx (parameter, element_size)
+    //     {}
 
-    };
+    //     Impl impl;
+    //     index idx;
 
-    inline auto format_as(index::next_policy p) {
-        switch (p) {
-            case index::next_policy::last : return "last";
-            case index::next_policy::next : return "next";
-        }
-        EMU_UNREACHABLE;
-    }
+    //     span_b view() {
+    //         return idx.subspan(impl.view());
+    //     }
 
-    template<typename Ctx, typename Impl>
-    struct circular_producer
-    {
+    //     void recv(Ctx& ctx) {
+    //         // order does not matter here.
+    //         idx.recv();
+    //         impl.recv(ctx);
+    //     }
 
-        circular_producer(Impl impl, map_t parameter)
-            : impl  (std::move(impl))
-            , idx (parameter, index::usage::producer)
-        {}
+    //     void revert() {
+    //         idx.revert_recv();
+    //     }
 
-        Impl impl;
-        index idx;
+    //     url_view url() {
+    //         return impl.url();
+    //     }
 
-        span_b view() {
-            return  idx.subspan(impl.view());
-        }
-
-        void send(Ctx& ctx) {
-            // order does not matter here.
-            idx.send();
-            impl.send(ctx);
-        }
-
-        void revert() {
-            idx.revert_send();
-        }
-
-    };
-
-    template<typename Ctx, typename Impl>
-    struct circular_consumer
-    {
-
-        circular_consumer(Impl impl, map_t parameter)
-            : impl  (std::move(impl))
-            , idx (parameter, index::usage::consumer)
-        {}
-
-        Impl impl;
-        index idx;
-
-        span_b view() {
-            return idx.subspan(impl.view());
-        }
-
-        void recv(Ctx& ctx) {
-            // order does not matter here.
-            idx.recv();
-            impl.recv(ctx);
-        }
-
-        void revert() {
-            idx.revert_recv();
-        }
-
-    };
+    // };
 
 } // namespace sardine::buffer
 

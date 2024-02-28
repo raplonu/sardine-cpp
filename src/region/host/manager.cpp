@@ -18,7 +18,7 @@ namespace sardine::region::host
         return instance;
     }
 
-    view_b manager::open(std::string name) {
+    span_b manager::open(std::string name) {
         auto& h = find_or_emplace(static_cast<base&>(*this), name, [s = name.c_str()] {
             auto res = boost::interprocess::shared_memory_object(boost::interprocess::open_only, s, boost::interprocess::read_write);
             return handle(res, boost::interprocess::read_write);
@@ -27,7 +27,7 @@ namespace sardine::region::host
         return map(h);
     }
 
-    view_b manager::create(std::string name, std::size_t size) {
+    span_b manager::create(std::string name, std::size_t size) {
         auto& h = emplace_or_throw(static_cast<base&>(*this), name, [s = name.c_str(), size] {
             auto res = boost::interprocess::shared_memory_object(boost::interprocess::create_only, s, boost::interprocess::read_write);
             res.truncate(size);
@@ -37,7 +37,7 @@ namespace sardine::region::host
         return map(h);
     }
 
-    view_b manager::open_or_create(std::string name, std::size_t size) {
+    span_b manager::open_or_create(std::string name, std::size_t size) {
         auto& h = find_or_emplace(static_cast<base&>(*this), name, [s = name.c_str(), size] {
             auto res = boost::interprocess::shared_memory_object(boost::interprocess::open_or_create, s, boost::interprocess::read_write);
             res.truncate(size);
@@ -47,7 +47,7 @@ namespace sardine::region::host
         return map(h);
     }
 
-    view_b manager::at(emu::cstring_view name) {
+    span_b manager::at(emu::cstring_view name) {
         auto it = base::find(name);
         if (it == base::end())
             throw std::runtime_error(fmt::format("No region named {} exists.", name));
@@ -55,14 +55,14 @@ namespace sardine::region::host
         return map(h);
     }
 
-    emu::optional<shm_handle> manager::find_handle(const std::byte* ptr) {
+    emu::optional<memory_handle> manager::find_handle(const std::byte* ptr) {
         for (auto& [name, h] : static_cast<base&>(*this)) {
 
             auto addr = reinterpret_cast<const std::byte*>(h.get_address());
             auto size = h.get_size();
 
             if (addr <= ptr && ptr < addr + size) {
-                return shm_handle{name, static_cast<std::size_t>(ptr - addr)};
+                return memory_handle{name, static_cast<std::size_t>(ptr - addr)};
             }
         }
         return emu::nullopt;

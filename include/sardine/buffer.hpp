@@ -9,6 +9,31 @@
 namespace sardine
 {
 
+    template <typename T>
+    box<T>::box(span_b view, sardine::accessor<T> accessor)
+        : value(std::move(view))
+        , accessor(std::move(accessor))
+    {}
+
+    template <typename T>
+    box::box(interface_t view)
+        : box(make_s_producer(native::producer<host_ctx>{view})
+            , make_s_consumer(native::consumer<host_ctx>{view})
+            , accessor(view)
+        )
+    {}
+
+    template <typename T, typename Ctx>
+    producer::producer(interface_t view)
+        : impl(make_s_producer(native::producer<Ctx>{view}))
+        , accessor(view)
+    {}
+
+    template <typename T, typename Ctx>
+    consumer::consumer(interface_t view)
+        : impl(make_s_consumer(native::consumer<Ctx>{view}))
+        , accessor(view)
+    {}
 
     template<typename T, typename Ctx>
     auto factory<T, Ctx>::create_impl(url_view u, map_t parameter) -> result<s_factory<Ctx>> {
@@ -22,8 +47,10 @@ namespace sardine
             return emu::unexpected(fmt::format("invalid url: {}", e.what()));
         }
 
-        using proxy_t = proxy_type<T>;
+        using proxy_t = buffer::proxy_type<T>;
 
+        if (scheme == ring::url_scheme)
+            return ring::factory<proxy_t, Ctx>::create(u, parameter);
         if (scheme == json::url_scheme)
             return json::factory<proxy_t, Ctx>::create(u, parameter);
         else if (scheme == region::host::url_scheme)

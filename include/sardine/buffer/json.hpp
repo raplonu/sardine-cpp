@@ -13,14 +13,18 @@ namespace sardine::json
     struct storage {
         static constexpr bool default_ = true;
 
+        using value_type = T;
+
         using impl_type = T;
 
         json_t json;
         impl_type local_value;
+        sardine::url u;
 
-        storage(json_t j)
+        storage(json_t j, sardine::url u)
             : json(std::move(j))
             , local_value(json.as<T>())
+            , u(std::move(u))
         {}
 
         span_b view() {
@@ -29,6 +33,7 @@ namespace sardine::json
 
         void send() { json = local_value; }
         void recv() { local_value = json.as<T>(); }
+        url_view url() const { return u; }
     };
 
     template<sardine::cpts::view View>
@@ -40,10 +45,12 @@ namespace sardine::json
 
         json_t json;
         impl_type local_value;
+        sardine::url u;
 
-        storage(json_t j)
+        storage(json_t j, sardine::url u)
             : json(std::move(j))
             , local_value(json.template as<impl_type>())
+            , u(std::move(u))
         {}
 
         span_b view() {
@@ -60,6 +67,7 @@ namespace sardine::json
                 return j.template as<value_type>(); // TODO: try to perform the operation using static_cast instead.
             });
         }
+        url_view url() const { return u; }
     };
 
     template<typename T>
@@ -78,6 +86,8 @@ namespace sardine::json
         void recv(host_ctx&) { s.recv(); }
         void send(host_ctx&) { s.send(); }
         void revert() {}
+        url_view url() const { return s.url(); }
+
     };
 
 namespace cpts
@@ -106,10 +116,14 @@ namespace cpts
         map_t parameters;
         md_descriptor_impl md_descriptor;
 
-        factory(json_t json, map_t parameters, md_descriptor_impl md_descriptor)
-            : storage(std::move(json))
+        factory(url u, json_t json, map_t parameters, md_descriptor_impl md_descriptor)
+            : storage(std::move(json), std::move(u))
             , parameters(std::move(parameters))
             , md_descriptor(std::move(md_descriptor))
+        {}
+
+        factory(json_t json, map_t parameters, md_descriptor_impl md_descriptor)
+            : factory(json::url_of(json).value(), std::move(json), std::move(parameters), std::move(md_descriptor))
         {}
 
         std::span<const std::size_t> extents() const override { return md_descriptor.extents(); }
@@ -119,7 +133,9 @@ namespace cpts
         result< s_producer<Ctx> > create_producer() override {
             auto prod = producer_consumer<T>{storage};
             if (parameters->contains("buffer")) {
-                auto buffer_prod = buffer::circular_producer<Ctx, producer_consumer<T> >{std::move(prod), parameters["buffer"]};
+                auto buffer_prod = buffer::circular_producer<Ctx, producer_consumer<T> >{
+                    std::move(prod), parameters["buffer"], sizeof(typename storage_t::value_type)
+                };
 
                 return buffer::make_s_producer<Ctx>(std::move(buffer_prod));
             }
@@ -129,7 +145,9 @@ namespace cpts
         result< s_consumer<Ctx> > create_consumer() override {
             auto cons = producer_consumer<T>{storage};
             if (parameters->contains("buffer")) {
-                auto buffer_cons = buffer::circular_consumer<Ctx, producer_consumer<T> >{std::move(cons), parameters["buffer"]};
+                auto buffer_cons = buffer::circular_consumer<Ctx, producer_consumer<T> >{
+                    std::move(cons), parameters["buffer"], sizeof(typename storage_t::value_type)
+                };
 
                 return buffer::make_s_consumer<Ctx>(std::move(buffer_cons));
             }
@@ -139,49 +157,45 @@ namespace cpts
         using factory_t = sardine::factory<T, Ctx>;
 
         static result< s_factory<Ctx> > create(json_t j, map_t parameters) {
-            if constexpr (std::is_same_v<T, url>) {
-                // if T is url, then just wrap json.
+            // if we request an url, then just wrap json.
+            if constexpr (std::is_same_v<T, url>)
                 return std::make_shared<factory>(std::move(j), parameters);
-            } else {
-                // if T is not url, then try to open url.
-                return as_url(j) // try to cast to url
-                    // Returns second function return type. Here result<factory_t>.
-                    .map_or_else( // if we managed to parse an url, give it to factory_t::create.
-                        [&](url u) -> result< s_factory<Ctx> > {
-                            // open it with current parameters.
-                            return factory_t::create_impl(u, parameters);
-                        },
-                        [&] () -> result< s_factory<Ctx> > {
-                            // if json is an object and contains "_url" key, then open it with current parameters.
-                            if (j->is_object() and j->contains("_url")) {
-                                return as_url(j.at("_url"))
-                                    .map_or(
-                                        [&](url u) {
-                                            // Check if json contains parameters key.
-                                            if (j->contains("parameters") and j.at("parameters")->is_object()) {
 
-                                                map_t p = apply_patch(j.at("parameters"), parameters);
-                                                return factory_t::create_impl(u, p);
-                                            }
-                                            else
-                                                return factory_t::create_impl(u, parameters);
-                                        },
-                                        result< s_factory<Ctx> >(emu::unexpect, fmt::format("Could not parse \"_url\" as an url from {}", j))
-                                    );
-                            } else if constexpr (cpts::value_parsable<T>) {
-                                //TODO for new API, T is always a scalar type. The url specifies if it is a scalar or a view.
-                                if (j->template is<typename storage_t::impl_type>()) {
-                                    auto md = make_md_descriptor(parameters);
+            // if it is an url but we want something else, then try to open url.
+            if (auto url = as_url(j); url)
+                return factory_t::create_impl(url.value(), parameters);
 
-                                    return std::make_shared<factory>(std::move(j), std::move(parameters), *std::move(md));
-                                }
-                                else
-                                    return emu::unexpected(fmt::format("{} is not parsable as {}", *j, emu::type_name<T>));
-                            } else
-                                return emu::unexpected(fmt::format("Type {} not supported by json", emu::type_name<T>));
-                        }
-                    );
+            // if json is an object and contains "_url" key, then open it with current parameters.
+            if (j->is_object() and j->contains("_url")) {
+                if (auto url = as_url(j.at("_url")); url) {
+                    // Check if json contains parameters key.
+                    if (j->contains("parameters") and j.at("parameters")->is_object()) {
+
+                        // Try to assign the result to parameters
+                        map_t p = apply_patch(j.at("parameters"), parameters);
+                        return factory_t::create_impl(*url, p);
+                    }
+                    else
+                        return factory_t::create_impl(*url, parameters);
+                } else
+                    return emu::unexpected(fmt::format("Could not parse \"_url\" as an url from {}", j));
+
             }
+
+            // Finally, if T is a parsable by json, then try to parse it.
+            if constexpr (cpts::value_parsable<T>) {
+                //TODO for new API, T is always a scalar type. The url specifies if it is a scalar or a view.
+                if (j->template is<typename storage_t::impl_type>()) {
+                    auto md = make_md_descriptor(parameters);
+
+                    return std::make_shared<factory>(std::move(j), std::move(parameters), *std::move(md));
+                }
+                else
+                    return emu::unexpected(fmt::format("{} is not parsable as {}", *j, emu::type_name<T>));
+            }
+
+            // If everything fails, then return an error.
+            return emu::unexpected(fmt::format("Type {} not supported by json", emu::type_name<T>));
         }
 
         static result< s_factory<Ctx> > create(url_view u, map_t parameters) {

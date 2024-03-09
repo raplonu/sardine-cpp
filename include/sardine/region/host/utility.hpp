@@ -4,7 +4,6 @@
 
 #include <emu/cstring_view.hpp>
 
-#include <boost/interprocess/shared_memory_object.hpp>
 #include <boost/interprocess/mapped_region.hpp>
 
 namespace sardine::region::host

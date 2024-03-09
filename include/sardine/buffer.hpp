@@ -1,170 +1,162 @@
 #pragma once
 
 #include <sardine/buffer/base.hpp>
-#include <sardine/accessor.hpp>
+#include <sardine/buffer/adaptor.hpp>
+#include <sardine/buffer/ring.hpp>
 #include <sardine/buffer/region/host.hpp>
-#include <sardine/buffer/json.hpp>
-#include <sardine/buffer/managed.hpp>
+// #include <sardine/buffer/managed.hpp>
 
 namespace sardine
 {
 
-    template <typename T>
-    box<T>::box(span_b view, sardine::accessor<T> accessor)
-        : value(std::move(view))
-        , accessor(std::move(accessor))
+    template<typename Ctx, typename T>
+    producer<std::decay_t<T>, Ctx> make_producer(T&& value) {
+        return producer<std::decay_t<T>, Ctx>(EMU_FWD(value));
+    }
+
+    template<typename Ctx, typename T>
+    consumer<std::decay_t<T>, Ctx> make_consumer(T&& value) {
+        return consumer<std::decay_t<T>, Ctx>(EMU_FWD(value));
+    }
+
+    template <typename T, typename Ctx>
+    box<T, Ctx>::box(interface_t view)
+        : base_t(from_view(view))
+        , prod_impl(buffer::make_s_producer<Ctx>(buffer::native::producer<host_ctx>{as_span_of_bytes(view)}))
+        , cons_impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<host_ctx>{as_span_of_bytes(view)}))
+        , storage(cons_impl->view())
+        , value(storage.init(accessor().convert(cons_impl->view())))
     {}
 
     template <typename T>
-    box::box(interface_t view)
-        : box(make_s_producer(native::producer<host_ctx>{view})
-            , make_s_consumer(native::consumer<host_ctx>{view})
-            , accessor(view)
-        )
+    view_t<T>::view_t(interface_t view)
+        : base_t(from_view(view))
+        , impl(buffer::make_s_view(buffer::native::view_t{as_span_of_bytes(view)}))
     {}
 
     template <typename T, typename Ctx>
-    producer::producer(interface_t view)
-        : impl(make_s_producer(native::producer<Ctx>{view}))
-        , accessor(view)
+    producer<T, Ctx>::producer(interface_t view)
+        : base_t(from_view(view))
+        , impl(buffer::make_s_producer<Ctx>(buffer::native::producer<Ctx>{as_span_of_bytes(view)}))
     {}
 
     template <typename T, typename Ctx>
-    consumer::consumer(interface_t view)
-        : impl(make_s_consumer(native::consumer<Ctx>{view}))
-        , accessor(view)
+    consumer<T, Ctx>::consumer(interface_t view)
+        : base_t(from_view(view))
+        , impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<Ctx>{as_span_of_bytes(view)}))
     {}
 
     template<typename T, typename Ctx>
-    auto factory<T, Ctx>::create_impl(url_view u, map_t parameter) -> result<s_factory<Ctx>> {
+    auto factory<T, Ctx>::create_impl(url_view u) -> result<s_factory<Ctx>> {
         auto scheme = u.scheme();
 
-        // copy url params into parameter
-        // unless parameter already contains the field.
-        try {
-            json::update_from_url_param(parameter, u.params());
-        } catch (const jsoncons::ser_error& e) {
-            return emu::unexpected(fmt::format("invalid url: {}", e.what()));
-        }
-
-        using proxy_t = buffer::proxy_type<T>;
+        // using proxy_t = buffer::proxy_type<T>;
 
         if (scheme == ring::url_scheme)
-            return ring::factory<proxy_t, Ctx>::create(u, parameter);
-        if (scheme == json::url_scheme)
-            return json::factory<proxy_t, Ctx>::create(u, parameter);
+            return ring::factory<Ctx>::create(u);
+        // if (scheme == json::url_scheme)
+        //     return json::factory<proxy_t, Ctx>::create(u);
         else if (scheme == region::host::url_scheme)
-            return region::host::factory<Ctx>::create(u, parameter);
-        else if (scheme == managed::url_scheme)
-            return managed::factory<Ctx>::create(u, parameter);
+            return region::host::factory<Ctx>::create(u);
+        // else if (scheme == managed::url_scheme)
+        //     return managed::factory<Ctx>::create(u);
         else
-            return emu::unexpected(fmt::format("scheme {} not supported", scheme));
+            return make_unexpected(error::url_unknown_scheme);
 
     }
 
     template<typename T, typename Ctx>
-    auto factory<T, Ctx>::create(url_view u, map_t parameter) -> result<factory> {
+    auto factory<T, Ctx>::create(url_view u) -> result<factory> {
         auto scheme = u.scheme();
 
-        // copy url params into parameter
-        // unless parameter already contains the field.
-        try {
-            json::update_from_url_param(parameter, u.params());
-        } catch (const jsoncons::ser_error& e) {
-            return emu::unexpected(fmt::format("invalid url: {}", e.what()));
-        }
+        result<s_factory<Ctx>> res = create_impl(u);
+        EMU_TRUE_OR_RETURN_ERROR( res );
 
-        result<s_factory<Ctx>> res = create_impl(u, parameter);
-
-        return res
-            .and_then([](auto ptr) { return sardine::accessor<T>::create(*ptr); })
+        return sardine::accessor<T>::create(*res.value())
             .map([&](auto accessor) {
                 return factory{res.value(), accessor};
             });
-
-
-        // return res.and_then([](auto p_impl) {
-        //     return sardine::accessor<T>::create(*p_impl).map([&](auto accessor) {
-        //         return factory{p_impl, accessor};
-        //     });
-        // });
     }
 
     template<typename T, typename Ctx>
-    auto factory<T, Ctx>::create(json_t json, map_t parameter) -> result<factory> {
-        return json::factory<T, Ctx>::create(json, parameter)
-            .and_then([](auto&& p_impl) {
-                return sardine::accessor<T>::create(*p_impl).map([&](auto accessor) {
-                    return factory{p_impl, accessor};
-                });
-            });
+    auto box<T, Ctx>::open(url_view u) -> result<box> {
+        return factory<T, Ctx>::create(u)
+            .and_then([](auto f) -> result<box> {
+                auto prod = f.impl->create_producer();
+                EMU_TRUE_OR_RETURN_ERROR( prod );
+                auto cons = f.impl->create_consumer();
+                EMU_TRUE_OR_RETURN_ERROR( cons );
+                return box<T, Ctx>(f.accessor, *prod, *cons);
+            }
+        );
     }
 
-    template<typename T>
-    auto box<T>::open(url_view u, map_t parameter) -> result<box> {
-        return factory<T, host_ctx>::create(u, parameter)
+    template<typename T, typename Ctx>
+    auto producer<T, Ctx>::open(url_view u) -> result<producer> {
+        return factory<T, Ctx>::create(u)
             .and_then([](auto f) {
-                return f.create_box();
-            }
-        );
-    }
-
-    template<typename T>
-    auto box<T>::open(json_t json, map_t parameter) -> result<box> {
-        return factory<T, host_ctx>::create(json, parameter)
-            .and_then([](auto&& f) {
-                return f.create_box();
-            }
-        );
-    }
-
-    template<typename T, typename Ctx>
-    auto consumer<T, Ctx>::open(url_view u, map_t parameter) -> result<consumer> {
-        return factory<T, Ctx>::create(u, parameter)
-            .and_then([](auto&& f) {
-                return f.create_consumer();
-            }
-        );
-    }
-
-    template<typename T, typename Ctx>
-    auto consumer<T, Ctx>::open(json_t json, map_t parameter) -> result<consumer> {
-        return factory<T, Ctx>::create(json, parameter)
-            .and_then([](auto&& f) {
-                return f.create_consumer();
-            }
-        );
-    }
-
-    template<typename T, typename Ctx>
-    auto producer<T, Ctx>::open(url_view u, map_t parameter) -> result<producer> {
-        return factory<T, Ctx>::create(u, parameter)
-            .and_then([](auto&& f) {
                 return f.create_producer();
             }
         );
     }
 
     template<typename T, typename Ctx>
-    auto producer<T, Ctx>::open(json_t json, map_t parameter) -> result<producer> {
-        return factory<T, Ctx>::create(json, parameter)
-            .and_then([](auto&& f) {
-                return f.create_producer();
+    auto consumer<T, Ctx>::open(url_view u) -> result<consumer> {
+        return factory<T, Ctx>::create(u)
+            .and_then([](auto f) {
+                return f.create_consumer();
             }
         );
     }
+
+    // template<typename T, typename Ctx>
+    // auto factory<T, Ctx>::create(const json::value& jv) -> result<factory> {
+    //     return json::factory<T, Ctx>::create(jv)
+    //         .and_then([](auto&& p_impl) {
+    //             return sardine::accessor<T>::create(*p_impl).map([&](auto accessor) {
+    //                 return factory{p_impl, accessor};
+    //             });
+    //         });
+    // }
+
+    // // template<typename T>
+    // // auto box<T>::load(const json::value& jv) -> result<box> {
+    // //     return factory<T, host_ctx>::create(jv)
+    // //         .and_then([](auto f) {
+    // //             return f.create_box();
+    // //         }
+    // //     );
+    // // }
+
+    // template<typename T, typename Ctx>
+    // auto consumer<T, Ctx>::load(const json::value& jv) -> result<consumer> {
+    //     return factory<T, Ctx>::create(u)
+    //         .and_then([](auto&& f) {
+    //             return f.create_consumer();
+    //         }
+    //     );
+    // }
+
+    // template<typename T, typename Ctx>
+    // auto producer<T, Ctx>::load(const json::value& jv) -> result<producer> {
+    //     return factory<T, Ctx>::create(u)
+    //         .and_then([](auto&& f) {
+    //             return f.create_producer();
+    //         }
+    //     );
+    // }
 
 } // namespace sardine
 
-template<typename T, typename CharT>
-struct fmt::formatter<sardine::box<T>, CharT> {
+template<typename T, typename Ctx, typename CharT>
+struct fmt::formatter<sardine::box<T, Ctx>, CharT> {
 
     constexpr auto parse(format_parse_context& ctx) {
         return ctx.begin();
     }
 
     template<typename FormatContext>
-    auto format(const sardine::box<T>& box, FormatContext& ctx) {
+    auto format(const sardine::box<T, Ctx>& box, FormatContext& ctx) {
         return fmt::format_to(ctx.out(), "value({})", box.value);
     }
 };

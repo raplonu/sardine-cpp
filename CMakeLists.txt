@@ -5,9 +5,12 @@ project(sardine VERSION 0.1.0 LANGUAGES CXX)
 add_compile_options (-fdiagnostics-color=always -fconcepts-diagnostics-depth=6)
 
 add_library(sardine
+    src/type/json.cpp
+    src/type/url.cpp
+    src/error.cpp
     src/region/host.cpp
     src/region/host/manager.cpp
-    src/url.cpp
+    src/buffer/ring.cpp
     # src/utility.cpp
     # src/managed.cpp
     # src/managed/manager.cpp
@@ -33,7 +36,6 @@ target_compile_features(sardine PUBLIC cxx_std_20)
 target_compile_options(sardine PRIVATE -Wall -Wextra -pedantic -Werror -Wno-unused-parameter -Wno-unused-but-set-variable)
 
 find_package(emu REQUIRED COMPONENTS core cuda)
-find_package(jsoncons REQUIRED)
 find_package(Boost REQUIRED)
 find_package(PkgConfig REQUIRED)
 
@@ -41,9 +43,7 @@ find_package(PkgConfig REQUIRED)
 
 target_link_libraries(sardine PUBLIC
     emu::emu
-    jsoncons
     Boost::boost
-    # PkgConfig::OCTOPUS
 )
 
 install(TARGETS sardine)

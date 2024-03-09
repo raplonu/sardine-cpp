@@ -1,6 +1,6 @@
 #pragma once
 
-#include <sardine/view.hpp>
+#include <sardine/accessor.hpp>
 #include <sardine/buffer/base.hpp>
 #include <sardine/buffer/adaptor.hpp>
 
@@ -32,7 +32,8 @@ namespace sardine::region::host
 
         void recv(Ctx&) {}
         void send(Ctx&) {}
-        void revert() {}
+        void revert(Ctx&) {}
+
         url_view url() const { return u; }
     };
 
@@ -40,51 +41,36 @@ namespace sardine::region::host
     struct factory : sardine::buffer::interface::factory<Ctx>
     {
         span_b shm_data;
-        map_t parameters;
         md_descriptor_impl md_descriptor;
-        std::size_t element_size;
         url u;
 
-        factory(span_b shm_data, map_t parameters, md_descriptor_impl md_descriptor, std::size_t element_size, url_view u)
+        factory(span_b shm_data, md_descriptor_impl md_descriptor, url_view u)
             : shm_data(shm_data)
-            , parameters(std::move(parameters))
             , md_descriptor(std::move(md_descriptor))
-            , element_size(element_size)
             , u(u)
         {}
 
+        std::size_t offset() const override { return md_descriptor.offset(); }
         std::span<const std::size_t> extents() const override { return md_descriptor.extents(); }
         bool is_strided() const override { return md_descriptor.is_strided(); }
         std::span<const std::size_t> strides() const override { return md_descriptor.strides(); }
 
         result< s_producer<Ctx> > create_producer() override {
-            producer_consumer<Ctx> prod{shm_data, u};
-            if (parameters->contains("buffer")) {
-                buffer::circular_producer<Ctx, producer_consumer<Ctx>> buffer_prod{std::move(prod), parameters["buffer"], element_size};
-
-                return buffer::make_s_producer<Ctx>(std::move(buffer_prod));
-            }
-            return buffer::make_s_producer<Ctx>(std::move(prod));
+            return buffer::make_s_producer<Ctx>(producer_consumer<Ctx>{shm_data, u});
         }
 
         result< s_consumer<Ctx> > create_consumer() override {
-            producer_consumer<Ctx> cons{shm_data, u};
-            if (parameters->contains("buffer")) {
-                buffer::circular_consumer<Ctx, producer_consumer<Ctx>> buffer_cons{std::move(cons), parameters["buffer"], element_size};
-
-                return buffer::make_s_consumer<Ctx>(std::move(buffer_cons));
-            }
-            return buffer::make_s_consumer<Ctx>(std::move(cons));
+            return buffer::make_s_consumer<Ctx>(producer_consumer<Ctx>{shm_data, u});
         }
 
-        static result< s_factory<Ctx> > create(url_view u, map_t parameters) {
-            auto memory_h = detail::from_url(u);
-            if (not memory_h) return emu::unexpected(memory_h.error());
+        static result< s_factory<Ctx> > create(url_view u) {
+            auto memory_h = bytes_from_url(u);
+            EMU_TRUE_OR_RETURN_ERROR(memory_h);
 
-            auto md = make_md_descriptor(parameters);
-            if (not md) return emu::unexpected(md.error());
+            auto md = make_md_descriptor(u.params());
+            EMU_TRUE_OR_RETURN_ERROR(md);
 
-            return std::make_shared<factory>(memory_h->view, std::move(parameters), *std::move(md), memory_h->element_size, u);
+            return std::make_shared<factory>(*memory_h, *std::move(md), u);
         }
     };
 

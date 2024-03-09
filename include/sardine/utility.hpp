@@ -5,6 +5,7 @@
 #include <fmt/format.h>
 
 #include <boost/interprocess/shared_memory_object.hpp>
+#include <boost/hana/fwd/core/make.hpp>
 
 #include <type_traits>
 #include <stdexcept>
@@ -13,6 +14,14 @@
 
 namespace sardine
 {
+
+    template<typename T>
+    constexpr result<T> as_result(boost::system::result<T> res) {
+        if (res)
+            return res.value();
+        else
+            return unexpected(res.error());
+    }
 
     inline void remove(cstring_view name) {
         boost::interprocess::shared_memory_object::remove(name.c_str());
@@ -23,6 +32,33 @@ namespace sardine
     //         return std::string_view(&*sr.begin(), std::ranges::distance(sr));
     //     });
     // }
+
+    // Handle reference, span and mdspan
+    // converts a value to a span of bytes, automatically detect constness
+    template<typename View>
+    constexpr auto as_span_of_bytes(View&& value) {
+        using d_view = emu::decay<View>;
+
+
+        if constexpr (emu::cpts::span< d_view >) {
+            if constexpr (std::is_const_v<typename d_view::element_type>)
+                return std::as_bytes(value);
+            else
+                return std::as_writable_bytes(value);
+
+        } else if constexpr (emu::cpts::mdspan< d_view >) {
+            if constexpr (std::is_const_v<typename d_view::element_type>)
+                return std::as_bytes(std::span{value.data_handle(), value.mapping().required_span_size()});
+            else
+                return std::as_writable_bytes(std::span{value.data_handle(), value.mapping().required_span_size()});
+
+        } else
+            if constexpr (std::is_const_v<View>)
+                return std::as_bytes(std::span{&value, 1});
+            else
+                return std::as_writable_bytes(std::span{&value, 1});
+    }
+
 
 namespace detail
 {
@@ -76,5 +112,7 @@ namespace detail
             throw std::runtime_error("Key already exists");
         return auto_emplace(map, key, fn).first;
     }
+
+    using boost::hana::make;
 
 } // namespace sardine

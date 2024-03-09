@@ -5,7 +5,6 @@
 
 #include <emu/cstring_view.hpp>
 #include <emu/unordered_map.hpp>
-#include <emu/optional.hpp>
 
 #include <string>
 
@@ -31,7 +30,7 @@ namespace sardine::region::host
 
         span_b at(emu::cstring_view name);
 
-        emu::optional<memory_handle> find_handle(const std::byte* ptr);
+        optional<memory_handle> find_handle(const std::byte* ptr);
     };
 
 } // namespace sardine::region::host

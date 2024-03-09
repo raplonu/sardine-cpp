@@ -1,10 +1,14 @@
 #pragma once
 
+#include <sardine/error.hpp>
+
 #include <emu/type_traits.hpp>
 #include <emu/expected.hpp>
 #include <emu/optional.hpp>
 #include <emu/cstring_view.hpp>
+#include <emu/container.hpp>
 
+#include <boost/system.hpp>
 #include <boost/interprocess/creation_tags.hpp>
 
 #include <cstddef>
@@ -18,12 +22,17 @@ namespace sardine
     using span_b = std::span<std::byte>;
     using span_cb = std::span<const std::byte>;
 
+    using container_b = emu::container<std::byte>;
+    using container_cb = emu::container<const std::byte>;
+
     using emu::optional;
 
-    using emu::unexpected;
+    using emu::nullopt;
 
     template<typename T>
-    using result = emu::expected<T, std::string>;
+    using result = tl::expected<T, std::error_code>;
+
+    using tl::unexpected;
 
     /**
      * @brief This is a helper type that is used to bypass the optional/expected limitation of not being able to hold a reference.

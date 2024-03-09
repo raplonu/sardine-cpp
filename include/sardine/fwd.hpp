@@ -1,5 +1,13 @@
 #pragma once
 
+namespace std
+{
+
+    struct error_code;
+
+} // namespace std
+
+
 namespace boost::urls
 {
 
@@ -14,8 +22,29 @@ namespace boost::urls
 
 } // namespace boost::urls
 
+namespace boost::json
+{
+
+    struct value;
+
+
+} // namespace boost::json
+
+
+namespace tl
+{
+
+    template<typename T, typename E>
+    struct expected;
+
+} // namespace tl
+
+
 namespace sardine
 {
+
+    template<typename T>
+    using result = tl::expected<T, std::error_code>;
 
     using boost::urls::url;
     using boost::urls::url_view;

@@ -1,16 +1,14 @@
 #pragma once
 
-#include <sardine/type.hpp>
 #include <sardine/concepts.hpp>
+#include <sardine/type.hpp>
+#include <sardine/type/json.hpp>
 
-#define BOOST_URL_NO_LIB
 #include <boost/url.hpp>
 #include <boost/lexical_cast.hpp>
 
 #include <fmt/format.h>
 #include <fmt/ostream.h>
-#include <jsoncons/json_type_traits.hpp>
-#include <jsoncons_ext/jsonpointer/jsonpointer.hpp>
 
 namespace sardine
 {
@@ -28,65 +26,46 @@ namespace urls
 
     using boost::urls::ignore_case;
 
+    template<typename T>
+    optional<T> try_parse_at(params_view params, std::string_view key) {
+        if (auto it = params.find(key); it != params.end()) {
+            const auto& param = *it;
+            if ( not param.has_value )
+                return T{};
+            else
+                return json::opt_to<T>(json::parse(param.value));
+        }
+        return nullopt;
+    }
+
+    inline optional<std::string> try_get_at(params_view params, std::string_view key) {
+        if (auto it = params.find(key); it != params.end()) {
+            const auto& param = *it;
+            if ( not param.has_value )
+                return std::string{};
+            else
+                return param.value;
+        }
+        return nullopt;
+    }
+
 } // namespace urls
-
-
-    // void append_range(params_ref pr, std::string_view key, std::span<int> s) {
-    //     pr.append({key, fmt::to_string(fmt::join(s, ","))});
-    // }
-
 
 } // namespace sardine
 
-namespace jsoncons
+namespace boost::urls
 {
 
-    template<class Json, sardine::cpts::url Url>
-    struct json_type_traits<Json, Url>
-    {
-        using allocator_type = typename Json::allocator_type;
+    void tag_invoke( json::value_from_tag, json::value& jv, url_view url );
 
-        static bool is(const Json& j) noexcept {
-            if (not j.template is<std::string_view>())
-                return false;
+    json::result< url > tag_invoke( json::try_value_to_tag< url >, const json::value& jv );
 
-            auto result = sardine::urls::parse_uri_reference(j.template as<std::string_view>());
+    void tag_invoke( json::value_from_tag, json::value& jv, params_view params );
 
-            return result.has_value();
+    // We are only interested by converting to json.
+    json::result< params_ref > tag_invoke( json::try_value_to_tag< params_ref >, const json::value& jv ) = delete;
 
-        }
-
-        static Url as(const Json& j) {
-            return Url(sardine::urls::parse_uri_reference(j.template as<std::string_view>()).value());
-        }
-
-        static Json to_json(const Url& val, allocator_type alloc=allocator_type()) {
-            // jsoncons doesn't support boost::string_view, so we have to convert to std::string_view.
-            return {std::string_view(val.buffer()), alloc};
-        }
-    };
-
-    template<class Json, sardine::cpts::url_params Params>
-    struct json_type_traits<Json, Params>
-    {
-        using allocator_type = typename Json::allocator_type;
-
-        // We are only interested by converting to json.
-
-        static Json to_json(const Params& params, allocator_type alloc=allocator_type()) {
-            auto res = Json(jsoncons::json_object_arg, alloc);
-
-            for (auto&& [key, value, has_value] : params) {
-                if (not has_value)
-                    continue; //TODO: what to do with empty params?
-                jsoncons::jsonpointer::add(res, key, value, /* create_if_missing =  */ true);
-            }
-
-            return res;
-        }
-    };
-
-} // namespace jsoncons
+} // namespace boost::urls
 
 template <sardine::cpts::url Url> struct fmt::formatter<Url> : ostream_formatter {};
 

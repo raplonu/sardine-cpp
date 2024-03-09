@@ -1,120 +1,132 @@
 #pragma once
 
-#include <jsoncons/json.hpp>
-#include <jsoncons/pretty_print.hpp>
+#include <sardine/utility.hpp>
 
-#include <boost/interprocess/managed_shared_memory.hpp>
-#include <boost/interprocess/containers/string.hpp>
-#include <boost/interprocess/containers/vector.hpp>
+#include <emu/macro.hpp>
+#include <emu/utility.hpp>
 
-namespace sardine
+#include <boost/json.hpp>
+#include <boost/callable_traits/args.hpp>
+#include <boost/callable_traits/return_type.hpp>
+
+namespace sardine::json
 {
 
-namespace json
-{
+    //TODO: use specific types instead
+    namespace bj = boost::json;
+    using bj::value;
+    using bj::object;
+    using bj::array;
+    using bj::string;
 
-    struct sorted_policy
-    {
-        template <class KeyT, class Json>
-        using object = jsoncons::sorted_json_object<KeyT, Json, boost::interprocess::vector>;
+    using bj::serialize;
+    using bj::parse;
 
-        template <class Json>
-        using array = jsoncons::json_array<Json, boost::interprocess::vector>;
+    using bj::value_to;
+    using bj::value_from;
+    // using bj::try_value_to;
 
-        template <class CharT, class CharTraits, class Allocator>
-        using member_key = boost::interprocess::basic_string<CharT, CharTraits, Allocator>;
-    };
+    template<typename Value>
+    optional<object> try_object(Value&& value) {
+        if (value.is_object())
+            return EMU_FWD(value).as_object();
+        else
+            return nullopt;
+    }
 
-    using shm_allocator = managed::v_allocator<char>;
+    template<typename Value>
+    optional<array> try_array(Value&& value) {
+        if (value.is_array())
+            return EMU_FWD(value).as_array();
+        else
+            return nullopt;
+    }
 
-    using allocator = std::scoped_allocator_adaptor<shm_allocator>;
+    template<typename Value>
+    optional<string> try_string(Value&& value) {
+        if (value.is_string())
+            return EMU_FWD(value).as_string();
+        else
+            return nullopt;
+    }
 
-    using impl_t = jsoncons::basic_json<char, sorted_policy, allocator>;
+    template<typename Fn, std::convertible_to<std::string_view>... Names>
+    constexpr auto try_find_all(Fn&& f, const object& obj, Names&&... names) {
+        namespace ct = boost::callable_traits;
 
-} // namespace json
+        return [&] (auto... its) -> result< ct::return_type_t<Fn> > {
+            if (((its != obj.end()) && ...))
+                return f(its->value()...);
+            else
+                return bj::make_error_code( bj::error::not_found );
+        } (obj.find(names)...);
+    }
 
-    struct json_t {
-        struct maybe_delete {
-            void operator()(json::impl_t* impl) const {
-                if (do_delete) {
-                    delete impl;
-                }
-            }
+    template<typename Fn, std::convertible_to<std::string_view>... Names>
+    auto try_invoke_if_all(Fn&& f, const object& obj, Names&&... names) {
+        namespace ct = boost::callable_traits;
 
-            bool do_delete = true;
-        };
-
-        std::unique_ptr<json::impl_t, maybe_delete> impl;
-        json::allocator alloc;
-
-        json_t(json::impl_t* impl, json::allocator alloc)
-            : impl(impl, maybe_delete{false})
-            , alloc(alloc)
-        {}
-
-        json_t(json::impl_t impl, json::allocator alloc)
-            : impl(new json::impl_t(std::move(impl)), maybe_delete{true})
-            , alloc(alloc)
-        {}
-
-        json::impl_t& operator*() const { return *impl; }
-        json::impl_t* operator->() const { return impl.get(); }
-
-    };
-
-namespace cpts
-{
+        return try_find_all([&f] (const auto&... values) -> result< ct::return_type_t<Fn> > {
+            return emu::invoke_with_args([&]<typename... Ts> (emu::type_pack<Ts...>) {
+                return [&f] (auto&&... values) -> result< ct::return_type_t<Fn> > {
+                    if((values.has_value() && ...))
+                        return f(EMU_FWD(values).value()...);
+                    else
+                        return emu::get_first_error(as_result(EMU_FWD(values))...);
+                } (bj::try_value_to<Ts>(values)...);
+            }, /*reference= */ f);
+        }, obj, EMU_FWD(names)...);
+    }
 
     template<typename T>
-    concept json = emu::is_specialization<std::decay_t<T>, jsoncons::basic_json> or std::same_as<T, json_t>;
-
-    template <typename T>
-    concept json_parsable = requires(T value, shm::json_t json)
-    {
-        { json->as<T>() } -> std::same_as<T>;
-        *json = jsoncons::json_type_traits<shm::json::impl_t, T>::to_json(value, json.alloc);
-    };
-
-} // namespace cpts
-
-namespace json
-{
-
-    inline json_t empty() {
-        return {jsoncons::null_type(), shm_allocator(heap_allocator)};
+    result<T> try_value_to(const value& j) {
+        return as_result(bj::try_value_to<T>(j));
     }
 
-} // namespace json
-
-
-} // namespace sardine
-
-template <typename Json, typename CharT>
-struct fmt::formatter<jsoncons::json_printable<Json>, CharT> : fmt::ostream_formatter {};
-
-template <typename CharT, typename ImplementationPolicy, typename Allocator>
-struct fmt::formatter<jsoncons::basic_json<CharT, ImplementationPolicy, Allocator>, CharT>
-    : fmt::formatter<jsoncons::json_printable<jsoncons::basic_json<CharT, ImplementationPolicy, Allocator>>, CharT>
-{
-    using json = jsoncons::basic_json<CharT, ImplementationPolicy, Allocator>;
-
-    using base = fmt::formatter<jsoncons::json_printable<json>>;
-
-    template <typename FormatContext>
-    auto format(const json &j, FormatContext &ctx) const
-    {
-        return base::format(jsoncons::pretty_print(j), ctx);
+    template<typename T>
+    optional<T> opt_to(const value& j) {
+        auto res = json::try_value_to<T>(j);
+        if(res.has_value())
+            return res.value();
+        else
+            return nullopt;
     }
-};
 
-template <typename CharT>
-struct fmt::formatter<sardine::shm::json_t, CharT> : fmt::formatter<sardine::shm::json::impl_t, CharT>
-{
-    using base = fmt::formatter<sardine::shm::json::impl_t, CharT>;
-
-    template <typename FormatContext>
-    auto format(const sardine::shm::json_t &j, FormatContext &ctx) const
-    {
-        return base::format(*j, ctx);
+    template<typename T>
+    optional<T> opt_to(const object& obj, std::string_view key) {
+        value* it = obj.if_contains(key);
+        if(it)
+            return opt_to<T>(*it);
+        else
+            return nullopt;
     }
-};
+
+    template<typename T>
+    T value_or(const value& j, T&& def) {
+        return opt_to< std::decay_t<T> >(j).value_or(EMU_FWD(def));
+    }
+
+    template<typename T>
+    T value_or(const object& j, std::string_view key, T&& def) {
+        return opt_to< std::decay_t<T> >(j, key).value_or(EMU_FWD(def));
+    }
+
+    /**
+     * @brief Try to convert a value to an object, access a key and convert it to T.
+     * If any of the steps fail, return def.
+     *
+     * @tparam T
+     * @param j
+     * @param key
+     * @param def
+     * @return T
+     */
+    template<typename T>
+    T value_or(const value& j, std::string_view key, T&& def) {
+        auto maybe_object = try_object(j).and_then([&] (const object& obj) {
+            return opt_to< std::decay_t<T> >(obj, key);
+        }).value_or(EMU_FWD(def));
+
+    }
+
+} // namespace sardine::json

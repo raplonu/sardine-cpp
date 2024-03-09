@@ -24,9 +24,7 @@ class sardineConan(ConanFile):
     def requirements(self):
         self.requires('emu/1.0.0', transitive_headers=True)
         self.requires('fmt/10.0.0', transitive_headers=True)
-        self.requires('boost/1.82.0', transitive_headers=True)
-        self.requires('jsoncons/0.170.2.a', transitive_headers=True)
-        # self.requires('capnproto/1.0.1', transitive_headers=True)
+        self.requires('boost/1.84.0', transitive_headers=True)
 
         self.test_requires('gtest/1.13.0')
 

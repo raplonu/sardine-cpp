@@ -2,7 +2,7 @@
 
 #include <sardine/buffer/base.hpp>
 #include <sardine/type/url.hpp>
-#include <sardine/json.hpp>
+#include <sardine/url.hpp>
 
 #include <emu/mdspan.hpp>
 #include <emu/info.hpp>
@@ -15,30 +15,49 @@ namespace sardine::buffer
 namespace native
 {
 
-    template <typename Ctx>
-    struct producer {
+    struct view_t {
         span_b view_;
+        span_b       view  (      ) { return view_; }
 
-        void         send  (Ctx& ctx) {                                }
-        void         revert(        ) {                                }
-        span_b       view  (        ) { return view_;                  }
-        sardine::url url   (        ) { return sardine::url_of(view_); }
+        sardine::url url() {
+            auto maybe_url = url_of_bytes(view_);
+            if (maybe_url)
+                return *maybe_url;
+            else
+                throw std::runtime_error(fmt::format("url_of_bytes failed: {}", maybe_url.error()));
+        }
     };
 
     template <typename Ctx>
-    struct consumer {
-        span_b view_;
+    struct producer : view_t {
 
-        void         recv  (Ctx& ctx) {                                }
-        void         revert(        ) {                                }
-        span_b       view  (        ) { return view_;                  }
-        sardine::url url   (        ) { return sardine::url_of(view_); }
+        void send  ( Ctx& ) { }
+        void revert( Ctx& ) { }
+    };
+
+    template <typename Ctx>
+    struct consumer : view_t {
+
+        void recv  ( Ctx& ) { }
+        void revert( Ctx& ) { }
     };
 
 } // namespace native
 
 namespace adaptor
 {
+    template<typename Impl>
+    struct view_t : interface::view_t
+    {
+        Impl impl;
+
+        view_t(Impl impl)
+            : impl(std::move(impl))
+        {}
+
+        span_b view() override { return impl.view(); }
+        sardine::url url() override { return impl.url(); }
+    };
 
     template <typename Ctx, typename Impl>
     struct producer : interface::producer<Ctx>
@@ -50,9 +69,9 @@ namespace adaptor
         {}
 
         void         send  (Ctx& ctx) override { impl.send(ctx);     }
-        void         revert(        ) override { impl.revert();      }
+        void         revert(Ctx& ctx) override { impl.revert(ctx);   }
         span_b       view  (        ) override { return impl.view(); }
-        sardine::url url   (        ) override { return impl.url();  }
+        sardine::url url( ) override { return impl.url();  }
     };
 
     template <typename Ctx, typename Impl>
@@ -65,12 +84,17 @@ namespace adaptor
         {}
 
         void         recv  (Ctx& ctx) override { impl.recv(ctx);     }
-        void         revert(        ) override { impl.revert();      }
+        void         revert(Ctx& ctx) override { impl.revert(ctx);   }
         span_b       view  (        ) override { return impl.view(); }
-        sardine::url url   (        ) override { return impl.url();  }
+        sardine::url url( ) override { return impl.url();  }
     };
 
 } // namespace adaptor
+
+    template <typename Impl>
+    s_view make_s_view(Impl impl) {
+        return std::make_shared< adaptor::view_t<Impl> >(std::move(impl));
+    }
 
     template <typename Ctx, typename Impl>
     s_producer< Ctx > make_s_producer(Impl impl) {
@@ -151,4 +175,4 @@ namespace adaptor
 
 } // namespace sardine::buffer
 
-JSONCONS_ENUM_TRAITS(sardine::buffer::index::next_policy, last, next)
+// JSONCONS_ENUM_TRAITS(sardine::buffer::index::next_policy, last, next)

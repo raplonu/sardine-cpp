@@ -12,13 +12,13 @@ namespace sardine::region::host
     using handle = boost::interprocess::mapped_region;
 
     // A pointer to a shared memory location.
-    struct memory_handle {
-        emu::cstring_view name;
-        std::size_t offset;
+    struct shm_handle {
+        cstring_view name;
+        size_t offset;
     };
 
     inline auto map(const handle &r) -> span_b {
-        return {static_cast<std::byte*>(r.get_address()), r.get_size()};
+        return {static_cast<byte*>(r.get_address()), r.get_size()};
     }
 
 } // namespace sardine::region::host

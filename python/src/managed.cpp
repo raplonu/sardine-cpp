@@ -5,7 +5,7 @@
 #include <emu/cast/cstring_view.hpp>
 #include <emu/cast/span.hpp>
 
-#include <nanobind/nanobind.h>
+#include <pybind11/pybind11.h>
 #include <nanobind/make_iterator.h>
 #include <nanobind/stl/string.h>
 
@@ -15,46 +15,46 @@
 #include <functional>
 #include <type_traits>
 
-namespace nb = nanobind;
+namespace py = pybind11;
 namespace sa = sardine;
 
-nb::object open_obj(sa::managed_t& managed, emu::cstring_view name, nb::object type) {
-    if (nb::hasattr(type, "__shm_open__"))
+py::object open_obj(sa::managed_t& managed, emu::cstring_view name, py::object type) {
+    if (py::hasattr(type, "__shm_open__"))
         return type.attr("__shm_open__")(managed, name);
 
     throw std::runtime_error("Unknown type");
 }
 
-nb::object create_obj(sa::managed_t& managed, emu::cstring_view name, nb::object type, nb::args args) {
-    if (nb::hasattr(type, "__shm_create__"))
+py::object create_obj(sa::managed_t& managed, emu::cstring_view name, py::object type, py::args args) {
+    if (py::hasattr(type, "__shm_create__"))
         return type.attr("__shm_create__")(managed, name, *args);
 
     throw std::runtime_error("Unknown type");
 }
 
-nb::object open_or_create_obj(sa::managed_t& managed, emu::cstring_view name, nb::object& type, nb::args args) {
-    if (nb::hasattr(type, "__shm_open_or_create__"))
+py::object open_or_create_obj(sa::managed_t& managed, emu::cstring_view name, py::object& type, py::args args) {
+    if (py::hasattr(type, "__shm_open_or_create__"))
         return type.attr("__shm_open_or_create__")(managed, name, *args);
 
     throw std::runtime_error("Unknown type");
 }
 
-nb::object force_create_obj(sa::managed_t& managed, emu::cstring_view name, nb::object& type, nb::args args) {
-    if (nb::hasattr(type, "__shm_force_create__"))
+py::object force_create_obj(sa::managed_t& managed, emu::cstring_view name, py::object& type, py::args args) {
+    if (py::hasattr(type, "__shm_force_create__"))
         return type.attr("__shm_force_create__")(managed, name, *args);
 
     throw std::runtime_error("Unknown type");
 }
 
-nb::object exist_obj(sa::managed_t& managed, emu::cstring_view name, nb::object& type) {
-    if (nb::hasattr(type, "__shm_exist__"))
+py::object exist_obj(sa::managed_t& managed, emu::cstring_view name, py::object& type) {
+    if (py::hasattr(type, "__shm_exist__"))
         return type.attr("__shm_exist__")(managed, name);
 
     throw std::runtime_error("Unknown type");
 }
 
-nb::object destroy_obj(sa::managed_t& managed, emu::cstring_view name, nb::object& type) {
-    if (nb::hasattr(type, "__shm_destroy__"))
+py::object destroy_obj(sa::managed_t& managed, emu::cstring_view name, py::object& type) {
+    if (py::hasattr(type, "__shm_destroy__"))
         return type.attr("__shm_destroy__")(managed, name);
 
     throw std::runtime_error("Unknown type");
@@ -91,27 +91,27 @@ namespace detail
 } // namespace detail
 
 
-void register_shm_managed(nb::module_ m)
+void register_shm_managed(py::module_ m)
 {
-    using namespace nb::literals;
+    using namespace py::literals;
 
-    nb::class_<sa::managed::named_value_t>(m, "named_value")
+    py::class_<sa::managed::named_value_t>(m, "named_value")
         .def_prop_ro("name", &sa::managed::named_value_t::name);
 
-    nb::class_<sa::managed::named_range>(m, "named_range")
+    py::class_<sa::managed::named_range>(m, "named_range")
         .def("__len__", &sa::managed::named_range::size)
         .def("__iter__", [](sa::managed::named_range& range) {
-                return nb::make_iterator(nb::type<sa::managed::named_range>(), "Iterator",
+                return py::make_iterator(py::type<sa::managed::named_range>(), "Iterator",
                                     range.begin(), range.end());
-            }, nb::keep_alive<0, 1>())
+            }, py::keep_alive<0, 1>())
     ;
 
-    nb::class_<sa::managed_t> managed(m, "managed");
+    py::class_<sa::managed_t> managed(m, "managed");
 
     managed
         .def("named", [](sa::managed_t& managed) {
             return managed.named();
-        }, nb::keep_alive<0, 1>())
+        }, py::keep_alive<0, 1>())
         .def("__repr__", [](sa::managed_t& managed) {
             auto total = managed.shm().get_size();
             auto used = total - managed.shm().get_free_memory();
@@ -150,7 +150,7 @@ void register_shm_managed(nb::module_ m)
             constexpr sa::managed_t& operator*() { return managed; }
         };
 
-        nb::class_<proxy_scalar>(m, name.c_str())
+        py::class_<proxy_scalar>(m, name.c_str())
             .def("open",
                  detail::adapt_method<proxy_scalar, &sa::managed_t::open<span_t>>(),
                  "name"_a)
@@ -187,7 +187,7 @@ void register_shm_managed(nb::module_ m)
     //         constexpr sa::managed_t& operator*() { return managed; }
     //     };
 
-    //     nb::class_<proxy_bytes>(m, "proxy_bytes")
+    //     py::class_<proxy_bytes>(m, "proxy_bytes")
     //         .def("open"          , detail::adapt_method<proxy_bytes, &sa::managed_t::open          <std::span<std::byte>             > >() , "name"_a          )
     //         .def("create"        , detail::adapt_method<proxy_bytes, &sa::managed_t::create        <std::span<std::byte>, std::size_t> >() , "name"_a, "size"_a)
     //         .def("open_or_create", detail::adapt_method<proxy_bytes, &sa::managed_t::open_or_create<std::span<std::byte>, std::size_t> >() , "name"_a, "size"_a)
@@ -210,26 +210,25 @@ void register_shm_managed(nb::module_ m)
 
 
 
-// nb::object open(sa::managed_t& managed, emu::cstring_view name, nb::object& type) {
-//     if (nb::hasattr(type, "__shm_open__"))
+// py::object open(sa::managed_t& managed, emu::cstring_view name, py::object& type) {
+//     if (py::hasattr(type, "__shm_open__"))
 //         return type.attr("__shm_open__")(managed, name);
 
 
-//     // nb::module_ builtins = nb::module_::import("builtins");
+//     // py::module_ builtins = py::module_::import("builtins");
 
 //     // if      (type.is(builtins.attr("int")))
 //     //     return managed.find<int>(name);
-//     // else if (nb::isinstance<nb::float_>(obj))
+//     // else if (py::isinstance<py::float_>(obj))
 //     //     return managed.find<>(name);
-//     // else if (nb::isinstance<nb::bool_>(obj))
+//     // else if (py::isinstance<py::bool_>(obj))
 //     //     return managed.find<>(name);
-//     // else if (nb::isinstance<nb::dict>(obj))
+//     // else if (py::isinstance<py::dict>(obj))
 //     //     return managed.find<>(name);
-//     // else if (nb::isinstance<nb::list>(obj))
+//     // else if (py::isinstance<py::list>(obj))
 //     //     return managed.find<>(name);
-//     // else if (nb::isinstance<nb::str>(obj))
+//     // else if (py::isinstance<py::str>(obj))
 //     //     return managed.find<std::string>(name);
 //     // else
 //         throw std::runtime_error("Unknown type");
 // }
-

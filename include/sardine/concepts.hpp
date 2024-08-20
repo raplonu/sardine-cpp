@@ -26,12 +26,10 @@ namespace sardine::cpts
     };
 
     template<typename T>
-    concept view = emu::cpts::span<T>
-                or emu::cuda::cpts::span<T>;
+    concept view = emu::cpts::any_span<T>;
 
     template<typename T>
-    concept mdview = emu::cpts::mdspan<T>
-                  or emu::cuda::cpts::mdspan<T>;
+    concept mdview = emu::cpts::any_mdspan<T>;
 
     template<typename T>
     concept all_view = view<T> or mdview<T>;

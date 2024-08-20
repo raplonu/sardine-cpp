@@ -5,7 +5,7 @@
 namespace sardine::ring
 {
 
-    index::index(box<std::size_t, host_ctx> global_index, std::size_t buffer_nb, next_policy policy)
+    index::index(box<std::size_t, host_context> global_index, std::size_t buffer_nb, next_policy policy)
         : global_index(std::move(global_index))
         , idx(global_index.value)
         , buffer_nb(buffer_nb)
@@ -20,7 +20,7 @@ namespace sardine::ring
     {}
 
     // result<index> open(sardine::url url, std::size_t buffer_nb, next_policy policy) {
-    //     auto global_index = box<std::size_t, host_ctx>::open(url);
+    //     auto global_index = box<std::size_t, host_context>::open(url);
     //     if (not global_index)
     //         return unexpected(global_index.error());
 
@@ -36,12 +36,12 @@ namespace sardine::ring
         idx = (idx == 0 ? buffer_nb : idx) - 1;
     }
 
-    bool index::has_next(host_ctx& ctx) {
+    bool index::has_next(host_context& ctx) {
         global_index.recv(ctx);
         return global_index.value != idx;
     }
 
-    void index::send(host_ctx& ctx) {
+    void index::send(host_context& ctx) {
         save_index = global_index.value;
         global_index.value = idx;
         global_index.send(ctx);
@@ -49,7 +49,7 @@ namespace sardine::ring
         incr_local();
     }
 
-    void index::recv(host_ctx& ctx) {
+    void index::recv(host_context& ctx) {
         // Always recv just in case.
         save_index = global_index.value;
         global_index.recv(ctx);
@@ -61,7 +61,7 @@ namespace sardine::ring
 
     }
 
-    void index::revert_send(host_ctx& ctx) {
+    void index::revert_send(host_context& ctx) {
         global_index.value = save_index;
         global_index.send(ctx);
 
@@ -69,7 +69,7 @@ namespace sardine::ring
         decr_local();
     }
 
-    void index::revert_recv(host_ctx& ctx) {
+    void index::revert_recv(host_context& ctx) {
         if (policy == next_policy::next) {
             decr_local();
         } else { // policy == next_policy::last

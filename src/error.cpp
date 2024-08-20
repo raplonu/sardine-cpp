@@ -13,7 +13,41 @@ namespace sardine
     }
 
     std::string error_category::message( int ev ) const {
-        return "unkown error";
+        switch (static_cast<error>(ev)) {
+            case error::success: return "success";
+
+            case error::local_url_invalid_host: return "local url invalid host";
+            case error::local_url_invalid_path: return "local url invalid path";
+
+            case error::json_parse_reference: return "json parse reference";
+
+            case error::url_resource_not_registered: return "resource not registered, cannot generate url";
+            case error::url_unknown_scheme:          return "url unknown scheme";
+
+            case error::accessor_rank_mismatch:  return "accessor rank mismatch";
+            case error::accessor_not_scalar:     return "accessor not scalar";
+            case error::accessor_not_range:      return "accessor not range";
+            case error::accessor_not_contiguous: return "accessor not contiguous";
+
+            case error::host_type_not_supported:  return "host type not supported";
+            case error::host_url_invalid_path:    return "host url invalid path";
+            case error::host_url_offset_overflow: return "host url offset overflow";
+            case error::host_url_size_overflow:   return "host url size overflow";
+
+            case error::cuda_type_not_supported:  return "cuda type not supported";
+            case error::cuda_url_invalid_path:    return "cuda url invalid path";
+            case error::cuda_url_offset_overflow: return "cuda url offset overflow";
+            case error::cuda_url_size_overflow:   return "cuda url size overflow";
+
+            case error::ring_missing_size:          return "ring missing size";
+            case error::ring_url_missing_size:      return "ring url missing size";
+            case error::ring_url_missing_data:      return "ring url missing data";
+            case error::ring_url_missing_index:     return "ring url missing index";
+            case error::ring_url_missing_buffer_nb: return "ring url missing buffer nb";
+            case error::ring_url_missing_policy:    return "ring url missing policy";
+            case error::ring_url_invalid_policy:    return "ring url invalid policy";
+        }
+        return "unknown";
     }
 
 } // namespace sardine

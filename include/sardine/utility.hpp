@@ -2,6 +2,8 @@
 
 #include <sardine/type.hpp>
 
+#include <emu/span.hpp>
+
 #include <fmt/format.h>
 
 #include <boost/interprocess/shared_memory_object.hpp>
@@ -12,13 +14,24 @@
 #include <ranges>
 #include <string_view>
 
+namespace nanobind {
+    template <typename... Args> class ndarray;
+}
+
 namespace sardine
 {
+    template<typename Requested, typename T>
+    constexpr auto wrap_ref(T&& t) noexcept {
+        if constexpr (std::is_reference_v<Requested>)
+            return std::ref(t);
+        else
+            return t;
+    }
 
     template<typename T>
     constexpr result<T> as_result(boost::system::result<T> res) {
         if (res)
-            return res.value();
+            return wrap_ref<T>(res.value());
         else
             return unexpected(res.error());
     }
@@ -35,28 +48,36 @@ namespace sardine
 
     // Handle reference, span and mdspan
     // converts a value to a span of bytes, automatically detect constness
-    template<typename View>
-    constexpr auto as_span_of_bytes(View&& value) {
-        using d_view = emu::decay<View>;
+
+namespace detail
+{
+        template<typename View>
+        struct as_span_of_bytes;
+
+        template<typename View>
+            requires (not std::same_as<emu::decay<View>, nanobind::ndarray<>>)
+        struct as_span_of_bytes<View> {
+
+            static constexpr auto as_span(View&& value) {
+                using d_view = emu::decay<View>;
+
+                if constexpr (emu::cpts::span< d_view >) {
+                    return emu::as_auto_bytes(value);
+                } else if constexpr (emu::cpts::mdspan< d_view >) {
+                    return emu::as_auto_bytes(std::span{value.data_handle(), value.mapping().required_span_size()});
+                } else {
+                    return emu::as_auto_bytes(std::span{&value, 1});
+                }
+            }
+        };
+
+} // namespace detail
 
 
-        if constexpr (emu::cpts::span< d_view >) {
-            if constexpr (std::is_const_v<typename d_view::element_type>)
-                return std::as_bytes(value);
-            else
-                return std::as_writable_bytes(value);
 
-        } else if constexpr (emu::cpts::mdspan< d_view >) {
-            if constexpr (std::is_const_v<typename d_view::element_type>)
-                return std::as_bytes(std::span{value.data_handle(), value.mapping().required_span_size()});
-            else
-                return std::as_writable_bytes(std::span{value.data_handle(), value.mapping().required_span_size()});
-
-        } else
-            if constexpr (std::is_const_v<View>)
-                return std::as_bytes(std::span{&value, 1});
-            else
-                return std::as_writable_bytes(std::span{&value, 1});
+    template<typename T>
+    constexpr auto as_span_of_bytes(T&& value) {
+        return detail::as_span_of_bytes<T>::as_span(std::forward<T>(value));
     }
 
 

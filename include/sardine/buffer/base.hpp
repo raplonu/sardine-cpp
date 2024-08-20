@@ -31,14 +31,14 @@ namespace detail
 
     template <typename T>
     struct adaptor_type {
-        using value_type = T;
+        // using value_type = T;
         // using proxy_type = T;
         using interface_type = T&;
     };
 
     template <cpts::all_view V>
     struct adaptor_type< V > {
-        using value_type = typename V::value_type;
+        // using value_type = typename V::value_type;
         // using proxy_type = std::span<value_type>;
         using interface_type = V;
     };
@@ -46,8 +46,8 @@ namespace detail
 } // namespace detail
 
     /// The underlying type
-    template<typename T>
-    using value_type = typename detail::adaptor_type<T>::value_type;
+    // template<typename T>
+    // using value_type = typename detail::adaptor_type<T>::value_type;
 
     /// internal representation type for typed implementation.
     // template<typename T>
@@ -64,6 +64,7 @@ namespace interface
     {
         virtual ~view_t() = default;
 
+        virtual byte* data_handle() = 0;
         virtual span_b view() = 0;
         virtual sardine::url url() = 0;
     };
@@ -91,6 +92,38 @@ namespace interface
     };
 
 } // namespace interface
+
+    /**
+     * @brief A basic producer/consumer that uses bytes range as storage.
+     *
+     * Since producer and consumer are the same, we use the same struct for both.
+     *
+     */
+    template<typename Ctx>
+    struct default_producer_consumer
+    {
+        span_b shm_data;
+        sardine::url u;
+
+        default_producer_consumer(span_b data, sardine::url u)
+            : shm_data(data)
+            , u(move(u))
+        {}
+
+        byte* data_handle() {
+            return shm_data.data();
+        }
+
+        span_b view() {
+            return shm_data;
+        }
+
+        void recv(Ctx&) {}
+        void send(Ctx&) {}
+        void revert(Ctx&) {}
+
+        url_view url() const { return u; }
+    };
 
 } // namespace buffer
 
@@ -154,7 +187,7 @@ namespace buffer::interface
         V init(V shm_data) {
             using element_type = typename V::element_type;
 
-            auto ptr = reinterpret_cast<element_type*>(local_data.data());
+            auto* ptr = reinterpret_cast<element_type*>(local_data.data());
 
             if constexpr (cpts::mdview<V>)
                 return V(ptr, shm_data.mapping);
@@ -164,9 +197,9 @@ namespace buffer::interface
     };
 
     template<typename T, typename Ctx>
-    struct box : buffer::view_base< T, box< T, Ctx > >
+    struct box : buffer::interface_base< T, box< T, Ctx > >
     {
-        using base_t = buffer::view_base< T, box >;
+        using base_t = buffer::interface_base< T, box >;
         using base_t::accessor_t;
         using base_t::accessor;
 
@@ -182,14 +215,15 @@ namespace buffer::interface
         box(interface_t view);
 
         box( sardine::accessor<T> a, s_producer<Ctx> p_impl, s_consumer<Ctx> c_impl )
-            : base_t(std::move(a))
-            , prod_impl(std::move(p_impl))
-            , cons_impl(std::move(c_impl))
+            : base_t(move(a))
+            , prod_impl(move(p_impl))
+            , cons_impl(move(c_impl))
             , storage(cons_impl->view())
             , value(storage.init(this->convert(cons_impl->view())))
         {}
 
         void send(Ctx& ctx) {
+            // TODO: move the copy out of the accessor and add the Ctx as a parameter.
             this->copy(value, this->convert(prod_impl->view()));
             prod_impl->send(ctx);
         }
@@ -219,9 +253,9 @@ namespace buffer::interface
     };
 
     template<typename T>
-    struct view_t : buffer::view_base < T, view_t <T> >
+    struct view_t : buffer::interface_base < T, view_t <T> >
     {
-        using base_t = buffer::view_base< T, view_t >;
+        using base_t = buffer::interface_base< T, view_t >;
         using base_t::accessor_t;
 
         using interface_t = buffer::interface_type<T>;
@@ -231,11 +265,11 @@ namespace buffer::interface
         view_t(interface_t view);
 
         view_t(sardine::accessor<T> a, s_view i)
-            : base_t(std::move(a))
-            , impl(std::move(i))
+            : base_t(move(a))
+            , impl(move(i))
         {}
 
-        interface_t view() const {
+        auto view() const -> decltype(auto) {
             return this->convert(impl->view());
         }
 
@@ -253,9 +287,9 @@ namespace buffer::interface
     };
 
     template <typename T, typename Ctx>
-    struct producer : buffer::view_base< T, producer< T, Ctx > >
+    struct producer : buffer::interface_base< T, producer< T, Ctx > >
     {
-        using base_t = buffer::view_base< T, producer >;
+        using base_t = buffer::interface_base< T, producer >;
         using base_t::accessor_t;
         using base_t::accessor;
 
@@ -266,11 +300,11 @@ namespace buffer::interface
         producer(interface_t view);
 
         producer(sardine::accessor<T> a, s_producer<Ctx> i)
-            : base_t(std::move(a))
-            , impl(std::move(i))
+            : base_t(move(a))
+            , impl(move(i))
         {}
 
-        interface_t view() const {
+        auto view() const -> decltype(auto) {
             return this->convert(impl->view());
         }
 
@@ -297,24 +331,24 @@ namespace buffer::interface
     };
 
     template <typename T, typename Ctx>
-    struct consumer : buffer::view_base< T, consumer< T, Ctx > >
+    struct consumer : buffer::interface_base< T, consumer< T, Ctx > >
     {
-        using interface_t = buffer::interface_type<T>;
-
-        using base_t = buffer::view_base< T, consumer >;
+        using base_t = buffer::interface_base< T, consumer >;
         using base_t::accessor_t;
         using base_t::accessor;
+
+        using interface_t = buffer::interface_type<T>;
 
         s_consumer<Ctx> impl;
 
         consumer(interface_t view);
 
         consumer(sardine::accessor<T> a, s_consumer<Ctx> i)
-            : base_t(std::move(a))
-            , impl(std::move(i))
+            : base_t(move(a))
+            , impl(move(i))
         {}
 
-        interface_t view() const {
+        auto view() const -> decltype(auto) {
             return this->convert(impl->view());
         }
 
@@ -349,7 +383,7 @@ namespace buffer::interface
         [[no_unique_address]] sardine::accessor<T> accessor;
 
         factory(s_factory<Ctx> impl, sardine::accessor<T> accessor)
-            : impl(std::move(impl))
+            : impl(move(impl))
             , accessor(accessor)
         {}
 
@@ -358,13 +392,13 @@ namespace buffer::interface
 
         result< producer<T, Ctx> > create_producer() {
             return impl->create_producer().map([&](s_producer<Ctx> s_prod) {
-                return producer<T, Ctx>{ accessor, std::move(s_prod) };
+                return producer<T, Ctx>{ accessor, move(s_prod) };
             });
         }
 
         result< consumer<T, Ctx> > create_consumer() {
             return impl->create_consumer().map([&](s_consumer<Ctx> s_cons) {
-                return consumer<T, Ctx>{ accessor, std::move(s_cons) };
+                return consumer<T, Ctx>{ accessor, move(s_cons) };
             });
         }
 

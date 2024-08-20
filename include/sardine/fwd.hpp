@@ -1,5 +1,7 @@
 #pragma once
 
+#include <emu/type_traits.hpp>
+
 namespace std
 {
 
@@ -42,9 +44,11 @@ namespace tl
 
 namespace sardine
 {
+    template<typename T>
+    using return_type = std::conditional_t<emu::is_ref<T>, std::reference_wrapper<std::remove_reference_t<T>>, T>;
 
     template<typename T>
-    using result = tl::expected<T, std::error_code>;
+    using result = tl::expected< return_type< T >, std::error_code>;
 
     using boost::urls::url;
     using boost::urls::url_view;

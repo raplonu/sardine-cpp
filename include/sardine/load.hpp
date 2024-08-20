@@ -1,7 +1,7 @@
 #pragma once
 
 #include <sardine/type/json.hpp>
-#include <sardine/type/url.hpp>
+#include <sardine/url.hpp>
 
 namespace sardine
 {
@@ -11,22 +11,29 @@ namespace sardine
         if constexpr (cpts::loadable<T>)
             return T::load(jv);
 
-        // Try to convert the json into a url or check if it contains a one.
-        result<url> maybe_url;
+        // Create the variable with an error state (even if it is not an error)
+        result<url> maybe_url = make_unexpected(error::success);
 
+        // Try to convert the json into a url or check if it contains a one.
+
+        // Special case when requesting a std::string, we don't want to accidentally parse it to a url.
+        // url support is done by explicitly putting it inside jv["_url"]
         if constexpr (not std::is_same_v<T, std::string>)
-            // Special case when requesting a std::string, we don't want to accidentally parse it to a url.
-            // url support is done by explicitly putting it inside jv["_url"]
             maybe_url = json::try_value_to< url >( jv );
 
         // If there is not url, we check if the json has a url inside "_url" key.
-        if (not maybe_url and jv.is_object() and jv.contains("_url")) {
-            maybe_url = json::try_value_to< url >( jv["_url"] );
+        if (not maybe_url and jv.is_object()) {
+            auto& obj = jv.get_object();
+            if (auto* u = obj.if_contains("_url"); u)
+                maybe_url = json::try_value_to< url >( *u );
         }
 
-        EMU_RETURN_IF_VALUE(maybe_url.map( &from_url<T> ));
+        EMU_RETURN_IF_VALUE(maybe_url.map( &from_url< T > ));
 
-        return json::try_value_to<T>( jv );
+        if constexpr ( not emu::is_ref<T> and json::bj::has_value_to<T>::value )
+            return json::try_value_to<T>( jv );
+        else
+            return make_unexpected( error::json_parse_reference );
 
     }
 

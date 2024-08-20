@@ -8,12 +8,13 @@ class SardinePythonConan(ConanFile):
     settings = 'os', 'compiler', 'build_type', 'arch'
 
     default_options = {
-        # 'emu/*:cuda' : True # Should not be necessary, but it is.
+        'emu/*:cuda'   : False, # Should not be necessary, but it is.
+        'emu/*:python' : True, # Should not be necessary, but it is.
     }
 
     requires = [
         'sardine/1.0.0', # keep the version number in sync with the C++ version.
-        'emu-python/1.0.0',
+        'emu/1.0.0',
         # 'pybind11/2.10.4',
     ]
 

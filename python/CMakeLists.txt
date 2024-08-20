@@ -30,24 +30,29 @@ endif()
 find_package(Python 3.8
   REQUIRED COMPONENTS Interpreter Development.Module
   OPTIONAL_COMPONENTS Development.SABIModule)
-find_package(nanobind CONFIG REQUIRED)
+find_package(pybind11 CONFIG REQUIRED)
 find_package(sardine REQUIRED)
-find_package(emu-python REQUIRED)
+find_package(emu REQUIRED)
 
-nanobind_add_module(_sardine MODULE
+pybind11_add_module(_sardine
     src/_sardine.cpp
-    src/managed.cpp
+    src/context.cpp
+    src/url.cpp
+    # src/managed.cpp
     # src/json.cpp
     # src/semaphore.cpp
-    # src/region/host.cpp
+    src/region/host.cpp
     # src/region/device.cpp
+    src/buffer.cpp
 )
+
+set_target_properties(_sardine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 target_include_directories(_sardine PUBLIC include)
 
 target_compile_features(_sardine PUBLIC cxx_std_20)
 
-target_link_libraries(_sardine PRIVATE sardine::sardine emu::python)
+target_link_libraries(_sardine PRIVATE sardine::sardine emu::emu)
 
 # Install the python module in the sardine python package.
 install(TARGETS _sardine LIBRARY DESTINATION sardine)

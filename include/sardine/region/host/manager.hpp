@@ -6,14 +6,12 @@
 #include <emu/cstring_view.hpp>
 #include <emu/unordered_map.hpp>
 
-#include <string>
-
 namespace sardine::region::host
 {
 
-    struct manager : protected emu::unordered_map<std::string, handle>
+    struct manager : protected emu::unordered_map<string, handle>
     {
-        using base = emu::unordered_map<std::string, handle>;
+        using base = emu::unordered_map<string, handle>;
 
         static manager &instance();
 
@@ -24,13 +22,13 @@ namespace sardine::region::host
         manager(const manager &) = delete;
         manager(manager &&) = delete;
 
-        span_b open(std::string name);
-        span_b create(std::string name, std::size_t size);
-        span_b open_or_create(std::string name, std::size_t size);
+        span_b open(string name);
+        span_b create(string name, size_t size);
+        span_b open_or_create(string name, size_t size);
 
-        span_b at(emu::cstring_view name);
+        span_b at(cstring_view name);
 
-        optional<memory_handle> find_handle(const std::byte* ptr);
+        optional<shm_handle> find_handle(const byte* ptr);
     };
 
 } // namespace sardine::region::host

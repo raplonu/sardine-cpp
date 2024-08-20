@@ -2,23 +2,27 @@ cmake_minimum_required(VERSION 3.27)
 
 project(sardine VERSION 0.1.0 LANGUAGES CXX)
 
-add_compile_options (-fdiagnostics-color=always -fconcepts-diagnostics-depth=6)
+# Always generate compile_commands.json. Used by clangd and other tools.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# add_compile_options (-fdiagnostics-color=always -fconcepts-diagnostics-depth=6)
 
 add_library(sardine
+    src/url.cpp
     src/type/json.cpp
     src/type/url.cpp
     src/error.cpp
+    src/region/local.cpp
     src/region/host.cpp
     src/region/host/manager.cpp
     src/buffer/ring.cpp
-    # src/utility.cpp
     # src/managed.cpp
     # src/managed/manager.cpp
     # src/json.cpp
     # src/context.cpp
     # src/value/json.cpp
-    # src/region/device.cpp
-    # src/region/device/manager.cpp
+    src/region/cuda/device.cpp
+    src/region/cuda/device/manager.cpp
     # src/buffer/adaptor.cpp
 
 

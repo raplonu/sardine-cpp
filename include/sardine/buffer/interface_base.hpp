@@ -7,12 +7,12 @@ namespace sardine::buffer
 {
 
     template <typename T, typename Derived>
-    struct view_base : sardine::accessor<T>
+    struct interface_base : sardine::accessor<T>
     {
         using accessor_t = sardine::accessor<T>;
 
-        view_base(const accessor_t & a) : accessor_t(a) {}
-        view_base(const view_base &) = default;
+        interface_base(const accessor_t & a) : accessor_t(a) {}
+        interface_base(const interface_base &) = default;
 
         sardine::accessor<T>       & accessor()       { return *this; }
         sardine::accessor<T> const & accessor() const { return *this; }
@@ -23,27 +23,31 @@ namespace sardine::buffer
     };
 
     template <cpts::view V, typename Derived>
-    struct view_base< V, Derived > : sardine::accessor< V >
+    struct interface_base< V, Derived > : sardine::accessor< V >
     {
         using accessor_t = sardine::accessor< V >;
 
         using element_type = typename V::element_type;
 
-        view_base(const accessor_t & a) : accessor_t(a) {}
-        view_base(const view_base &) = default;
+        interface_base(const accessor_t & a) : accessor_t(a) {}
+        interface_base(const interface_base &) = default;
 
         accessor_t       & accessor()       { return *this; }
         accessor_t const & accessor() const { return *this; }
 
         auto close_lead_dim() const
         {
-            using new_type = view_base<element_type, Derived>;
+            using new_type = interface_base<element_type, Derived>;
             using new_accessor_t = typename new_type::accessor_t;
             return new_type{new_accessor_t{this->offset}};
         }
 
         auto subspan(std::size_t new_offset, std::size_t new_size = std::dynamic_extent) const {
-            return self().clone_with_new_accessor(accessor_t::subspan(new_offset, new_size));
+            // accessors are unaware of the element type, so we need to multiply by the size of the element
+            return self().clone_with_new_accessor(accessor_t::subspan(
+                new_offset * sizeof(element_type),
+                (new_size == std::dynamic_extent ? new_size : new_size * sizeof(element_type))
+            ));
         }
 
     private:
@@ -52,14 +56,14 @@ namespace sardine::buffer
     };
 
     template <cpts::mdview V, typename Derived>
-    struct view_base< V, Derived > : sardine::accessor< V >
+    struct interface_base< V, Derived > : sardine::accessor< V >
     {
         using accessor_t = sardine::accessor< V >;
 
         using element_type = typename V::element_type;
 
-        view_base(const accessor_t & a) : accessor_t(a) {}
-        view_base(const view_base &) = default;
+        interface_base(const accessor_t & a) : accessor_t(a) {}
+        interface_base(const interface_base &) = default;
 
         accessor_t       & accessor()       { return *this; }
         accessor_t const & accessor() const { return *this; }

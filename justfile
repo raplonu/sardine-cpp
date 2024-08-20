@@ -7,6 +7,9 @@ install *args:
 
 # Install sardine
 cpp-install *args:
+    # unregister just in case or else consumer will continue to use the editable version
+    just unregister
+
     conan create . -b missing {{args}}
 
 # Install sardine-python
@@ -19,7 +22,7 @@ dev *args:
     just python-dev
 
 cpp-dev *args:
-    conan editable add .
+    just register
     conan build . -b missing {{args}}
 
 python-dev *args:

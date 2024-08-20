@@ -2,14 +2,33 @@
 
 #include <boost/interprocess/detail/os_thread_functions.hpp>
 
-namespace sardine::detail
+namespace sardine::local
 {
 
-    optional<url> url_of(span_cb data) {
+    optional<url> url_from_bytes(span_cb data) {
         auto pid = boost::interprocess::ipcdetail::get_current_process_id();
 
-        return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, pid, data.data(), data.size()));
+        return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, pid, reinterpret_cast<std::uintptr_t>(data.data()), data.size()));
     }
 
+    result<span_b> bytes_from_url(url_view u) {
+        auto pid = boost::interprocess::ipcdetail::get_current_process_id();
 
-} // namespace sardine::detail
+        if (u.host() != std::to_string(pid))
+            return make_unexpected(error::local_url_invalid_host);
+
+        auto segments = u.segments();
+
+        if (segments.size() != 2)
+            return make_unexpected(error::local_url_invalid_path);
+
+        auto seg = segments.begin();
+
+        auto addr = boost::lexical_cast<std::uintptr_t>(*seg);
+        seg++;
+        auto size = boost::lexical_cast<std::size_t>(*seg);
+
+        return span_b{reinterpret_cast<std::byte*>(addr), size};
+    }
+
+} // namespace sardine::local

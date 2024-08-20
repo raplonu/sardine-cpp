@@ -2,7 +2,7 @@
 #include <sardine/python/managed_helper.hpp>
 #include <sardine/python/url_helper.hpp>
 
-#include <nanobind/nanobind.h>
+#include <pybind11/pybind11.h>
 
 #include <iterator>
 #include <string_view>

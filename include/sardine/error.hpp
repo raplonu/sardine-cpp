@@ -2,6 +2,7 @@
 
 #include <emu/expected.hpp>
 
+#include <stdexcept>
 #include <system_error>
 
 namespace sardine
@@ -17,6 +18,11 @@ namespace sardine
     {
         success = 0,
 
+        local_url_invalid_host,
+        local_url_invalid_path,
+
+        json_parse_reference,
+
         url_resource_not_registered,
         url_unknown_scheme,
 
@@ -30,13 +36,21 @@ namespace sardine
         host_url_offset_overflow,
         host_url_size_overflow,
 
+        cuda_type_not_supported,
+        cuda_url_invalid_path,
+        cuda_url_offset_overflow,
+        cuda_url_size_overflow,
+
         ring_missing_size,
         ring_url_missing_size,
         ring_url_missing_data,
         ring_url_missing_index,
         ring_url_missing_buffer_nb,
         ring_url_missing_policy,
-        ring_url_invalid_policy
+        ring_url_invalid_policy,
+
+        location_cuda_unsupported_source_memory,
+        location_cuda_device_region_not_registered
     };
 
     std::error_category const& sardine_category();
@@ -59,6 +73,11 @@ namespace sardine
      */
     inline emu::unexpected< std::error_code > make_unexpected( error e ) {
         return emu::unexpected( make_ec( e ) );
+    }
+
+    inline void throw_error( std::error_code e ) {
+        // do not check for success. This function is called only when an error is detected.
+        throw std::runtime_error( e.message() );
     }
 
 

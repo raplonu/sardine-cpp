@@ -1,11 +1,11 @@
-#include <sardine/region/device/manager.hpp>
+#include <sardine/region/cuda/device/manager.hpp>
 
-#include <sardine/region/host/manager.hpp>
+#include <sardine/region/host.hpp>
 #include <sardine/utility.hpp>
 
 #include <fmt/format.h>
 
-namespace sardine::region::cuda
+namespace sardine::region::cuda::device
 {
 
 
@@ -15,8 +15,8 @@ namespace sardine::region::cuda
         return instance;
     }
 
-    view_b manager::open(std::string name) {
-        return find_or_emplace(static_cast<base&>(*this), name, [&name] {
+    span_b manager::open(string name) {
+        return find_or_emplace(static_cast<base&>(*this), name, [&name] () -> handle{
             // open the shm object.
             auto host_view = host::open(name);
 
@@ -28,55 +28,53 @@ namespace sardine::region::cuda
             auto& object = *reinterpret_cast<handle_impl*>(host_view.data());
 
             // map the cuda ipc handle into the current process.
-            return handle(object, /* owning = */ true);
-        })->second.data;
+            return {cu::memory::ipc::import(object.handle), object.size }; //handle(object, /* owning = */ true);
+        })->second.view();
     }
 
-    view_b manager::create(std::string name, std::size_t size, ::cuda::device_t device) {
-        return emplace_or_throw(static_cast<base&>(*this), name, [&] {
+    span_b manager::create(string name, size_t size, cu::device_t device) {
+        return emplace_or_throw(static_cast<base&>(*this), name, [&] () -> handle {
             // create the shm object.
             auto host_view = host::create(name, sizeof(handle_impl));
 
             // allocate memory on the device locally and put it in a pool to keep it alive.
             // TODO: try to use cuda-api-wrappers ipc memory instead.
-            std::byte* ptr = pool.emplace(::cuda::memory::device::make_unique<std::byte[]>(device, size)).first->get();
+            auto buffer = cu::memory::device::make_unique_span<byte>(device, size);
+            byte* ptr = buffer.data();
 
-            // create the cuda ipc handle.
-            cudaIpcMemHandle_t cuda_handle;
-            auto status = cudaIpcGetMemHandle(&cuda_handle, ptr);
-            if (status != cudaSuccess) {
-                throw std::runtime_error(fmt::format("Failed to get cuda ipc handle: {}", cudaGetErrorString(status)));
-            }
+            pool.emplace(move(buffer));
+
+            cu::memory::ipc::ptr_handle_t handle = cu::memory::ipc::export_(ptr);
 
             // Get the object address in shm and construct it.
             // No need to call the destructor when the shm object will be destroyed because handle_impl is trivially destructible.
             static_assert(std::is_trivially_destructible_v<handle_impl>, "handle_impl must be trivially destructible or manager needs to call the destructor explicitly.");
-            auto& object = *new (reinterpret_cast<handle_impl*>(host_view.data())) handle_impl{cuda_handle, size, device.id()};
+            new (reinterpret_cast<handle_impl*>(host_view.data())) handle_impl{handle, size};
 
             // just return the device ptr, size and device id. owning = false indicate that the handle is not responsible for unmapping the memory.
-            return handle(object, /* owning = */ false);
-        })->second.data;
+            return {cu::memory::ipc::wrap(ptr, false), size};//handle(object, /* owning = */ false);
+        })->second.view();
     }
 
-    view_b manager::at(emu::cstring_view name) {
+    span_b manager::at(emu::cstring_view name) {
         auto it = base::find(name);
         if (it == base::end())
             throw std::runtime_error(fmt::format("No region named {} exists.", name));
         auto& h = it->second;
-        return h.data;
+        return h.view();
     }
 
-    emu::optional<shm_handle> manager::find_handle(const std::byte* ptr) {
+    optional<shm_handle> manager::find_handle(const byte* ptr) {
         for (auto& [name, handle] : static_cast<base&>(*this)) {
-            auto addr = reinterpret_cast<const std::byte*>(handle.data.data());
-            auto size = handle.data.size();
+            auto addr = reinterpret_cast<const byte*>(handle.view().data());
+            auto size = handle.view().size();
 
             if (addr <= ptr && ptr < addr + size) {
-                return shm_handle{name, static_cast<std::size_t>(ptr - addr)};
+                return shm_handle{name, static_cast<size_t>(ptr - addr)};
             }
         }
         return emu::nullopt;
     }
 
 
-} // namespace sardine::region::cuda
+} // namespace sardine::region::cuda::device

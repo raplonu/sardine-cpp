@@ -25,8 +25,8 @@ namespace
         ASSERT_EQ(url.host(), managed_filename);
         ASSERT_EQ(url.path(), "/integer_procon/4");
 
-        auto p_res = producer<int, host_ctx>::open(url);
-        auto c_res = consumer<int, host_ctx>::open(url);
+        auto p_res = producer<int, host_context>::open(url);
+        auto c_res = consumer<int, host_context>::open(url);
 
         ASSERT_TRUE(p_res);
         ASSERT_TRUE(c_res);
@@ -78,8 +78,8 @@ namespace
             }
         )");
 
-        auto p_res = producer<std::span<int>, host_ctx>::open(url, parameter);
-        auto c_res = consumer<std::span<int>, host_ctx>::open(url, parameter);
+        auto p_res = producer<std::span<int>, host_context>::open(url, parameter);
+        auto c_res = consumer<std::span<int>, host_context>::open(url, parameter);
 
         ASSERT_TRUE(p_res);
         ASSERT_TRUE(c_res);
@@ -87,7 +87,7 @@ namespace
         auto p = p_res.value();
         auto c = c_res.value();
 
-        host_ctx ctx;
+        host_context ctx;
 
         {
             auto pv = p.view();

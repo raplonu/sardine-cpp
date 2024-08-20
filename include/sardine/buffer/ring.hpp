@@ -60,27 +60,27 @@ namespace sardine::ring
     struct index
     {
 
-        box<std::size_t, host_ctx> global_index; // move to 2 values to be able to detect full vs empty.
+        box<std::size_t, host_context> global_index; // move to 2 values to be able to detect full vs empty.
         std::size_t idx;
         std::size_t buffer_nb;
         next_policy policy;
 
         std::size_t save_index = {};
 
-        index(box<std::size_t, host_ctx> global_index, std::size_t buffer_nb, next_policy policy);
+        index(box<std::size_t, host_context> global_index, std::size_t buffer_nb, next_policy policy);
         index(std::size_t& global_index, std::size_t buffer_nb, next_policy policy);
 
         void incr_local();
         void decr_local();
 
         // check if the next index is available
-        bool has_next(host_ctx& ctx);
+        bool has_next(host_context& ctx);
 
-        void send(host_ctx& ctx);
-        void recv(host_ctx& ctx);
+        void send(host_context& ctx);
+        void recv(host_context& ctx);
 
-        void revert_send(host_ctx& ctx);
-        void revert_recv(host_ctx& ctx);
+        void revert_send(host_context& ctx);
+        void revert_recv(host_context& ctx);
 
         sardine::url url() const {
             sardine::url u = global_index.url();
@@ -101,10 +101,10 @@ namespace sardine::ring
 
             auto opt_policy = urls::try_get_at(params, policy_key);
             EMU_TRUE_OR_RETURN_UNEXPECTED(opt_policy, make_ec(error::ring_url_missing_policy));
-            auto policy = parse_policy(*std::move(opt_policy));
+            auto policy = parse_policy(*move(opt_policy));
             EMU_TRUE_OR_RETURN_ERROR(policy);
 
-            return box<std::size_t, host_ctx>::open(url).map([&](auto global_index) {
+            return box<std::size_t, host_context>::open(url).map([&](auto global_index) {
                 return index(global_index, *buffer_nb, *policy);
             });
         }
@@ -122,13 +122,15 @@ namespace sardine::ring
         //     if (not b)
         //         return unexpected(b.error());
 
-        //     return index(*std::move(b), buffer_nb, policy);
+        //     return index(*move(b), buffer_nb, policy);
         // }
 
     };
 
 
-    struct view_t {
+    struct view_t
+    {
+
         sardine::url data_url;
         span_b data;
         index idx;
@@ -138,9 +140,9 @@ namespace sardine::ring
         std::size_t element_size;
 
         view_t(sardine::url data_url, span_b data, index idx, std::size_t size, std::size_t offset, std::size_t stride)
-            : data_url(std::move(data_url))
-            , data(std::move(data))
-            , idx(std::move(idx))
+            : data_url(move(data_url))
+            , data(move(data))
+            , idx(move(idx))
             , size(size)
             , offset(offset)
             , stride((stride == std::dynamic_extent) ? size : stride)
@@ -149,8 +151,12 @@ namespace sardine::ring
         view_t(const view_t&) = default;
 
         // view_t(interface_t data, index idx, std::size_t size, std::size_t offset = 0, std::size_t stride = std::dynamic_extent)
-        //     : view_t(sardine::view_t<T>(std::move(data)), std::move(idx), size, offset, stride)
+        //     : view_t(sardine::view_t<T>(move(data)), move(idx), size, offset, stride)
         // {}
+
+        byte* data_handle() {
+            return data.data();
+        }
 
         span_b view() {
             return data.subspan(idx.idx * stride + offset, size);
@@ -172,8 +178,8 @@ namespace sardine::ring
         }
 
         // static result< view_t > create(span_b data, index idx, std::size_t size, std::size_t offset = 0, std::size_t stride = std::dynamic_extent) {
-        //     return url_of_bytes(data).map([&](auto url) {
-        //         return view_t(url, std::move(data), std::move(idx), size, offset, stride);
+        //     return url_from_bytes(data).map([&](auto url) {
+        //         return view_t(url, move(data), move(idx), size, offset, stride);
         //     });
         // }
     };
@@ -185,7 +191,7 @@ namespace sardine::ring
         using view_t::view_t;
 
         producer(view_t view)
-            : view_t(std::move(view))
+            : view_t(move(view))
         {}
 
         void send(Ctx& ctx) {
@@ -205,7 +211,7 @@ namespace sardine::ring
         using view_t::view_t;
 
         consumer(view_t view)
-            : view_t(std::move(view))
+            : view_t(move(view))
         {}
 
         void recv(Ctx& ctx) {
@@ -227,8 +233,8 @@ namespace sardine::ring
         std::size_t offset_; // should I keep the offset ?
 
         factory(md_descriptor_impl md_descriptor, url_view u, span_b shm_data, index idx, std::size_t size, std::size_t offset, std::size_t stride)
-            : md_descriptor(std::move(md_descriptor))
-            , view(u, shm_data, std::move(idx), size, offset, stride)
+            : md_descriptor(move(md_descriptor))
+            , view(u, shm_data, move(idx), size, offset, stride)
         {}
 
         std::size_t offset() const override { return md_descriptor.offset(); }
@@ -253,19 +259,19 @@ namespace sardine::ring
             auto offset = urls::try_parse_at<std::size_t>(params, offset_key).value_or(0);
             auto stride = urls::try_parse_at<std::size_t>(params, stride_key).value_or(std::dynamic_extent);
 
-            auto data    = urls::try_get_at(params, data_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(data, make_ec(error::ring_url_missing_data));
-            auto url_idx = urls::try_get_at(params, index_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(url_idx, make_ec(error::ring_url_missing_index));
+            auto data_url    = urls::try_get_at(params, data_key);
+            EMU_TRUE_OR_RETURN_UNEXPECTED(data_url, make_ec(error::ring_url_missing_data));
+            auto idx_url = urls::try_get_at(params, index_key);
+            EMU_TRUE_OR_RETURN_UNEXPECTED(idx_url, make_ec(error::ring_url_missing_index));
 
-            auto memory_h = bytes_from_url(url(*data));
+            auto memory_h = bytes_from_url(url(*data_url));
             EMU_TRUE_OR_RETURN_ERROR(memory_h);
 
             auto md = make_md_descriptor(params);
             EMU_TRUE_OR_RETURN_ERROR(md);
 
-            return index::open(url(*url_idx)).map([&](auto idx) {
-                return std::make_shared<factory>(*std::move(md), u, *memory_h, std::move(idx), *size, offset, stride);
+            return index::open(url(*idx_url)).map([&](auto idx) {
+                return std::make_shared<factory>(*move(md), u, *memory_h, move(idx), *size, offset, stride);
             });
 
         }
@@ -279,7 +285,7 @@ namespace detail
         requires cpts::closable_lead_dim< sardine::accessor< emu::decay<T> > >
     auto make_view(T&& data, index idx, std::size_t offset = 0)
     {
-        auto accessor = from_view(EMU_FWD(data));
+        auto accessor = accessor_from_view(EMU_FWD(data));
 
         auto view = as_span_of_bytes(data);
 
@@ -289,12 +295,12 @@ namespace detail
 
         constexpr static std::size_t t_size = sizeof(typename decltype(closed_accessor)::value_type);
 
-        return url_of_bytes(view).map([&](auto url) {
+        return url_from_bytes(view).map([&](auto url) {
             return std::make_pair(
-                std::move(closed_accessor),
+                move(closed_accessor),
                 view_t(
-                    std::move(url), view,
-                    std::move(idx),
+                    move(url), view,
+                    move(idx),
                     closed_accessor.size() * t_size,
                     offset * t_size,
                     closed_accessor.lead_stride() * t_size
@@ -308,29 +314,29 @@ namespace detail
 
     template<typename T>
     auto make_view(T&& data, index idx, std::size_t offset = 0) {
-        return detail::make_view(EMU_FWD(data), std::move(idx), offset).map([&](auto pair) {
-            auto [accessor, view] = std::move(pair);
+        return detail::make_view(EMU_FWD(data), move(idx), offset).map([&](auto pair) {
+            auto [accessor, view] = move(pair);
             using data_view_t = typename decltype(accessor)::view_type;
-            return sardine::view_t<data_view_t>(accessor, buffer::make_s_view(std::move(view)));
+            return sardine::view_t<data_view_t>(accessor, buffer::make_s_view(move(view)));
         });
     }
 
 
     template<typename Ctx, typename T>
     auto make_producer(T&& data, index idx, std::size_t offset = 0) {
-        return detail::make_view(EMU_FWD(data), std::move(idx), offset).map([&](auto pair) {
-            auto [accessor, view] = std::move(pair);
+        return detail::make_view(EMU_FWD(data), move(idx), offset).map([&](auto pair) {
+            auto [accessor, view] = move(pair);
             using data_view_t = typename decltype(accessor)::view_type;
-            return sardine::producer<data_view_t, Ctx>(accessor, buffer::make_s_producer<Ctx>(producer<Ctx>(std::move(view))));
+            return sardine::producer<data_view_t, Ctx>(accessor, buffer::make_s_producer<Ctx>(producer<Ctx>(move(view))));
         });
     }
 
     template<typename Ctx, typename T>
     auto make_consumer(T&& data, index idx, std::size_t offset = 0) {
-        return detail::make_view(EMU_FWD(data), std::move(idx), offset).map([&](auto pair) {
-            auto [accessor, view] = std::move(pair);
+        return detail::make_view(EMU_FWD(data), move(idx), offset).map([&](auto pair) {
+            auto [accessor, view] = move(pair);
             using data_view_t = typename decltype(accessor)::view_type;
-            return sardine::consumer<data_view_t, Ctx>(accessor, buffer::make_s_consumer<Ctx>(consumer<Ctx>(std::move(view))));
+            return sardine::consumer<data_view_t, Ctx>(accessor, buffer::make_s_consumer<Ctx>(consumer<Ctx>(move(view))));
         });
     }
 

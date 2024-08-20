@@ -6,19 +6,22 @@ class sardineConan(ConanFile):
     version = '1.0.0'
     license = ''
 
+    # generates shared and fpic options
+    # implements = ["auto_shared_fpic"]
+
+    options = {
+        'shared': [True, False],
+        'fPIC': [True, False],
+    }
+
     exports_sources = 'CMakeLists.txt', 'include/*', 'src/*', 'test/*'
 
     settings = 'os', 'compiler', 'build_type', 'arch'
 
-    options = {
-        'fPIC'          : [True, False],
-        'shared'        : [True, False],
-    }
-
     default_options = {
-        'fPIC'         : True,
-        'shared'       : False,
-        # 'emu/*:cuda'   : True,
+        'emu/*:cuda'   : True,
+        'shared': False,
+        'fPIC': True,
     }
 
     def requirements(self):

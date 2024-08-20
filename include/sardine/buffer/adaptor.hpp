@@ -17,14 +17,16 @@ namespace native
 
     struct view_t {
         span_b view_;
-        span_b       view  (      ) { return view_; }
+
+        byte* data_handle() { return view_.data(); }
+        span_b view() { return view_; }
 
         sardine::url url() {
-            auto maybe_url = url_of_bytes(view_);
+            auto maybe_url = url_from_bytes(view_);
             if (maybe_url)
                 return *maybe_url;
             else
-                throw std::runtime_error(fmt::format("url_of_bytes failed: {}", maybe_url.error()));
+                throw std::runtime_error(fmt::format("url_from_bytes failed: {}", maybe_url.error().message()));
         }
     };
 
@@ -55,7 +57,9 @@ namespace adaptor
             : impl(std::move(impl))
         {}
 
+        byte* data_handle() override { return impl.data_handle(); }
         span_b view() override { return impl.view(); }
+
         sardine::url url() override { return impl.url(); }
     };
 
@@ -68,9 +72,12 @@ namespace adaptor
             : impl(std::move(impl))
         {}
 
-        void         send  (Ctx& ctx) override { impl.send(ctx);     }
-        void         revert(Ctx& ctx) override { impl.revert(ctx);   }
-        span_b       view  (        ) override { return impl.view(); }
+        void send(Ctx& ctx) override { impl.send(ctx);     }
+        void revert(Ctx& ctx) override { impl.revert(ctx);   }
+
+        byte* data_handle() override { return impl.data_handle(); }
+        span_b view() override { return impl.view(); }
+
         sardine::url url( ) override { return impl.url();  }
     };
 
@@ -83,9 +90,12 @@ namespace adaptor
             : impl(std::move(impl))
         {}
 
-        void         recv  (Ctx& ctx) override { impl.recv(ctx);     }
-        void         revert(Ctx& ctx) override { impl.revert(ctx);   }
-        span_b       view  (        ) override { return impl.view(); }
+        void recv  (Ctx& ctx) override { impl.recv(ctx);     }
+        void revert(Ctx& ctx) override { impl.revert(ctx);   }
+
+        byte* data_handle() override { return impl.data_handle(); }
+        span_b view() override { return impl.view(); }
+
         sardine::url url( ) override { return impl.url();  }
     };
 

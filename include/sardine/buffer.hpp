@@ -4,6 +4,7 @@
 #include <sardine/buffer/adaptor.hpp>
 #include <sardine/buffer/ring.hpp>
 #include <sardine/buffer/region/host.hpp>
+#include <sardine/buffer/region/cuda/device.hpp>
 // #include <sardine/buffer/managed.hpp>
 
 namespace sardine
@@ -21,28 +22,28 @@ namespace sardine
 
     template <typename T, typename Ctx>
     box<T, Ctx>::box(interface_t view)
-        : base_t(from_view(view))
-        , prod_impl(buffer::make_s_producer<Ctx>(buffer::native::producer<host_ctx>{as_span_of_bytes(view)}))
-        , cons_impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<host_ctx>{as_span_of_bytes(view)}))
+        : base_t(accessor_from_view(view))
+        , prod_impl(buffer::make_s_producer<Ctx>(buffer::native::producer<host_context>{as_span_of_bytes(view)}))
+        , cons_impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<host_context>{as_span_of_bytes(view)}))
         , storage(cons_impl->view())
         , value(storage.init(accessor().convert(cons_impl->view())))
     {}
 
     template <typename T>
     view_t<T>::view_t(interface_t view)
-        : base_t(from_view(view))
+        : base_t(accessor_from_view(view))
         , impl(buffer::make_s_view(buffer::native::view_t{as_span_of_bytes(view)}))
     {}
 
     template <typename T, typename Ctx>
     producer<T, Ctx>::producer(interface_t view)
-        : base_t(from_view(view))
+        : base_t(accessor_from_view(view))
         , impl(buffer::make_s_producer<Ctx>(buffer::native::producer<Ctx>{as_span_of_bytes(view)}))
     {}
 
     template <typename T, typename Ctx>
     consumer<T, Ctx>::consumer(interface_t view)
-        : base_t(from_view(view))
+        : base_t(accessor_from_view(view))
         , impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<Ctx>{as_span_of_bytes(view)}))
     {}
 
@@ -58,6 +59,8 @@ namespace sardine
         //     return json::factory<proxy_t, Ctx>::create(u);
         else if (scheme == region::host::url_scheme)
             return region::host::factory<Ctx>::create(u);
+        else if (scheme == region::cuda::device::url_scheme)
+            return region::cuda::device::factory<Ctx>::create(u);
         // else if (scheme == managed::url_scheme)
         //     return managed::factory<Ctx>::create(u);
         else
@@ -121,7 +124,7 @@ namespace sardine
 
     // // template<typename T>
     // // auto box<T>::load(const json::value& jv) -> result<box> {
-    // //     return factory<T, host_ctx>::create(jv)
+    // //     return factory<T, host_context>::create(jv)
     // //         .and_then([](auto f) {
     // //             return f.create_box();
     // //         }

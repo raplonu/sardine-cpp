@@ -4,7 +4,7 @@
 #include <sardine/concepts.hpp>
 #include <sardine/type.hpp>
 
-#include <sardine/accessor.hpp>
+#include <sardine/view_mapper.hpp>
 
 #include <sardine/type/url.hpp>
 #include <sardine/type/json.hpp>

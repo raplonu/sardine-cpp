@@ -47,6 +47,7 @@ namespace sardine
 
     };
 
-
+    template<typename T>
+    using location_adaptor_of = location_adaptor< emu::location_type_of<T> >;
 
 } // namespace sardine

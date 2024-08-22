@@ -1,7 +1,8 @@
 #pragma once
 
+#include "view_mapper.hpp"
 #include <sardine/type.hpp>
-#include <sardine/accessor.hpp>
+#include <sardine/view_mapper.hpp>
 #include <sardine/error.hpp>
 
 namespace sardine
@@ -21,7 +22,7 @@ namespace detail
     template<typename T>
     result<T> from_url( url_view u ) {
         if (auto view = bytes_from_url(u); view)
-            return make_accessor< emu::rm_ref< T > >(u.params())
+            return make_view_mapper< emu::rm_ref< T > >(u.params())
                 .map([&](auto as) {
                     return wrap_ref<T>(as.convert(*view));
                 });

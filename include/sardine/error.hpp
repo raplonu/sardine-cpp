@@ -26,10 +26,10 @@ namespace sardine
         url_resource_not_registered,
         url_unknown_scheme,
 
-        accessor_rank_mismatch,
-        accessor_not_scalar,
-        accessor_not_range,
-        accessor_not_contiguous,
+        view_mapper_rank_mismatch,
+        view_mapper_not_scalar,
+        view_mapper_not_range,
+        view_mapper_not_contiguous,
 
         host_type_not_supported,
         host_url_invalid_path,

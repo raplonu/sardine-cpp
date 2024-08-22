@@ -24,10 +24,10 @@ namespace sardine
             case error::url_resource_not_registered: return "resource not registered, cannot generate url";
             case error::url_unknown_scheme:          return "url unknown scheme";
 
-            case error::accessor_rank_mismatch:  return "accessor rank mismatch";
-            case error::accessor_not_scalar:     return "accessor not scalar";
-            case error::accessor_not_range:      return "accessor not range";
-            case error::accessor_not_contiguous: return "accessor not contiguous";
+            case error::view_mapper_rank_mismatch:  return "view_mapper rank mismatch";
+            case error::view_mapper_not_scalar:     return "view_mapper not scalar";
+            case error::view_mapper_not_range:      return "view_mapper not range";
+            case error::view_mapper_not_contiguous: return "view_mapper not contiguous";
 
             case error::host_type_not_supported:  return "host type not supported";
             case error::host_url_invalid_path:    return "host url invalid path";
@@ -46,6 +46,9 @@ namespace sardine
             case error::ring_url_missing_buffer_nb: return "ring url missing buffer nb";
             case error::ring_url_missing_policy:    return "ring url missing policy";
             case error::ring_url_invalid_policy:    return "ring url invalid policy";
+
+            case error::location_cuda_unsupported_source_memory: return "location cuda unsupported source memory";
+            case error::location_cuda_device_region_not_registered: return "location cuda device region not registered";
         }
         return "unknown";
     }

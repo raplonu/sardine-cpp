@@ -14,9 +14,9 @@
 #include <ranges>
 #include <string_view>
 
-namespace nanobind {
-    template <typename... Args> class ndarray;
-}
+// namespace nanobind {
+//     template <typename... Args> class ndarray;
+// }
 
 namespace sardine
 {
@@ -52,11 +52,7 @@ namespace sardine
 namespace detail
 {
         template<typename View>
-        struct as_span_of_bytes;
-
-        template<typename View>
-            requires (not std::same_as<emu::decay<View>, nanobind::ndarray<>>)
-        struct as_span_of_bytes<View> {
+        struct as_span_of_bytes {
 
             static constexpr auto as_span(View&& value) {
                 using d_view = emu::decay<View>;
@@ -70,6 +66,10 @@ namespace detail
                 }
             }
         };
+        // struct as_span_of_bytes;
+
+        // template<typename View>
+            // requires (not std::same_as<emu::decay<View>, nanobind::ndarray<>>)
 
 } // namespace detail
 

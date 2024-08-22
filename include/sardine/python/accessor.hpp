@@ -125,7 +125,7 @@ namespace buffer::detail
         }
 
         accessor close_lead_dim() const {
-            return submdspan_accessor(py::make_tuple(0));
+            return submdspan_view_mapper(py::make_tuple(0));
         }
 
         py_array convert(span_b buffer) const {
@@ -186,7 +186,7 @@ namespace buffer::detail
         }
 
     protected:
-        accessor submdspan_accessor(py::handle args) const
+        accessor submdspan_view_mapper(py::handle args) const
         {
             py::dict scope;
             scope["mapping"] = fake_array;
@@ -243,7 +243,7 @@ namespace buffer
         }
 
         auto submdspan(py::handle args) const {
-            return self().clone_with_new_accessor(this->submdspan_accessor(args));
+            return self().clone_with_new_view_mapper(this->submdspan_view_mapper(args));
         }
 
     private:

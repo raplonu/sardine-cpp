@@ -33,6 +33,8 @@ namespace sardine
 
     using emu::nullopt;
 
+    using emu::in_place;
+
     /**
      * @brief This is a helper type that is used to bypass the optional/expected limitation of not being able to hold a reference.
      *

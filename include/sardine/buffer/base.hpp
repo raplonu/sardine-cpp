@@ -3,233 +3,57 @@
 #include <sardine/type.hpp>
 #include <sardine/url.hpp>
 #include <sardine/context.hpp>
-#include <sardine/accessor.hpp>
-#include <sardine/buffer/view_base.hpp>
+#include <sardine/view_mapper.hpp>
+#include <sardine/buffer/utility.hpp>
+#include <sardine/buffer/interface.hpp>
+#include <sardine/buffer/view_mapper_base.hpp>
+
+#include <sardine/location/adaptor.hpp>
 
 #include <emu/concepts.hpp>
 
-#include <vector>
-#include <memory>
 #include <cstddef>
 
 namespace sardine
 {
 
-    /**
-     * @brief Additional parameter besides the url.
-     *
-     * It's based on sardine::json_t
-     *
-     */
-    // using map_t = json_t;
-
-namespace buffer
-{
-
-namespace detail
-{
-
-    template <typename T>
-    struct adaptor_type {
-        // using value_type = T;
-        // using proxy_type = T;
-        using interface_type = T&;
-    };
-
-    template <cpts::all_view V>
-    struct adaptor_type< V > {
-        // using value_type = typename V::value_type;
-        // using proxy_type = std::span<value_type>;
-        using interface_type = V;
-    };
-
-} // namespace detail
-
-    /// The underlying type
-    // template<typename T>
-    // using value_type = typename detail::adaptor_type<T>::value_type;
-
-    /// internal representation type for typed implementation.
-    // template<typename T>
-    // using proxy_type = typename detail::adaptor_type<T>::proxy_type;
-
-    /// Type returned by producer and consumer.
-    template<typename T>
-    using interface_type = typename detail::adaptor_type<T>::interface_type;
-
-namespace interface
-{
-
-    struct view_t
-    {
-        virtual ~view_t() = default;
-
-        virtual byte* data_handle() = 0;
-        virtual span_b view() = 0;
-        virtual sardine::url url() = 0;
-    };
-
-    template <typename Ctx>
-    struct producer : view_t
-    {
-        virtual ~producer() = default;
-
-        virtual void   send(Ctx&) = 0;
-        virtual void   revert(Ctx&) = 0;
-
-        // virtual sardine::url url() = 0;
-    };
-
-    template <typename Ctx>
-    struct consumer : view_t
-    {
-        virtual ~consumer() = default;
-
-        virtual void   recv(Ctx&) = 0;
-        virtual void   revert(Ctx&) = 0;
-
-        // virtual sardine::url url() = 0;
-    };
-
-} // namespace interface
-
-    /**
-     * @brief A basic producer/consumer that uses bytes range as storage.
-     *
-     * Since producer and consumer are the same, we use the same struct for both.
-     *
-     */
-    template<typename Ctx>
-    struct default_producer_consumer
-    {
-        span_b shm_data;
-        sardine::url u;
-
-        default_producer_consumer(span_b data, sardine::url u)
-            : shm_data(data)
-            , u(move(u))
-        {}
-
-        byte* data_handle() {
-            return shm_data.data();
-        }
-
-        span_b view() {
-            return shm_data;
-        }
-
-        void recv(Ctx&) {}
-        void send(Ctx&) {}
-        void revert(Ctx&) {}
-
-        url_view url() const { return u; }
-    };
-
-} // namespace buffer
-
-    using s_view = std::shared_ptr< buffer::interface::view_t >;
-
-    template<typename Ctx>
-    using s_producer = std::shared_ptr< buffer::interface::producer<Ctx> >;
-
-    template<typename Ctx>
-    using s_consumer = std::shared_ptr< buffer::interface::consumer<Ctx> >;
-
-namespace buffer::interface
-{
-
-    template<typename Ctx>
-    struct factory : sardine::interface::md_descriptor
-    {
-        virtual ~factory() = default;
-
-        //Note: factory cannot guarantee that the producer and consumer are always available.
-        // Some factories may be read-only, some may be write-only (unlikely).
-
-        virtual result< s_producer<Ctx> > create_producer() = 0;
-        virtual result< s_consumer<Ctx> > create_consumer() = 0;
-    };
-
-} // namespace buffer::interface
-
-    template<typename Ctx>
-    using s_factory = std::shared_ptr< buffer::interface::factory<Ctx> >;
-
-    template<typename T>
-    struct storage
-    {
-        // Note: empty storage since T is not a view.
-        storage(span_b shm_data) {}
-
-        // span_b data() {
-        //     return std::as_writable_bytes(std::span{&value, 1});
-        // }
-
-        T init(T& shm_data) {
-            return shm_data;
-        }
-    };
-
-    template<cpts::view V>
-    struct storage< V >
-    {
-        //TODO: use unique_ptr instead of vector.
-        std::vector< std::byte > local_data;
-
-        storage(span_b shm_data):
-            local_data(shm_data.begin(), shm_data.end())
-        {}
-
-        // span_b data() {
-        //     return local_data;
-        // }
-
-        V init(V shm_data) {
-            using element_type = typename V::element_type;
-
-            auto* ptr = reinterpret_cast<element_type*>(local_data.data());
-
-            if constexpr (cpts::mdview<V>)
-                return V(ptr, shm_data.mapping);
-            else
-                return V(ptr, shm_data.size());
-        }
-    };
-
     template<typename T, typename Ctx>
     struct box : buffer::interface_base< T, box< T, Ctx > >
     {
         using base_t = buffer::interface_base< T, box >;
-        using base_t::accessor_t;
-        using base_t::accessor;
+        using base_t::view_mapper_t;
+        using base_t::view_mapper;
 
         using interface_t = buffer::interface_type<T>;
 
-        s_producer<Ctx> prod_impl;
-        s_consumer<Ctx> cons_impl;
+        buffer::s_producer<Ctx> prod_impl;
+        buffer::s_consumer<Ctx> cons_impl;
 
         // storage may be empty if the T is not a view.
-        [[no_unique_address]] sardine::storage<T> storage;
+        [[no_unique_address]] buffer::storage<T> storage;
         T value;
+
 
         box(interface_t view);
 
-        box( sardine::accessor<T> a, s_producer<Ctx> p_impl, s_consumer<Ctx> c_impl )
+        box( sardine::view_mapper<T> a, buffer::s_producer<Ctx> p_impl, buffer::s_consumer<Ctx> c_impl )
             : base_t(move(a))
             , prod_impl(move(p_impl))
+            // , prod_location(prod_impl->bytes())
             , cons_impl(move(c_impl))
-            , storage(cons_impl->view())
-            , value(storage.init(this->convert(cons_impl->view())))
+            // , cons_location(cons_impl->bytes())
+            , storage(cons_impl->bytes())
+            , value(storage.init(this->convert(cons_impl->bytes())))
         {}
 
         void send(Ctx& ctx) {
             // TODO: move the copy out of the accessor and add the Ctx as a parameter.
-            this->copy(value, this->convert(prod_impl->view()));
+            buffer::copy(value, this->source_convert(prod_impl->bytes()), ctx);
             prod_impl->send(ctx);
         }
         void recv(Ctx& ctx) {
             cons_impl->recv(ctx);
-            this->copy(this->convert(cons_impl->view()), value);
+            buffer::copy(this->source_convert(cons_impl->bytes()), value, ctx);
         }
 
         void revert(Ctx& ctx) {
@@ -244,7 +68,7 @@ namespace buffer::interface
         }
 
         template<typename NT>
-        auto clone_with_new_accessor(sardine::accessor<NT> new_accessor) const -> box<NT, Ctx> {
+        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> box<NT, Ctx> {
             return box<NT, Ctx>( new_accessor, prod_impl, cons_impl );
         }
 
@@ -256,21 +80,29 @@ namespace buffer::interface
     struct view_t : buffer::interface_base < T, view_t <T> >
     {
         using base_t = buffer::interface_base< T, view_t >;
-        using base_t::accessor_t;
+        using base_t::view_mapper_t;
+
+        using location_adaptor = location_adaptor_of<T>;
 
         using interface_t = buffer::interface_type<T>;
 
-        s_view impl;
+        buffer::s_view impl;
+        [[no_unique_address]] location_adaptor location;
 
         view_t(interface_t view);
 
-        view_t(sardine::accessor<T> a, s_view i)
+        view_t(sardine::view_mapper<T> a, buffer::s_view i)
             : base_t(move(a))
             , impl(move(i))
+            , location(impl->bytes())
         {}
 
         auto view() const -> decltype(auto) {
-            return this->convert(impl->view());
+            // impl->bytes() returns the full regions of bytes.
+            // location.convert(impl->bytes()) potentially translate the region to a region compatible with T.
+            // For instance, if T is emu::cuda::device::span and the region point to host memory, the location will use the coresponding device memory region.
+            // this->convert(location.convert(impl->bytes())) will convert the region to a view of type T.
+            return this->convert(location.convert(impl->bytes()));
         }
 
         sardine::url url() const {
@@ -280,7 +112,7 @@ namespace buffer::interface
         }
 
         template<typename NT>
-        auto clone_with_new_accessor(sardine::accessor<NT> new_accessor) const -> view_t<NT> {
+        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> view_t<NT> {
             return view_t<NT>( new_accessor, impl );
         }
 
@@ -290,22 +122,30 @@ namespace buffer::interface
     struct producer : buffer::interface_base< T, producer< T, Ctx > >
     {
         using base_t = buffer::interface_base< T, producer >;
-        using base_t::accessor_t;
-        using base_t::accessor;
+        using base_t::view_mapper_t;
+        using base_t::view_mapper;
+
+        using location_adaptor = location_adaptor_of<T>;
 
         using interface_t = buffer::interface_type<T>;
 
-        s_producer<Ctx> impl;
+        buffer::s_producer<Ctx> impl;
+        [[no_unique_address]] location_adaptor location;
 
         producer(interface_t view);
 
-        producer(sardine::accessor<T> a, s_producer<Ctx> i)
+        producer(sardine::view_mapper<T> a, buffer::s_producer<Ctx> i)
             : base_t(move(a))
             , impl(move(i))
+            , location(impl->bytes())
         {}
 
         auto view() const -> decltype(auto) {
-            return this->convert(impl->view());
+            // impl->bytes() returns the full regions of bytes.
+            // location.convert(impl->bytes()) potentially translate the region to a region compatible with T.
+            // For instance, if T is emu::cuda::device::span and the region point to host memory, the location will use the coresponding device memory region.
+            // this->convert(location.convert(impl->bytes())) will convert the region to a view of type T.
+            return this->convert(location.convert(impl->bytes()));
         }
 
         void send(Ctx& ctx) { impl->send(ctx); }
@@ -320,7 +160,7 @@ namespace buffer::interface
         }
 
         template<typename NT>
-        auto clone_with_new_accessor(sardine::accessor<NT> new_accessor) const -> producer<NT, Ctx> {
+        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> producer<NT, Ctx> {
             return producer<NT, Ctx>( new_accessor, impl );
         }
 
@@ -334,22 +174,30 @@ namespace buffer::interface
     struct consumer : buffer::interface_base< T, consumer< T, Ctx > >
     {
         using base_t = buffer::interface_base< T, consumer >;
-        using base_t::accessor_t;
-        using base_t::accessor;
+        using base_t::view_mapper_t;
+        using base_t::view_mapper;
+
+        using location_adaptor = location_adaptor_of<T>;
 
         using interface_t = buffer::interface_type<T>;
 
-        s_consumer<Ctx> impl;
+        buffer::s_consumer<Ctx> impl;
+        [[no_unique_address]] location_adaptor location;
 
         consumer(interface_t view);
 
-        consumer(sardine::accessor<T> a, s_consumer<Ctx> i)
+        consumer(sardine::view_mapper<T> a, buffer::s_consumer<Ctx> i)
             : base_t(move(a))
             , impl(move(i))
+            , location(impl->bytes())
         {}
 
         auto view() const -> decltype(auto) {
-            return this->convert(impl->view());
+            // impl->bytes() returns the full regions of bytes.
+            // location.convert(impl->bytes()) potentially translate the region to a region compatible with T.
+            // For instance, if T is emu::cuda::device::span and the region point to host memory, the location will use the coresponding device memory region.
+            // this->convert(location.convert(impl->bytes())) will convert the region to a view of type T.
+            return this->convert(location.convert(impl->bytes()));
         }
 
         void recv(Ctx& ctx) { impl->recv(ctx); }
@@ -365,7 +213,7 @@ namespace buffer::interface
 
 
         template<typename NT>
-        auto clone_with_new_accessor(sardine::accessor<NT> new_accessor) const -> consumer<NT, Ctx> {
+        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> consumer<NT, Ctx> {
             return consumer<NT, Ctx>( new_accessor, impl );
         }
         // sardine::url url() const { return impl->url(); }
@@ -379,26 +227,26 @@ namespace buffer::interface
     struct factory
     {
 
-        s_factory<Ctx> impl;
-        [[no_unique_address]] sardine::accessor<T> accessor;
+        buffer::s_factory<Ctx> impl;
+        [[no_unique_address]] sardine::view_mapper<T> view_mapper;
 
-        factory(s_factory<Ctx> impl, sardine::accessor<T> accessor)
+        factory(buffer::s_factory<Ctx> impl, sardine::view_mapper<T> view_mapper)
             : impl(move(impl))
-            , accessor(accessor)
+            , view_mapper(move(view_mapper))
         {}
 
-        static auto create_impl(url_view u) -> result< s_factory<Ctx> >;
+        static auto create_impl(url_view u) -> result< buffer::s_factory<Ctx> >;
         static auto create(url_view u) -> result<factory>;
 
         result< producer<T, Ctx> > create_producer() {
-            return impl->create_producer().map([&](s_producer<Ctx> s_prod) {
-                return producer<T, Ctx>{ accessor, move(s_prod) };
+            return impl->create_producer().map([&](buffer::s_producer<Ctx> s_prod) {
+                return producer<T, Ctx>{ view_mapper, move(s_prod) };
             });
         }
 
         result< consumer<T, Ctx> > create_consumer() {
-            return impl->create_consumer().map([&](s_consumer<Ctx> s_cons) {
-                return consumer<T, Ctx>{ accessor, move(s_cons) };
+            return impl->create_consumer().map([&](buffer::s_consumer<Ctx> s_cons) {
+                return consumer<T, Ctx>{ view_mapper, move(s_cons) };
             });
         }
 

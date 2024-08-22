@@ -1,11 +1,10 @@
 #pragma once
 
 #include <sardine/buffer/base.hpp>
-#include <sardine/buffer/adaptor.hpp>
+#include <sardine/buffer/impl.hpp>
 #include <sardine/buffer/ring.hpp>
 #include <sardine/buffer/region/host.hpp>
 #include <sardine/buffer/region/cuda/device.hpp>
-// #include <sardine/buffer/managed.hpp>
 
 namespace sardine
 {
@@ -22,33 +21,36 @@ namespace sardine
 
     template <typename T, typename Ctx>
     box<T, Ctx>::box(interface_t view)
-        : base_t(accessor_from_view(view))
+        : base_t(view_mapper_from_view(view))
         , prod_impl(buffer::make_s_producer<Ctx>(buffer::native::producer<host_context>{as_span_of_bytes(view)}))
         , cons_impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<host_context>{as_span_of_bytes(view)}))
-        , storage(cons_impl->view())
-        , value(storage.init(accessor().convert(cons_impl->view())))
+        , storage(cons_impl->bytes())
+        , value(storage.init(view_mapper().convert(cons_impl->bytes())))
     {}
 
     template <typename T>
     view_t<T>::view_t(interface_t view)
-        : base_t(accessor_from_view(view))
+        : base_t(view_mapper_from_view(view))
         , impl(buffer::make_s_view(buffer::native::view_t{as_span_of_bytes(view)}))
+        , location(impl->bytes())
     {}
 
     template <typename T, typename Ctx>
     producer<T, Ctx>::producer(interface_t view)
-        : base_t(accessor_from_view(view))
+        : base_t(view_mapper_from_view(view))
         , impl(buffer::make_s_producer<Ctx>(buffer::native::producer<Ctx>{as_span_of_bytes(view)}))
+        , location(impl->bytes())
     {}
 
     template <typename T, typename Ctx>
     consumer<T, Ctx>::consumer(interface_t view)
-        : base_t(accessor_from_view(view))
+        : base_t(view_mapper_from_view(view))
         , impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<Ctx>{as_span_of_bytes(view)}))
+        , location(impl->bytes())
     {}
 
     template<typename T, typename Ctx>
-    auto factory<T, Ctx>::create_impl(url_view u) -> result<s_factory<Ctx>> {
+    auto factory<T, Ctx>::create_impl(url_view u) -> result<buffer::s_factory<Ctx>> {
         auto scheme = u.scheme();
 
         // using proxy_t = buffer::proxy_type<T>;
@@ -72,12 +74,12 @@ namespace sardine
     auto factory<T, Ctx>::create(url_view u) -> result<factory> {
         auto scheme = u.scheme();
 
-        result<s_factory<Ctx>> res = create_impl(u);
+        result<buffer::s_factory<Ctx>> res = create_impl(u);
         EMU_TRUE_OR_RETURN_ERROR( res );
 
-        return sardine::accessor<T>::create(*res.value())
-            .map([&](auto accessor) {
-                return factory{res.value(), accessor};
+        return sardine::view_mapper<T>::create(*res.value())
+            .map([&](auto view_mapper) {
+                return factory{res.value(), view_mapper};
             });
     }
 
@@ -89,7 +91,7 @@ namespace sardine
                 EMU_TRUE_OR_RETURN_ERROR( prod );
                 auto cons = f.impl->create_consumer();
                 EMU_TRUE_OR_RETURN_ERROR( cons );
-                return box<T, Ctx>(f.accessor, *prod, *cons);
+                return box<T, Ctx>(f.view_mapper, *prod, *cons);
             }
         );
     }

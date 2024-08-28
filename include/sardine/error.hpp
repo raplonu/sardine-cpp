@@ -18,6 +18,8 @@ namespace sardine
     {
         success = 0,
 
+        converter_not_found,
+
         local_url_invalid_host,
         local_url_invalid_path,
 
@@ -61,9 +63,7 @@ namespace sardine
      * @param e
      * @return std::error_code
      */
-    inline std::error_code make_ec( error e ) {
-        return std::error_code( static_cast<int>( e ), sardine_category() );
-    }
+    std::error_code make_ec( error e );
 
     /**
      * @brief Utility function to easily exit from a function that return a expected type.
@@ -71,16 +71,12 @@ namespace sardine
      * @param e
      * @return tl::unexpected< std::error_code >
      */
-    inline emu::unexpected< std::error_code > make_unexpected( error e ) {
-        return emu::unexpected( make_ec( e ) );
-    }
+    emu::unexpected< std::error_code > make_unexpected( error e );
 
-    inline void throw_error( std::error_code e ) {
-        // do not check for success. This function is called only when an error is detected.
-        throw std::runtime_error( e.message() );
-    }
+    inline void throw_error( std::error_code e );
 
 
 } // namespace sardine
 
-template<> struct std::is_error_code_enum< ::sardine::error >: std::true_type { };
+template<>
+struct std::is_error_code_enum< ::sardine::error > : std::true_type { };

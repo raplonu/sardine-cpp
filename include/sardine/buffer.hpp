@@ -1,10 +1,9 @@
 #pragma once
 
+#include "buffer/impl.hpp"
 #include <sardine/buffer/base.hpp>
 #include <sardine/buffer/impl.hpp>
 #include <sardine/buffer/ring.hpp>
-#include <sardine/buffer/region/host.hpp>
-#include <sardine/buffer/region/cuda/device.hpp>
 
 namespace sardine
 {
@@ -53,21 +52,22 @@ namespace sardine
     auto factory<T, Ctx>::create_impl(url_view u) -> result<buffer::s_factory<Ctx>> {
         auto scheme = u.scheme();
 
+        constexpr static auto requested_device_type = emu::location_type_of<T>::device_type;
+
         // using proxy_t = buffer::proxy_type<T>;
 
         if (scheme == ring::url_scheme)
-            return ring::factory<Ctx>::create(u);
+            return ring::factory<Ctx>::create(u, requested_device_type);
         // if (scheme == json::url_scheme)
         //     return json::factory<proxy_t, Ctx>::create(u);
-        else if (scheme == region::host::url_scheme)
-            return region::host::factory<Ctx>::create(u);
-        else if (scheme == region::cuda::device::url_scheme)
-            return region::cuda::device::factory<Ctx>::create(u);
+        // else if (scheme == region::host::url_scheme)
+        //     return region::host::factory<Ctx>::create(u, requested_device_type);
+        // else if (scheme == region::cuda::device::url_scheme)
+        //     return region::cuda::device::factory<Ctx>::create(u, requested_device_type);
         // else if (scheme == managed::url_scheme)
         //     return managed::factory<Ctx>::create(u);
         else
-            return make_unexpected(error::url_unknown_scheme);
-
+            return buffer::default_factory<Ctx>::create(u, requested_device_type);
     }
 
     template<typename T, typename Ctx>

@@ -16,6 +16,7 @@ add_library(sardine
     src/region/host.cpp
     src/region/host/manager.cpp
     src/buffer/ring.cpp
+    src/memory_converter.cpp
     # src/managed.cpp
     # src/managed/manager.cpp
     # src/json.cpp

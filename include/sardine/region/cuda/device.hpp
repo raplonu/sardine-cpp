@@ -38,6 +38,6 @@ namespace sardine::region::cuda::device
 
     optional<url> url_from_bytes(span_cb data);
 
-    result<span_b> bytes_from_url(url_view u);
+    result<bytes_and_device> bytes_from_url(url_view u);
 
 } // namespace sardine::region::cuda::device

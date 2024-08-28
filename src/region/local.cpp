@@ -11,7 +11,7 @@ namespace sardine::local
         return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, pid, reinterpret_cast<std::uintptr_t>(data.data()), data.size()));
     }
 
-    result<span_b> bytes_from_url(url_view u) {
+    result<bytes_and_device> bytes_from_url(url_view u) {
         auto pid = boost::interprocess::ipcdetail::get_current_process_id();
 
         if (u.host() != std::to_string(pid))
@@ -28,7 +28,16 @@ namespace sardine::local
         seg++;
         auto size = boost::lexical_cast<std::size_t>(*seg);
 
-        return span_b{reinterpret_cast<std::byte*>(addr), size};
+        span_b data{reinterpret_cast<std::byte*>(addr), size};
+
+        return bytes_and_device{
+            .region=data,
+            .data=data,
+            .device={
+                .device_type=emu::dlpack::device_type_t::kDLCPU,
+                .device_id=0
+            }
+        };
     }
 
 } // namespace sardine::local

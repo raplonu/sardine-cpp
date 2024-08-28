@@ -35,7 +35,7 @@ namespace sardine::region::host
             return buffer::make_s_consumer<Ctx>(buffer::default_producer_consumer<Ctx>{shm_data, u});
         }
 
-        static result< buffer::s_factory<Ctx> > create(url_view u) {
+        static result< buffer::s_factory<Ctx> > create(url_view u, device_type_t requested_device_type) {
             auto memory_h = bytes_from_url(u);
             EMU_TRUE_OR_RETURN_ERROR(memory_h);
 

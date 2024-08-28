@@ -29,7 +29,7 @@ namespace sardine::region::host
         });
     }
 
-    result<span_b> bytes_from_url(url_view url) {
+    result<bytes_and_device> bytes_from_url(url_view url) {
         auto data = open(url.host());
 
         auto segments = url.segments();
@@ -49,7 +49,14 @@ namespace sardine::region::host
         if (offset + size > data.size())
             return make_unexpected(error::host_url_size_overflow);
 
-        return data.subspan(offset, size);
+        return bytes_and_device{
+            .region=data,
+            .data=data.subspan(offset, size),
+            .device={
+                .device_type=emu::dlpack::device_type_t::kDLCPU,
+                .device_id=0
+            }
+        };
     }
 
 } // namespace sardine::region::host

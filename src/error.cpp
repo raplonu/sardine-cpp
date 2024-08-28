@@ -16,6 +16,8 @@ namespace sardine
         switch (static_cast<error>(ev)) {
             case error::success: return "success";
 
+            case error::converter_not_found: return "no converter found for device type";
+
             case error::local_url_invalid_host: return "local url invalid host";
             case error::local_url_invalid_path: return "local url invalid path";
 
@@ -53,4 +55,16 @@ namespace sardine
         return "unknown";
     }
 
+    std::error_code make_ec( error e ) {
+        return { static_cast<int>(e), sardine_category() };
+    }
+
+    emu::unexpected<std::error_code> make_unexpected( error e ) {
+        return emu::unexpected<std::error_code>( make_ec(e) );
+    }
+
+    void throw_error( error e ) {
+        // do not check for success. This function is called only when an error is detected.
+        throw std::system_error( make_ec(e) );
+    }
 } // namespace sardine

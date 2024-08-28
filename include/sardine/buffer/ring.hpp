@@ -252,7 +252,7 @@ namespace sardine::ring
             return buffer::make_s_consumer<Ctx>(consumer<Ctx>{view});
         }
 
-        static result< buffer::s_factory<Ctx> > create(url_view u) {
+        static result< buffer::s_factory<Ctx> > create(url_view u, device_type_t requested_device_type) {
             auto params = u.params();
 
             auto size   = urls::try_parse_at<size_t>(params, size_key);
@@ -266,7 +266,7 @@ namespace sardine::ring
             auto idx_url = urls::try_get_at(params, index_key);
             EMU_TRUE_OR_RETURN_UNEXPECTED(idx_url, make_ec(error::ring_url_missing_index));
 
-            auto memory_h = bytes_from_url(url(*data_url));
+            auto memory_h = detail::bytes_from_url(url(*data_url), requested_device_type);
             EMU_TRUE_OR_RETURN_ERROR(memory_h);
 
             auto mapping_desc = make_mapping_descriptor(params);
@@ -297,7 +297,9 @@ namespace detail
 
         constexpr static size_t t_size = sizeof(typename decltype(closed_accessor)::value_type);
 
-        return url_from_bytes(view).map([&](auto url) {
+        constexpr static auto requested_device_type = emu::location_type_of<emu::decay<T>>::device_type;
+
+        return sardine::detail::url_from_bytes(view, requested_device_type).map([&](auto url) {
             return std::make_pair(
                 move(closed_accessor),
                 view_t(

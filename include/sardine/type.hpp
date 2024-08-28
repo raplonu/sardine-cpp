@@ -8,6 +8,7 @@
 #include <emu/cstring_view.hpp>
 #include <emu/span.hpp>
 #include <emu/container.hpp>
+#include <emu/detail/dlpack_types.hpp>
 
 #include <boost/system.hpp>
 #include <boost/interprocess/creation_tags.hpp>
@@ -34,6 +35,8 @@ namespace sardine
     using emu::nullopt;
 
     using emu::in_place;
+
+    using emu::dlpack::device_type_t;
 
     /**
      * @brief This is a helper type that is used to bypass the optional/expected limitation of not being able to hold a reference.
@@ -63,5 +66,11 @@ namespace sardine
     // struct heap_allocator_tag {};
 
     // constexpr heap_allocator_tag heap_allocator;
+
+    struct bytes_and_device {
+        span_b region;
+        span_b data;
+        emu::dlpack::device_t device;
+    };
 
 } // namespace sardine

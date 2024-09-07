@@ -24,6 +24,8 @@ dev *args:
 cpp-dev *args:
     just register
     conan build . -b missing {{args}}
+    @# copy compile_commands.json from either debug of release folder
+    -@cp build/*/compile_commands.json build/
 
 python-dev *args:
     pip install --no-build-isolation -ve . {{args}}

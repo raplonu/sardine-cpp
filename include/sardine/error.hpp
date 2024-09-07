@@ -1,17 +1,20 @@
 #pragma once
 
-#include <emu/expected.hpp>
+#include <emu/error.hpp>
 
 #include <stdexcept>
 #include <system_error>
 
 namespace sardine
 {
+    using emu::result;
 
     struct error_category: public std::error_category
     {
         const char * name() const noexcept;
         std::string message( int ev ) const;
+
+        static const std::error_category& instance();
     };
 
     enum class error
@@ -32,16 +35,23 @@ namespace sardine
         view_mapper_not_scalar,
         view_mapper_not_range,
         view_mapper_not_contiguous,
+        view_mapper_missing_item_size,
+        view_mapper_item_size_mismatch,
+        view_mapper_incompatible_stride,
 
         host_type_not_supported,
         host_url_invalid_path,
         host_url_offset_overflow,
         host_url_size_overflow,
 
+        cuda_module_not_build,
+        cuda_invalid_memory_type,
         cuda_type_not_supported,
         cuda_url_invalid_path,
         cuda_url_offset_overflow,
         cuda_url_size_overflow,
+
+        managed_invalid_url_segment_count,
 
         ring_missing_size,
         ring_url_missing_size,
@@ -55,15 +65,13 @@ namespace sardine
         location_cuda_device_region_not_registered
     };
 
-    std::error_category const& sardine_category();
-
     /**
      * @brief Return a std::error_code from a sardine::error
      *
      * @param e
      * @return std::error_code
      */
-    std::error_code make_ec( error e );
+    std::error_code make_error_code( error e );
 
     /**
      * @brief Utility function to easily exit from a function that return a expected type.
@@ -74,7 +82,6 @@ namespace sardine
     emu::unexpected< std::error_code > make_unexpected( error e );
 
     inline void throw_error( std::error_code e );
-
 
 } // namespace sardine
 

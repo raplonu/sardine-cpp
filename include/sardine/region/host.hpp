@@ -30,12 +30,9 @@ namespace sardine::region::host
 
     optional<shm_handle> find_handle(const byte* ptr);
 
-    template<typename T>
-    concept can_handle_type = std::is_trivial_v<T>;
-
     constexpr auto url_scheme = "host";
 
-    optional<url> url_from_bytes(span_cb data);
+    optional<result<url>> url_from_bytes(span_cb data);
 
     result<bytes_and_device> bytes_from_url(url_view u);
 

@@ -16,7 +16,7 @@ namespace sardine::region::cuda
     using view_b = emu::span<byte>;
 
     struct handle_impl {
-        cu::memory::ipc::ptr_handle_t handle;
+        cudaIpcMemHandle_t handle;
         size_t size;
         // int device_id;
     };
@@ -35,8 +35,12 @@ namespace sardine::region::cuda
         //     // , owning{owning}
         // {}
 
+        byte* ptr() const {
+            return data.get<byte>();
+        }
+
         view_b view() const {
-            return view_b{data.get<byte>(), size};
+            return view_b{ptr(), size};
         }
 
         // ~handle() {

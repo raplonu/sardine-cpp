@@ -2,7 +2,7 @@
 #include <sardine/region/host/manager.hpp>
 #include <sardine/error.hpp>
 
-#include <boost/lexical_cast.hpp>
+#include <charconv>
 
 namespace sardine::region::host
 {
@@ -23,8 +23,8 @@ namespace sardine::region::host
         return manager::instance().find_handle(ptr);
     }
 
-    optional<url> url_from_bytes(span_cb data) {
-        return find_handle(data.data()).map([&](shm_handle handle) {
+    optional<result<url>> url_from_bytes(span_cb data) {
+        return find_handle(data.data()).map([&](shm_handle handle) -> result<url> {
             return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, handle.name, handle.offset, data.size()));
         });
     }
@@ -34,20 +34,27 @@ namespace sardine::region::host
 
         auto segments = url.segments();
 
-        if (segments.size() != 2)
-            return make_unexpected(error::host_url_invalid_path);
+        EMU_TRUE_OR_RETURN_UN_EC(segments.size() == 2, error::host_url_invalid_path);
 
         auto seg = segments.begin();
 
-        auto offset = boost::lexical_cast<size_t>(*seg);
-        if (offset > data.size())
-            return make_unexpected(error::host_url_offset_overflow);
+        size_t offset;
+        {
+            auto offset_query = *seg;
+            auto [p, ec] = std::from_chars(offset_query.data(), offset_query.data() + offset_query.size(), offset);
+            EMU_TRUE_OR_RETURN_UN_EC(ec == std::errc(), ec);
+        }
+        EMU_TRUE_OR_RETURN_UN_EC(offset <= data.size(), error::host_url_offset_overflow);
 
         seg++;
 
-        auto size = boost::lexical_cast<size_t>(*seg);
-        if (offset + size > data.size())
-            return make_unexpected(error::host_url_size_overflow);
+        size_t size;
+        {
+            auto size_query = *seg;
+            auto [p, ec] = std::from_chars(size_query.data(), size_query.data() + size_query.size(), size);
+            EMU_TRUE_OR_RETURN_UN_EC(ec == std::errc(), ec);
+        }
+        EMU_TRUE_OR_RETURN_UN_EC(offset + size <= data.size(), error::host_url_size_overflow);
 
         return bytes_and_device{
             .region=data,

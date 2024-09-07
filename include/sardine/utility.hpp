@@ -20,9 +20,29 @@
 
 namespace sardine
 {
-    template<typename Requested, typename T>
+    template<typename T>
+    inline byte* b_ptr_of(const T* t) {
+        return const_cast<byte*>(reinterpret_cast<const byte*>(t));
+    }
+
+    template<typename T>
+    inline byte* b_ptr_of(std::span<T> s) {
+        return b_ptr_of(s.data());
+    }
+
+    template<typename T>
+    inline void* v_ptr_of(const T* t) {
+        return const_cast<void*>(reinterpret_cast<const void*>(t));
+    }
+
+    template<typename T>
+    inline void* v_ptr_of(std::span<T> s) {
+        return v_ptr_of(s.data());
+    }
+
+    template<typename T>
     constexpr auto wrap_ref(T&& t) noexcept {
-        if constexpr (std::is_reference_v<Requested>)
+        if constexpr (emu::is_ref<T>)
             return std::ref(t);
         else
             return t;
@@ -31,7 +51,7 @@ namespace sardine
     template<typename T>
     constexpr result<T> as_result(boost::system::result<T> res) {
         if (res)
-            return wrap_ref<T>(res.value());
+            return wrap_ref(res.value());
         else
             return unexpected(res.error());
     }

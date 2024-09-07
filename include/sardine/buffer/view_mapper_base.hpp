@@ -61,8 +61,8 @@ namespace sardine::buffer
         auto subspan(std::size_t new_offset, std::size_t new_size = std::dynamic_extent) const {
             // view_mapper is unaware of the element type, so we need to multiply by the size of the element
             return self().clone_with_new_view_mapper(view_mapper_t::subspan(
-                new_offset * sizeof(element_type),
-                (new_size == std::dynamic_extent ? new_size : new_size * sizeof(element_type))
+                new_offset,
+                new_size
             ));
         }
 

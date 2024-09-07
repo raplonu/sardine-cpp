@@ -18,6 +18,8 @@ namespace sardine
 
 namespace urls
 {
+    using boost::urls::param_view;
+
     using boost::urls::params_view;
     using boost::urls::params_ref;
 

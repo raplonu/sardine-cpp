@@ -17,14 +17,15 @@ namespace sardine
     struct view_mapper
     {
         using view_type = T;
-        using source_type = T;
+        using convert_type = T&;
         using value_type = T;
 
         size_t offset_;
 
         static result< view_mapper > create(const interface::mapping_descriptor& f) {
-            if (f.extents().size() > 1)
-                return make_unexpected(error::view_mapper_not_scalar);
+            EMU_TRUE_OR_RETURN_UN_EC(f.item_size() == sizeof(value_type), error::view_mapper_item_size_mismatch);
+            EMU_TRUE_OR_RETURN_UN_EC(f.extents().size() == 1             , error::view_mapper_not_scalar);
+
             return view_mapper{f.offset()};
         }
 
@@ -40,63 +41,50 @@ namespace sardine
 
         size_t size() const { return 1; }
         size_t offset() const { return offset_; }
+        // size_t lead_stride() const { return 1; }
 
-        view_type& convert(span_b buffer) const {
-            EMU_ASSERT_MSG(buffer.size() >= sizeof(T), "Buffer is too small to hold the value.");
+        convert_type convert(span_b buffer) const {
+            EMU_ASSERT_MSG(buffer.size() == sizeof(value_type), "Buffer size is invalid.");
             return *(reinterpret_cast<T*>(buffer.data()) + offset_);
         }
-
-        source_type& source_convert(span_b buffer) const {
-            EMU_ASSERT_MSG(buffer.size() >= sizeof(T), "Buffer is too small to hold the value.");
-            return *(reinterpret_cast<T*>(buffer.data()) + offset_);
-        }
-
-        // span_b to_bytes(T& value) const {
-        //     return std::as_writable_bytes(std::span{&value, 1});
-        // }
-
-        // void copy(const T& src, T& dst) const {
-        //     dst = src;
-        // }
 
         void update_url(url& u) const {
             auto params = u.params();
 
-            params.set(offset_key, std::to_string(offset_));
+            params.set(item_size_key, std::to_string(sizeof(value_type)));
+            if (offset_ != 0)
+                params.set(offset_key, std::to_string(offset_));
             // params.set(extent_key, "[1]"); // not necessary, already default value
         }
 
-        // static constexpr span_b as_span_of_bytes(T& value) {
-        //     return std::as_writable_bytes(std::span{&value, 1});
-        // }
-
-        // static constexpr span_cb as_span_of_bytes(const T& value) {
-        //     return std::as_bytes(std::span{&value, 1});
-        // }
     };
 
-    template<typename T>
-    struct view_mapper< std::span<T> >
+    template<emu::cpts::any_span Span>
+    struct view_mapper< Span >
     {
-        using view_type = std::span<T>;
-        using source_type = std::span<T>;
-        using value_type = T;
+        using view_type = Span;
+        using convert_type = Span;
+        using value_type = typename Span::value_type;
+        using element_type = typename Span::element_type;
 
+    private:
         /**
          * @brief This fake span is used to keep track of the offset and size
          *
          * It should never be used to access the data, only to compute the subspan ibn the convert method.
          *
          */
-        std::span<std::byte> fake_span;
+        std::span<value_type> fake_span;
 
+    public:
         static result< view_mapper > create(const interface::mapping_descriptor& f) {
+            EMU_TRUE_OR_RETURN_UN_EC(f.item_size() == sizeof(value_type), error::view_mapper_item_size_mismatch);
+
             size_t size = 1;
             for (auto e : f.extents()) size *= e;
 
-            if (f.is_strided()) {
-                //TODO: check if strides are c contiguous
-            }
+            EMU_TRUE_OR_RETURN_UN_EC(not f.is_strided(), error::view_mapper_incompatible_stride);
+
             return view_mapper{f.offset(), size};
         }
 
@@ -105,7 +93,7 @@ namespace sardine
         }
 
         view_mapper(size_t offset, size_t size)
-            : fake_span(reinterpret_cast< std::byte* >(offset), size)
+            : fake_span(reinterpret_cast< value_type* >(offset), size)
         {}
 
         view_mapper(const view_mapper& other) = default;
@@ -114,15 +102,13 @@ namespace sardine
         size_t offset() const { return reinterpret_cast<size_t>(fake_span.data()); }
         size_t lead_stride() const { return 1; }
 
-        view_type convert(span_b buffer) const {
-            return emu::as_t<T>(buffer).subspan(offset(), size());
+        convert_type convert(span_b buffer) const {
+            EMU_ASSERT_MSG(buffer.size() == size() * sizeof(value_type), "Buffer size is invalid.");
+
+            return emu::as_t<element_type>(buffer).subspan(offset(), size());
         }
 
-        source_type source_convert(span_b buffer) const {
-            return emu::as_t<T>(buffer).subspan(offset(), size());
-        }
-
-        view_mapper<T> close_lead_dim() const {
+        view_mapper<element_type> close_lead_dim() const {
             return {offset()};
         }
 
@@ -133,8 +119,11 @@ namespace sardine
         void update_url(url& u) const {
             auto params = u.params();
 
-            params.set(offset_key, std::to_string(offset()));
-            params.set(extent_key, fmt::format("[{}]", size()));
+            params.set(item_size_key, std::to_string(sizeof(value_type)));
+            if (offset() != 0)
+                params.set(offset_key, std::to_string(offset()));
+            if (size() != 1)
+                params.set(extent_key, fmt::format("[{}]", size()));
         }
 
         // static constexpr span_b as_span_of_bytes(std::span<T> value) {
@@ -148,24 +137,26 @@ namespace sardine
     protected:
         //! WARNING, offset and size input are probably in element but members are in bytes !
         // possible to fix that
-        view_mapper subspan(size_t new_offset_in_bytes, size_t new_size_in_bytes) const {
+        view_mapper subspan(size_t new_offset, size_t new_size) const {
+            EMU_ASSERT_MSG(new_offset + new_size <= size(), "Subspan is out of bound.");
 
             // let span do the computation to get the new subspan.
-            auto sv = fake_span.subspan(new_offset_in_bytes, new_size_in_bytes);
+            auto sv = fake_span.subspan(new_offset, new_size);
 
             // sv.data() is the new offset and sv.size() is the new size.
             return {reinterpret_cast<size_t>(sv.data()), sv.size()};
         }
     };
 
-    template<emu::cpts::mdspan MdSpan>
+    template<emu::cpts::any_mdspan MdSpan>
     struct view_mapper< MdSpan >
     {
         using view_type = MdSpan;
-        using source_type = MdSpan;
+        using convert_type = MdSpan;
         using value_type = typename MdSpan::value_type;
         using element_type = typename MdSpan::element_type;
         using mapping_type = typename MdSpan::mapping_type;
+        using extents_type = typename mapping_type::extents_type;
 
         size_t offset_;
         mapping_type mapping_;
@@ -195,12 +186,10 @@ namespace sardine
             return submdspan_view_mapper(0);
         }
 
-        view_type convert(span_b buffer) const {
-            return view_type(reinterpret_cast<element_type*>(buffer.data()) + offset_, mapping_);
-        }
+        convert_type convert(span_b buffer) const {
+            EMU_ASSERT_MSG(buffer.size() == size() * sizeof(value_type), "Buffer size is invalid.");
 
-        source_type source_convert(span_b buffer) const {
-            return source_type(reinterpret_cast<element_type*>(buffer.data()) + offset_, mapping_);
+            return view_type(reinterpret_cast<element_type*>(buffer.data()) + offset_, mapping_);
         }
 
         // span_b to_bytes(MdSpan value) const {
@@ -224,8 +213,18 @@ namespace sardine
         void update_url(url& u) const {
             auto params = u.params();
 
-            params.set(extent_key, fmt::format("[{}]", emu::extent(mapping_, ",")));
-            params.set(offset_key, std::to_string(offset_));
+            params.set(item_size_key, std::to_string(sizeof(value_type)));
+
+
+            // skip extent if rank is 0.
+            if constexpr (extents_type::rank() > 0)
+                // also skip if rank is 1 and extent is 1.
+                if (extents_type::rank() > 1 or mapping_.extents().extent(0) > 1)
+                    params.set(extent_key, fmt::format("[{}]", emu::extent(mapping_, ",")));
+
+            if (offset_ != 0)
+                params.set(offset_key, std::to_string(offset_));
+
             if constexpr (not mapping_.is_always_exhaustive())
                 if (not mapping_.is_exhaustive())
                     params.set(stride_key, fmt::format("[{}]", emu::stride(mapping_, ",")));
@@ -247,7 +246,7 @@ namespace sardine
             // Create a fake mdspan from offset and size. Use deduction guide.
             // considere the offset as a pointer to the first element of the mdspan.
             // byte is 1 byte long, so the offset is in bytes.
-            emu::mdspan fake_mdspan(reinterpret_cast< byte* >(offset_), this->mapping_);
+            emu::mdspan fake_mdspan(reinterpret_cast< value_type* >(offset_), this->mapping_);
 
 
             // let mdspan do the computation to get the new submdspan.

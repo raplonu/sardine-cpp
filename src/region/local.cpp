@@ -5,7 +5,7 @@
 namespace sardine::local
 {
 
-    optional<url> url_from_bytes(span_cb data) {
+    optional<result<url>> url_from_bytes(span_cb data) {
         auto pid = boost::interprocess::ipcdetail::get_current_process_id();
 
         return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, pid, reinterpret_cast<std::uintptr_t>(data.data()), data.size()));

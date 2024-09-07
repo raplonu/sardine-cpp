@@ -66,8 +66,8 @@ namespace sardine::region::cuda::device
 
     optional<shm_handle> manager::find_handle(const byte* ptr) {
         for (auto& [name, handle] : static_cast<base&>(*this)) {
-            auto addr = reinterpret_cast<const byte*>(handle.view().data());
-            auto size = handle.view().size();
+            auto addr = handle.ptr();
+            auto size = handle.size;
 
             if (addr <= ptr && ptr < addr + size) {
                 return shm_handle{name, static_cast<size_t>(ptr - addr)};

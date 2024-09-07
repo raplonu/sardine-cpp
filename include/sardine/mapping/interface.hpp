@@ -9,6 +9,7 @@ namespace sardine::interface
     {
         virtual ~mapping_descriptor() = default;
 
+        virtual size_t item_size() const = 0;
         virtual size_t offset() const = 0;
         virtual std::span<const size_t> extents() const = 0;
         virtual bool is_strided() const { return false; }

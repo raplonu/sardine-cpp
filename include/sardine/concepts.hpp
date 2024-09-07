@@ -17,7 +17,7 @@ namespace sardine::cpts
 
     template<typename T>
     concept url_aware = requires(const T& t) {
-        { t.url() } -> url;
+        { t.url() } -> cpts::url;
     };
 
     template<typename T>

@@ -53,10 +53,14 @@ namespace sardine::ring
         // Always recv just in case.
         save_index = global_index.value;
         global_index.recv(ctx);
-        if (policy == next_policy::next) {
+        if (policy == next_policy::next) { // should we check if has_next ?
             incr_local();
-    } else { // policy == next_policy::last
-            idx = global_index.value;
+        } else if (policy == next_policy::last){
+                idx = global_index.value;
+        } else { // policy == next_policy::check_next
+            if (global_index.value != idx) {
+                incr_local();
+            }
         }
 
     }

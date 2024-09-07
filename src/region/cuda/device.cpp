@@ -1,180 +1,179 @@
-#include <sardine/type.hpp>
-#include <sardine/type/url.hpp>
-#include <sardine/url.hpp>
 #include <sardine/region/cuda/device.hpp>
-#include <sardine/region/cuda/device/manager.hpp>
-#include <sardine/error.hpp>
 
-#include <boost/lexical_cast.hpp>
+#ifdef SARDINE_CUDA
+
+#include <sardine/region/cuda/device/utility.hpp>
+#include <sardine/cache.hpp>
+#include <sardine/type.hpp>
+#include <sardine/utility.hpp>
+#include <sardine/url.hpp>
+
+#include <boost/bimap.hpp>
+
+#include <charconv>
+#include <list>
 
 namespace sardine::region::cuda::device
 {
 
-    span_b open(string name) {
-        return manager::instance().open(name);
-    }
-
-    span_b create(string name, size_t size, device_t device) {
-        return manager::instance().create(name, size, device);
-    }
-
-    // span_b open_or_create(string name, size_t size, device_t device) {
-    //     throw std::runtime_error("open_or_create is not supported for device regions.");
-    //     // return manager::instance().open_or_create(name, size, device);
-    // }
-
-    optional<shm_handle> find_handle(const byte* ptr) {
-        return manager::instance().find_handle(ptr);
-    }
-
 namespace detail
 {
 
-    struct host_device_memory_table : std::unordered_map<span_b, span_b> {
-        static host_device_memory_table& instance() {
-            static host_device_memory_table table;
-            return table;
+    using handle_region_map = boost::bimap< void*, handle_impl* >;
+
+    handle_region_map& instance() {
+        static handle_region_map hrm;
+        return hrm;
+    }
+
+    result<handle_impl&> handle_of_region(span_cb data) {
+        auto& map = instance();
+
+        auto v_ptr = v_ptr_of(data);
+
+        auto it = map.left.find(v_ptr);
+        if (it == map.left.end()) {
+            cudaIpcMemHandle_t ipc_handle;
+            EMU_CHECK_RETURN_UN_EC(cudaIpcGetMemHandle(&ipc_handle, v_ptr));
+
+            handle_impl& handle = sardine::cache::request<handle_impl>(ipc_handle, data.size());
+
+            map.insert(handle_region_map::value_type(v_ptr, &handle));
+
+            return handle;
+        }
+        return *it->second;
+    }
+
+    result<span_b> region_of_handle(handle_impl& handle) {
+        auto& map = instance();
+
+        auto it = map.right.find(&handle);
+        if (it == map.right.end()) {
+            void* v_ptr;
+            EMU_CHECK_RETURN_UN_EC(cudaIpcOpenMemHandle(&v_ptr, handle.handle, cudaIpcMemLazyEnablePeerAccess));
+
+            map.insert(handle_region_map::value_type(v_ptr, &handle));
+            return span_b(b_ptr_of(v_ptr), handle.size);
+        }
+        return span_b(b_ptr_of(it->second), handle.size);
+    }
+
+    span_cb containing_region_of(span_cb data) {
+        auto v_ptr = const_cast<void*>(reinterpret_cast<const void*>(data.data()));
+
+        namespace cm = ::cuda::memory;
+
+        auto pointer_descriptor = cm::pointer::wrap(v_ptr);
+
+        return pointer_descriptor.containing_range().as_span<const byte>();
+    }
+
+    result<handle_impl&> handle_of(span_cb data) {
+        auto v_ptr = v_ptr_of(data);
+        namespace cm = ::cuda::memory;
+
+        auto type = cm::type_of(v_ptr);
+
+        if (type == cm::type_t::device_) {
+            // If the device memory is not registered, we can create a new handle for it
+            // then create a host shm with a generated name and return its url.
+            auto region = detail::containing_region_of(data);
+
+            return handle_of_region(region);
         }
 
-    private:
-        host_device_memory_table() = default;
+        return make_unexpected(error::cuda_url_invalid_path);
+    }
 
-    public:
-        optional<span_b> find_host_span(span_cb device_data) const {
-            for (auto& [device_region, host_region] : *this) {
-                if (device_data.data() >= device_region.data() and device_data.data() < device_region.data() + device_region.size()) {
-                    auto offset = device_data.data() - device_region.data();
-                    return host_region.subspan(offset, device_data.size());
-                }
-            }
-        }
-
-    };
 
 } // namespace detail
 
+    optional<result<url>> url_from_bytes(span_cb data) {
+        auto v_ptr = v_ptr_of(data);
 
-    optional<result<span_b>> device_convert(bytes_and_device bad, emu::dlpack::device_type_t requested_device_type) {
-        if (bad.device.device_type == device_type_t::kDLCPU and requested_device_type == device_type_t::kDLCUDA) {
-            auto v_ptr = const_cast<void*>(reinterpret_cast<const void*>(bad.region.data()));
+        // Only case where it is not an error is when memory is not device type.
+        EMU_TRUE_OR_RETURN_NULLOPT(::cuda::memory::type_of(v_ptr) == ::cuda::memory::type_t::device_);
 
-            namespace cm = ::cuda::memory;
+        handle_impl& handle = EMU_UNWRAP(detail::handle_of(data));
 
-            try{
-                auto type = cm::type_of(v_ptr);
+        auto region = detail::containing_region_of(data);
 
-                if (type == cm::type_t::non_cuda)
-                    cm::host::register_(v_ptr, bad.region.size());
+        return sardine::url_of(handle) // generate url from handle
+            .and_then([&](url handle_url) -> result<url> { // embed handle url in cuda_device url
+                auto offset = data.data() - region.data();
+                auto size = data.size();
 
-                auto pointer_descriptor = cm::pointer::wrap(v_ptr);
-
-                auto device_ptr = reinterpret_cast<byte*>(pointer_descriptor.get_for_device());
-
-                span_b device_region{device_ptr, bad.region.size()};
-
-                detail::host_device_memory_table::instance().emplace(device_region, bad.region);
-
-                auto offset = bad.data.data() - bad.region.data();
-
-                return device_region.subspan(offset, bad.data.size());
-
-            } catch (const ::cuda::runtime_error& e) {
-                return emu::cuda::make_unexpected(e.code());
-            }
-        }
-
-        return nullopt;
-    }
-
-    optional<span_b> find_host_span(span_cb device_data) {
-        return detail::host_device_memory_table::instance().find_host_span(device_data);
-    }
-
-    optional<url> url_from_bytes(span_cb data) {
-        return find_handle(data.data()).map([&](shm_handle handle) {
-            return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, handle.name, handle.offset, data.size()));
-        }).or_else([&]{
-            return find_host_span(data).map([](span_cb host_data) {
-                return sardine::detail::url_from_bytes(host_data, /*allow_local = */ true);
-            });
+                return url()
+                    .set_scheme(url_scheme)
+                    .set_host(fmt::to_string(offset))
+                    .set_path(fmt::to_string(size))
+                    .set_params({{"handle", handle_url}});
         });
     }
 
-    result<bytes_and_device> bytes_from_url(url_view url) {
-        auto data = open(url.host());
+    result<bytes_and_device> bytes_from_url(url_view u) {
+        auto maybe_handle_url = urls::try_get_at(u.params(), "handle");
+        EMU_TRUE_OR_RETURN_UN_EC(maybe_handle_url, error::cuda_url_invalid_path);
 
-        auto segments = url.segments();
+        url handle_url(*maybe_handle_url);
 
-        if (segments.size() != 2)
-            return make_unexpected(error::cuda_url_invalid_path);
+        return sardine::from_url<handle_impl>(handle_url) // url to cuda ipc handle
+              .and_then(detail::region_of_handle) // handle to region of bytes
+              .and_then([&](auto region) -> result<bytes_and_device> {
 
-        auto seg = segments.begin();
+            namespace cm = ::cuda::memory;
 
-        auto offset = boost::lexical_cast<size_t>(*seg);
-        if (offset > data.size())
-            return make_unexpected(error::cuda_url_offset_overflow);
+            // Get cuda device id from addresse
+            auto device = cm::pointer::wrap(v_ptr_of(region)).device();
 
-        seg++;
+            auto segments = u.segments();
+            // We want only one segments. The offset is handle by the url's host
+            EMU_TRUE_OR_RETURN_UN_EC(segments.size() == 1, error::cuda_url_invalid_path);
 
-        auto size = boost::lexical_cast<size_t>(*seg);
-        if (offset + size > data.size())
-            return make_unexpected(error::cuda_url_size_overflow);
-
-        return bytes_and_device{
-            .region=data,
-            .data=data.subspan(offset, size),
-            .device={
-                .device_type=emu::dlpack::device_type_t::kDLCPU,
-                .device_id=0
+            size_t offset;
+            {
+                auto offset_query = u.host();
+                auto [p, ec] = std::from_chars(offset_query.data(), offset_query.data() + offset_query.size(), offset);
+                EMU_TRUE_OR_RETURN_UN_EC(ec == std::errc(), ec);
             }
-        };
+            EMU_TRUE_OR_RETURN_UN_EC(offset <= region.size(), error::cuda_url_offset_overflow);
+
+            size_t size;
+            {
+                auto size_query = segments.front();
+                auto [p, ec] = std::from_chars(size_query.data(), size_query.data() + size_query.size(), size);
+                EMU_TRUE_OR_RETURN_UN_EC(ec == std::errc(), ec);
+            }
+            EMU_TRUE_OR_RETURN_UN_EC(offset + size <= region.size(), error::cuda_url_size_overflow);
+
+            return bytes_and_device{
+                .region=region,
+                .data=region.subspan(offset, size),
+                .device={
+                    .device_type=emu::dlpack::device_type_t::kDLCUDA,
+                    .device_id=device.id()
+                }
+            };
+        });
+
     }
-
-// namespace detail
-// {
-
-//     optional<url> url_of(emu::cuda::span<const byte> data) {
-//         return find_handle(data.data()).map([&](shm_handle handle) {
-
-//             return sardine::url(fmt::format("{}://{}/{}/{}", url_scheme, handle.name, handle.offset, data.size()));
-//         });
-//     }
-
-//     span_b from_url(url_view url) {
-//         auto data = open(url.host());
-
-//         auto path = url.path();
-
-//         // get the path and ignore the first '/'
-//         auto path_v = string_view(path).substr(1);
-
-//         if (path_v.size() <= 1)
-//             throw std::runtime_error(fmt::format("Invalid url {}: path {} is invalid", url, path_v));
-
-//         auto slash_count = std::ranges::count(path_v, '/');
-//         if (slash_count != 1)
-//             throw std::runtime_error(fmt::format("Invalid url {}: path {} should only contains 2 elements in path", url, path_v));
-
-//         auto slash_pos = path_v.find('/');
-//         if (slash_pos == string::npos)
-//             throw std::runtime_error(fmt::format("Invalid url {}: path {} should only contains 2 elements in path", url, path_v));
-
-//         auto offset = boost::lexical_cast<size_t>(path_v.substr(0, slash_pos));
-//         if (offset > data.size())
-//             throw std::runtime_error(fmt::format("Invalid url {}: offset {} is out of range, limit is {}", url, offset, data.size()));
-
-//         auto size = boost::lexical_cast<size_t>(path_v.substr(slash_pos + 1));
-//         if (offset + size > data.size())
-//             throw std::runtime_error(fmt::format("Invalid url {}: size {} is out of range, limit is {}", url, size, data.size() - offset));
-
-//         return data.subspan(offset, size);
-//     }
-
-// } // namespace detail
 
 } // namespace sardine::region::cuda::device
 
+#else
 
-SARDINE_REGISTER_DEVICE_FINDER {
-    return &sardine::region::cuda::device::device_convert;
-}
+namespace sardine::region::cuda::device
+{
+
+    optional<result<url>> url_from_bytes(span_cb data) {
+        return make_unexpected(error::cuda_module_not_build);
+    }
+
+    result<bytes_and_device> bytes_from_url(url_view u) {
+        return make_unexpected(error::cuda_module_not_build);
+    }
+
+} // namespace sardine::region::cuda::device
+
+#endif

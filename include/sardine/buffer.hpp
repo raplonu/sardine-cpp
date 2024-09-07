@@ -31,21 +31,18 @@ namespace sardine
     view_t<T>::view_t(interface_t view)
         : base_t(view_mapper_from_view(view))
         , impl(buffer::make_s_view(buffer::native::view_t{as_span_of_bytes(view)}))
-        , location(impl->bytes())
     {}
 
     template <typename T, typename Ctx>
     producer<T, Ctx>::producer(interface_t view)
         : base_t(view_mapper_from_view(view))
         , impl(buffer::make_s_producer<Ctx>(buffer::native::producer<Ctx>{as_span_of_bytes(view)}))
-        , location(impl->bytes())
     {}
 
     template <typename T, typename Ctx>
     consumer<T, Ctx>::consumer(interface_t view)
         : base_t(view_mapper_from_view(view))
         , impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<Ctx>{as_span_of_bytes(view)}))
-        , location(impl->bytes())
     {}
 
     template<typename T, typename Ctx>
@@ -67,7 +64,7 @@ namespace sardine
         // else if (scheme == managed::url_scheme)
         //     return managed::factory<Ctx>::create(u);
         else
-            return buffer::default_factory<Ctx>::create(u, requested_device_type);
+            return buffer::bytes_factory<Ctx>::create(u, requested_device_type);
     }
 
     template<typename T, typename Ctx>

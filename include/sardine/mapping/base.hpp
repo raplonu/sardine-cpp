@@ -15,20 +15,23 @@ namespace sardine
     constexpr auto extent_key = "extent";
     constexpr auto stride_key = "stride";
     constexpr auto offset_key = "offset";
-    constexpr auto element_size_key = "element_size";
+    constexpr auto item_size_key = "item_size";
 
     struct default_mapping_descriptor : interface::mapping_descriptor
     {
         std::vector<size_t> extents_;
         std::vector<size_t> strides_;
         size_t offset_;
+        std::size_t item_size_;
 
-        default_mapping_descriptor(std::vector<size_t> extents, std::vector<size_t> strides, size_t offset)
+        default_mapping_descriptor(std::vector<size_t> extents, std::vector<size_t> strides, size_t offset, size_t item_size)
             : extents_(std::move(extents))
             , strides_(std::move(strides))
             , offset_(offset)
+            , item_size_(item_size)
         {}
 
+        size_t item_size() const override { return item_size_; }
         size_t offset() const override { return offset_; }
         std::span<const size_t> extents() const override { return extents_; }
         bool is_strided() const override { return not strides_.empty(); }
@@ -44,7 +47,11 @@ namespace sardine
 
         auto offset = urls::try_parse_at<size_t>(params, offset_key).value_or(0);
 
-        return {in_place, std::move(extents), std::move(strides), offset};
+        auto item_size = urls::try_parse_at<size_t>(params, item_size_key);
+
+        EMU_TRUE_OR_RETURN_UN_EC(item_size, error::view_mapper_missing_item_size);
+
+        return {in_place, std::move(extents), std::move(strides), offset, *item_size};
     }
 
     template<typename Mapping>

@@ -62,30 +62,30 @@ namespace sardine::json
         } (obj.find(names)...);
     }
 
-    template<typename Fn, std::convertible_to<std::string_view>... Names>
-    auto try_invoke_if_all(Fn&& f, const object& obj, Names&&... names) {
-        namespace ct = boost::callable_traits;
+    // template<typename Fn, std::convertible_to<std::string_view>... Names>
+    // auto try_invoke_if_all(Fn&& f, const object& obj, Names&&... names) {
+    //     namespace ct = boost::callable_traits;
 
-        return try_find_all([&f] (const auto&... values) -> result< ct::return_type_t<Fn> > {
-            return emu::invoke_with_args([&]<typename... Ts> (emu::type_pack<Ts...>) {
-                return [&f] (auto&&... values) -> result< ct::return_type_t<Fn> > {
-                    if((values.has_value() && ...))
-                        return f(EMU_FWD(values).value()...);
-                    else
-                        return emu::get_first_error(as_result(EMU_FWD(values))...);
-                } (bj::try_value_to<Ts>(values)...);
-            }, /*reference= */ f);
-        }, obj, EMU_FWD(names)...);
-    }
+    //     return try_find_all([&f] (const auto&... values) -> result< ct::return_type_t<Fn> > {
+    //         return emu::invoke_with_args([&]<typename... Ts> (emu::type_pack<Ts...>) {
+    //             return [&f] (auto&&... values) -> result< ct::return_type_t<Fn> > {
+    //                 if((values.has_value() && ...))
+    //                     return f(EMU_FWD(values).value()...);
+    //                 else
+    //                     return emu::get_first_error(as_result(EMU_FWD(values))...);
+    //             } (bj::try_value_to<Ts>(values)...);
+    //         }, /*reference= */ f);
+    //     }, obj, EMU_FWD(names)...);
+    // }
 
-    template<typename T>
-    result<T> try_value_to(const value& j) {
-        return as_result(bj::try_value_to<T>(j));
-    }
+    // template<typename T>
+    // result<T> try_value_to(const value& j) {
+    //     return as_result(bj::try_value_to<T>(j));
+    // }
 
     template<typename T>
     optional<T> opt_to(const value& j) {
-        auto res = json::try_value_to<T>(j);
+        auto res = bj::try_value_to<T>(j);
         if(res.has_value())
             return res.value();
         else
@@ -96,7 +96,7 @@ namespace sardine::json
     optional<T> opt_to(const object& obj, std::string_view key) {
         value* it = obj.if_contains(key);
         if(it)
-            return opt_to<T>(*it);
+            return *it;
         else
             return nullopt;
     }

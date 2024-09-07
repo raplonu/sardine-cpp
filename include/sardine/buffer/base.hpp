@@ -8,8 +8,6 @@
 #include <sardine/buffer/interface.hpp>
 #include <sardine/buffer/view_mapper_base.hpp>
 
-#include <sardine/location/adaptor.hpp>
-
 #include <emu/concepts.hpp>
 
 #include <cstddef>
@@ -48,12 +46,12 @@ namespace sardine
 
         void send(Ctx& ctx) {
             // TODO: move the copy out of the accessor and add the Ctx as a parameter.
-            buffer::copy(value, this->source_convert(prod_impl->bytes()), ctx);
+            buffer::copy(value, this->convert(prod_impl->bytes()), ctx);
             prod_impl->send(ctx);
         }
         void recv(Ctx& ctx) {
             cons_impl->recv(ctx);
-            buffer::copy(this->source_convert(cons_impl->bytes()), value, ctx);
+            buffer::copy(this->convert(cons_impl->bytes()), value, ctx);
         }
 
         void revert(Ctx& ctx) {
@@ -82,27 +80,19 @@ namespace sardine
         using base_t = buffer::interface_base< T, view_t >;
         using base_t::view_mapper_t;
 
-        using location_adaptor = location_adaptor_of<T>;
-
         using interface_t = buffer::interface_type<T>;
 
         buffer::s_view impl;
-        [[no_unique_address]] location_adaptor location;
 
         view_t(interface_t view);
 
         view_t(sardine::view_mapper<T> a, buffer::s_view i)
             : base_t(move(a))
             , impl(move(i))
-            , location(impl->bytes())
         {}
 
         auto view() const -> decltype(auto) {
-            // impl->bytes() returns the full regions of bytes.
-            // location.convert(impl->bytes()) potentially translate the region to a region compatible with T.
-            // For instance, if T is emu::cuda::device::span and the region point to host memory, the location will use the coresponding device memory region.
-            // this->convert(location.convert(impl->bytes())) will convert the region to a view of type T.
-            return this->convert(location.convert(impl->bytes()));
+            return this->convert(impl->bytes());
         }
 
         sardine::url url() const {
@@ -125,27 +115,19 @@ namespace sardine
         using base_t::view_mapper_t;
         using base_t::view_mapper;
 
-        using location_adaptor = location_adaptor_of<T>;
-
         using interface_t = buffer::interface_type<T>;
 
         buffer::s_producer<Ctx> impl;
-        [[no_unique_address]] location_adaptor location;
 
         producer(interface_t view);
 
         producer(sardine::view_mapper<T> a, buffer::s_producer<Ctx> i)
             : base_t(move(a))
             , impl(move(i))
-            , location(impl->bytes())
         {}
 
         auto view() const -> decltype(auto) {
-            // impl->bytes() returns the full regions of bytes.
-            // location.convert(impl->bytes()) potentially translate the region to a region compatible with T.
-            // For instance, if T is emu::cuda::device::span and the region point to host memory, the location will use the coresponding device memory region.
-            // this->convert(location.convert(impl->bytes())) will convert the region to a view of type T.
-            return this->convert(location.convert(impl->bytes()));
+            return this->convert(impl->bytes());
         }
 
         void send(Ctx& ctx) { impl->send(ctx); }
@@ -177,27 +159,19 @@ namespace sardine
         using base_t::view_mapper_t;
         using base_t::view_mapper;
 
-        using location_adaptor = location_adaptor_of<T>;
-
         using interface_t = buffer::interface_type<T>;
 
         buffer::s_consumer<Ctx> impl;
-        [[no_unique_address]] location_adaptor location;
 
         consumer(interface_t view);
 
         consumer(sardine::view_mapper<T> a, buffer::s_consumer<Ctx> i)
             : base_t(move(a))
             , impl(move(i))
-            , location(impl->bytes())
         {}
 
         auto view() const -> decltype(auto) {
-            // impl->bytes() returns the full regions of bytes.
-            // location.convert(impl->bytes()) potentially translate the region to a region compatible with T.
-            // For instance, if T is emu::cuda::device::span and the region point to host memory, the location will use the coresponding device memory region.
-            // this->convert(location.convert(impl->bytes())) will convert the region to a view of type T.
-            return this->convert(location.convert(impl->bytes()));
+            return this->convert(impl->bytes());
         }
 
         void recv(Ctx& ctx) { impl->recv(ctx); }

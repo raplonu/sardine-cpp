@@ -7,8 +7,7 @@
 namespace sardine::region::host
 {
 
-    manager &manager::instance()
-    {
+    manager &manager::instance() {
         static manager instance;
         return instance;
     }

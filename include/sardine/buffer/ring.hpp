@@ -1,5 +1,6 @@
 #pragma once
 
+#include <sardine/concepts.hpp>
 #include <sardine/context.hpp>
 #include <sardine/buffer/base.hpp>
 #include <sardine/buffer/impl.hpp>
@@ -41,13 +42,14 @@ namespace sardine::ring
 //     using reduce_type = typename detail::reduce_view<T>::type;
 
     enum class next_policy {
-        last, next
+        last, next, check_next
     };
 
     inline auto format_as(next_policy p) {
         switch (p) {
             case next_policy::last : return "last";
             case next_policy::next : return "next";
+            case next_policy::check_next : return "check_next";
         }
         EMU_UNREACHABLE;
     }
@@ -55,6 +57,7 @@ namespace sardine::ring
     inline result< next_policy > parse_policy( std::string_view s) {
         if (s == "last") return next_policy::last;
         if (s == "next") return next_policy::next;
+        if (s == "check_next") return next_policy::check_next;
 
         return make_unexpected( error::ring_url_invalid_policy );
     }
@@ -99,10 +102,10 @@ namespace sardine::ring
             auto params = url.params();
 
             auto buffer_nb = urls::try_parse_at<size_t>(params, buffer_nb_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(buffer_nb, make_ec(error::ring_url_missing_buffer_nb));
+            EMU_TRUE_OR_RETURN_UN_EC(buffer_nb, error::ring_url_missing_buffer_nb);
 
             auto opt_policy = urls::try_get_at(params, policy_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(opt_policy, make_ec(error::ring_url_missing_policy));
+            EMU_TRUE_OR_RETURN_UN_EC(opt_policy, error::ring_url_missing_policy);
             auto policy = parse_policy(*move(opt_policy));
             EMU_TRUE_OR_RETURN_ERROR(policy);
 
@@ -168,8 +171,6 @@ namespace sardine::ring
             sardine::url url(fmt::format("{}://", url_scheme));
             auto param_ref = url.params();
 
-            fmt::print("data url: {}\n", data_url);
-
             param_ref.set(data_key  , data_url.c_str());
             param_ref.set(index_key , idx.url().c_str());
             param_ref.set(offset_key, fmt::to_string(offset));
@@ -194,7 +195,10 @@ namespace sardine::ring
 
         producer(view_t view)
             : view_t(move(view))
-        {}
+        {
+            // producer always set index to the next buffer.
+            this->idx.incr_local();
+        }
 
         void send(Ctx& ctx) {
             idx.send(ctx);
@@ -240,6 +244,7 @@ namespace sardine::ring
         {}
 
         size_t offset() const override { return mapping_descriptor.offset(); }
+        size_t item_size() const override { return mapping_descriptor.item_size(); }
         std::span<const size_t> extents() const override { return mapping_descriptor.extents(); }
         bool is_strided() const override { return mapping_descriptor.is_strided(); }
         std::span<const size_t> strides() const override { return mapping_descriptor.strides(); }
@@ -256,15 +261,15 @@ namespace sardine::ring
             auto params = u.params();
 
             auto size   = urls::try_parse_at<size_t>(params, size_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(size, make_ec(error::ring_url_missing_size));
+            EMU_TRUE_OR_RETURN_UN_EC(size, error::ring_url_missing_size);
 
             auto offset = urls::try_parse_at<size_t>(params, offset_key).value_or(0);
             auto stride = urls::try_parse_at<size_t>(params, stride_key).value_or(std::dynamic_extent);
 
             auto data_url    = urls::try_get_at(params, data_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(data_url, make_ec(error::ring_url_missing_data));
+            EMU_TRUE_OR_RETURN_UN_EC(data_url, error::ring_url_missing_data);
             auto idx_url = urls::try_get_at(params, index_key);
-            EMU_TRUE_OR_RETURN_UNEXPECTED(idx_url, make_ec(error::ring_url_missing_index));
+            EMU_TRUE_OR_RETURN_UN_EC(idx_url, error::ring_url_missing_index);
 
             auto memory_h = detail::bytes_from_url(url(*data_url), requested_device_type);
             EMU_TRUE_OR_RETURN_ERROR(memory_h);
@@ -307,7 +312,7 @@ namespace detail
                     move(idx),
                     closed_accessor.size() * t_size,
                     offset * t_size,
-                    closed_accessor.lead_stride() * t_size
+                    view_mapper.lead_stride() * t_size
                 )
             );
         });

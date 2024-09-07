@@ -16,7 +16,7 @@ namespace interface
         virtual ~view_t() = default;
 
         virtual span_b bytes() = 0;
-        virtual sardine::url url() = 0;
+        virtual sardine::url url() const = 0;
     };
 
     template <typename Ctx>

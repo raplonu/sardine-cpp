@@ -61,10 +61,10 @@ namespace native
         byte* data_handle() { return view_.data(); }
         span_b bytes() { return view_; }
 
-        sardine::url url() {
+        sardine::url url() const {
             auto maybe_url = sardine::detail::url_from_bytes(view_);
 
-            EMU_DEREF_RETURN_IF_TRUE(maybe_url);
+            EMU_UNWRAP_RETURN_IF_TRUE(maybe_url);
 
             throw std::runtime_error(fmt::format("url_from_bytes failed: {}", maybe_url.error().message()));
         }
@@ -105,7 +105,7 @@ namespace impl
 
         span_b bytes() override { return impl.bytes(); }
 
-        sardine::url url() override { return impl.url(); }
+        sardine::url url() const override { return impl.url(); }
     };
 
     template <typename Ctx, typename Impl>
@@ -122,7 +122,7 @@ namespace impl
 
         span_b bytes() override { return impl.bytes(); }
 
-        sardine::url url( ) override { return impl.url();  }
+        sardine::url url( ) const override { return impl.url();  }
     };
 
     template <typename Ctx, typename Impl>
@@ -139,7 +139,7 @@ namespace impl
 
         span_b bytes() override { return impl.bytes(); }
 
-        sardine::url url( ) override { return impl.url();  }
+        sardine::url url( ) const override { return impl.url();  }
     };
 
 } // namespace impl
@@ -165,19 +165,20 @@ namespace impl
     }
 
     template<typename Ctx>
-    struct default_factory : interface::factory<Ctx>
+    struct bytes_factory : interface::factory<Ctx>
     {
         span_b shm_data;
         default_mapping_descriptor mapping_descriptor;
         url u;
 
-        default_factory(span_b shm_data, default_mapping_descriptor mapping_descriptor, url_view u)
+        bytes_factory(span_b shm_data, default_mapping_descriptor mapping_descriptor, url_view u)
             : shm_data(shm_data)
             , mapping_descriptor(move(mapping_descriptor))
             , u(u)
         {}
 
         size_t                  offset()     const override { return mapping_descriptor.offset();     }
+        size_t                  item_size()  const override { return mapping_descriptor.item_size();  }
         std::span<const size_t> extents()    const override { return mapping_descriptor.extents();    }
         bool                    is_strided() const override { return mapping_descriptor.is_strided(); }
         std::span<const size_t> strides()    const override { return mapping_descriptor.strides();    }
@@ -197,7 +198,7 @@ namespace impl
             auto md = make_mapping_descriptor(u.params());
             EMU_TRUE_OR_RETURN_ERROR(md);
 
-            return std::make_shared<default_factory>(*memory_h, *move(md), u);
+            return std::make_shared<bytes_factory>(*memory_h, *move(md), u);
         }
     };
 

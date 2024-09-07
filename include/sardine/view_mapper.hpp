@@ -3,7 +3,6 @@
 #include <sardine/type.hpp>
 #include <sardine/type/url.hpp>
 #include <sardine/view_mapper/base.hpp>
-#include <sardine/view_mapper/cuda/device.hpp>
 
 namespace sardine
 {

@@ -132,7 +132,6 @@ namespace sardine::ring
 
     };
 
-
     struct view_t
     {
 
@@ -231,7 +230,7 @@ namespace sardine::ring
     };
 
 
-    template<typename Ctx>
+    template<typename T, typename Ctx>
     struct factory : sardine::buffer::interface::factory<Ctx>
     {
         default_mapping_descriptor mapping_descriptor;
@@ -257,28 +256,27 @@ namespace sardine::ring
             return buffer::make_s_consumer<Ctx>(consumer<Ctx>{view});
         }
 
-        static result< buffer::s_factory<Ctx> > create(url_view u, device_type_t requested_device_type) {
+        static result< buffer::s_factory<Ctx> > create( url_view u ) {
             auto params = u.params();
 
-            auto size   = urls::try_parse_at<size_t>(params, size_key);
-            EMU_TRUE_OR_RETURN_UN_EC(size, error::ring_url_missing_size);
+            auto size = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_parse_at<size_t>(params, size_key),
+                                                        error::ring_url_missing_size);
 
             auto offset = urls::try_parse_at<size_t>(params, offset_key).value_or(0);
             auto stride = urls::try_parse_at<size_t>(params, stride_key).value_or(std::dynamic_extent);
 
-            auto data_url    = urls::try_get_at(params, data_key);
-            EMU_TRUE_OR_RETURN_UN_EC(data_url, error::ring_url_missing_data);
-            auto idx_url = urls::try_get_at(params, index_key);
-            EMU_TRUE_OR_RETURN_UN_EC(idx_url, error::ring_url_missing_index);
+            auto data_url = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_get_at(params, data_key).map([](auto value){ return url(value); }),
+                                                            error::ring_url_missing_data);
 
-            auto memory_h = detail::bytes_from_url(url(*data_url), requested_device_type);
-            EMU_TRUE_OR_RETURN_ERROR(memory_h);
+            auto idx_url = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_get_at(params, index_key),
+                                                           error::ring_url_missing_index);
 
-            auto mapping_desc = make_mapping_descriptor(params);
-            EMU_TRUE_OR_RETURN_ERROR(mapping_desc);
+            auto memory_h = EMU_UNWRAP(detail::bytes_from_url<T>(data_url) );
 
-            return index::open(url(*idx_url)).map([&](auto idx) {
-                return std::make_shared<factory>(*move(mapping_desc), u, *memory_h, move(idx), *size, offset, stride);
+            auto mapping_desc = EMU_UNWRAP(make_mapping_descriptor(params));
+
+            return index::open(url(idx_url)).map([&](auto idx) {
+                return std::make_shared<factory>(move(mapping_desc), u, memory_h, move(idx), size, offset, stride);
             });
 
         }

@@ -51,20 +51,10 @@ namespace sardine
 
         constexpr static auto requested_device_type = emu::location_type_of<T>::device_type;
 
-        // using proxy_t = buffer::proxy_type<T>;
-
         if (scheme == ring::url_scheme)
-            return ring::factory<Ctx>::create(u, requested_device_type);
-        // if (scheme == json::url_scheme)
-        //     return json::factory<proxy_t, Ctx>::create(u);
-        // else if (scheme == region::host::url_scheme)
-        //     return region::host::factory<Ctx>::create(u, requested_device_type);
-        // else if (scheme == region::cuda::device::url_scheme)
-        //     return region::cuda::device::factory<Ctx>::create(u, requested_device_type);
-        // else if (scheme == managed::url_scheme)
-        //     return managed::factory<Ctx>::create(u);
+            return ring::factory<T, Ctx>::create(u);
         else
-            return buffer::bytes_factory<Ctx>::create(u, requested_device_type);
+            return buffer::bytes_factory<T, Ctx>::create(u);
     }
 
     template<typename T, typename Ctx>
@@ -84,11 +74,11 @@ namespace sardine
     auto box<T, Ctx>::open(url_view u) -> result<box> {
         return factory<T, Ctx>::create(u)
             .and_then([](auto f) -> result<box> {
-                auto prod = f.impl->create_producer();
-                EMU_TRUE_OR_RETURN_ERROR( prod );
-                auto cons = f.impl->create_consumer();
-                EMU_TRUE_OR_RETURN_ERROR( cons );
-                return box<T, Ctx>(f.view_mapper, *prod, *cons);
+                auto prod = EMU_UNWRAP(f.impl->create_producer());
+
+                auto cons = EMU_UNWRAP(f.impl->create_consumer());
+
+                return box<T, Ctx>(f.view_mapper, prod, cons);
             }
         );
     }

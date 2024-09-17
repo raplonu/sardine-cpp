@@ -108,7 +108,7 @@ namespace sardine
 
     };
 
-    template <typename T, typename Ctx>
+    template <typename T, typename Ctx = host_context>
     struct producer : buffer::interface_base< T, producer< T, Ctx > >
     {
         using base_t = buffer::interface_base< T, producer >;
@@ -152,7 +152,7 @@ namespace sardine
         static auto open(url_view u) -> result<producer>;
     };
 
-    template <typename T, typename Ctx>
+    template <typename T, typename Ctx = host_context>
     struct consumer : buffer::interface_base< T, consumer< T, Ctx > >
     {
         using base_t = buffer::interface_base< T, consumer >;
@@ -197,7 +197,7 @@ namespace sardine
 
     };
 
-    template<typename T, typename Ctx>
+    template<typename T, typename Ctx = host_context>
     struct factory
     {
 

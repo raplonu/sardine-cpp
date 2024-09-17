@@ -1,3 +1,6 @@
+
+#include <sardine/region/managed.hpp>
+
 #include <gtest/gtest.h>
 #include <sardine/sardine.hpp>
 
@@ -28,9 +31,9 @@ namespace
 
     TEST(Cache, StringTest)
     {
-        using sardine::region::managed::string;
+        // using sardine::region::managed::string;
 
-        string& str = cache::request<string>("Hello, World!");
+        auto str = cache::request<std::string_view>("Hello, World!");
 
         ASSERT_EQ(str, "Hello, World!");
 
@@ -38,17 +41,14 @@ namespace
 
         ASSERT_TRUE(maybe_url) << "Could not create url: " << maybe_url.error().message();
 
-        auto maybe_str2 = sardine::from_url<string>(*maybe_url);
+        auto maybe_str2 = sardine::from_url<std::string_view>(*maybe_url);
 
         ASSERT_TRUE(maybe_str2) << "Could not open url: " << maybe_str2.error().message() << " url: " << maybe_url.value();
 
-        string& str2 = *maybe_str2;
+        std::string_view str2 = *maybe_str2;
 
         ASSERT_EQ(str2, "Hello, World!");
-        ASSERT_EQ(&str, &str2);
-
-        str = "Goodbye, World!";
-        ASSERT_EQ(str2, "Goodbye, World!");
+        ASSERT_EQ(str.data(), str2.data());
     }
 
 } // namespace

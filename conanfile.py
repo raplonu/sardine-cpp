@@ -15,14 +15,14 @@ class sardineConan(ConanFile):
 
     options = {
         'cuda': [True, False],
-        'use_milk': [True, False],
+        'milk': [True, False],
         'shared': [True, False],
         'fPIC': [True, False],
     }
 
     default_options = {
         'cuda': False,
-        'use_milk': False,
+        'milk': False,
         'shared': False,
         'fPIC': True,
         'milk/*:max_semaphore': "1",
@@ -33,7 +33,7 @@ class sardineConan(ConanFile):
         self.requires('fmt/10.0.0', transitive_headers=True)
         self.requires('boost/1.84.0', transitive_headers=True)
 
-        if self.options.use_milk:
+        if self.options.milk:
             self.requires('milk/20240906.0.0', options={'cuda' : self.options.cuda})
 
         self.test_requires('gtest/1.13.0')
@@ -47,6 +47,8 @@ class sardineConan(ConanFile):
         tc = CMakeToolchain(self)
 
         tc.variables['sardine_build_cuda'] = self.options.cuda
+        tc.variables['sardine_build_milk'] = self.options.milk
+
 
         tc.generate()
 
@@ -67,3 +69,7 @@ class sardineConan(ConanFile):
 
         if self.options.cuda:
             self.cpp_info.components['cuda'].defines = ['SARDINE_CUDA']
+
+            if not self.options.shared:
+                # linker by default will not keep sardine_cuda_converter because it is not used explicitly.
+                self.cpp_info.components['cuda'].exelinkflags = ['-Wl,-u,sardine_cuda_converter']

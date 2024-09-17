@@ -18,16 +18,17 @@ namespace sardine
     }
 
     void register_converter( converter_t converter, revert_converter_t revert_converter ) {
-        instance().push_back(converter);
-        revert_instance().push_back(revert_converter);
+        instance().push_back(std::move(converter));
+        revert_instance().push_back(std::move(revert_converter));
     }
 
-    result<span_b> convert_bytes( bytes_and_device result, emu::dlpack::device_type_t requested_device_type )
+    result<span_b> convert_bytes( bytes_and_device input, emu::dlpack::device_type_t requested_device_type )
     {
         for (auto& converter : instance())
-            EMU_UNWRAP_RETURN_IF_TRUE(converter(result, requested_device_type));
+            // converter return optional. nullopt expresses it did nothing so we try with the next one.
+            EMU_UNWRAP_RETURN_IF_TRUE(converter(input, requested_device_type));
 
-        return make_unexpected(error::cuda_type_not_supported);
+        return make_unexpected(error::location_conversion_not_handle);
     }
 
     optional<span_b> revert_convert_bytes( span_cb input )

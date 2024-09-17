@@ -43,6 +43,7 @@ namespace sardine
         host_url_invalid_path,
         host_url_offset_overflow,
         host_url_size_overflow,
+        host_incompatible_shape,
 
         cuda_module_not_build,
         cuda_invalid_memory_type,
@@ -53,6 +54,9 @@ namespace sardine
 
         managed_invalid_url_segment_count,
 
+        embedded_type_not_handled,
+        embedded_url_missing_json,
+
         ring_missing_size,
         ring_url_missing_size,
         ring_url_missing_data,
@@ -62,7 +66,11 @@ namespace sardine
         ring_url_invalid_policy,
 
         location_cuda_unsupported_source_memory,
-        location_cuda_device_region_not_registered
+        location_cuda_device_region_not_registered,
+        location_conversion_not_handle,
+        location_could_get_device_pointer,
+
+        python_type_not_supported
     };
 
     /**
@@ -80,8 +88,6 @@ namespace sardine
      * @return tl::unexpected< std::error_code >
      */
     emu::unexpected< std::error_code > make_unexpected( error e );
-
-    inline void throw_error( std::error_code e );
 
 } // namespace sardine
 

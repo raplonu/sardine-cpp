@@ -11,35 +11,34 @@
 
 namespace py = pybind11;
 
-void register_context(py::module_ m);
-void register_url(py::module_ m);
-// void register_shm_managed(py::module_ m);
-// void register_shm_json(py::module_ m);
-// void register_shm_semaphore(py::module_ m);
-void register_region_host(py::module_ m);
-// void register_region_device(py::module_m);
+namespace sardine
+{
+    void register_context(py::module_ m);
+    void register_url(py::module_ m);
+    // void register_shm_managed(py::module_ m);
+    // void register_shm_json(py::module_ m);
+    // void register_shm_semaphore(py::module_ m);
+    void register_region_host(py::module_ m);
+    // void register_region_device(py::module_m);
 
-void register_buffer(py::module_ m);
+    void register_buffer(py::module_ m);
+
+} // namespace sardine
+
 
 PYBIND11_MODULE(_sardine, m) {
+    using namespace sardine;
+
+#if !defined(NDEBUG)
+    fmt::print("info: sardine is module compiled in debug mode\n");
+#endif
+
     m.doc() = "nanobind _sardine plugin";
 
     m.def("fun", [](){
         fmt::print("fun!!\n");
     }, "A function!!");
 
-    // m.def("url_of", [](py::object obj) -> py::object {
-    //     if (py::hasattr(obj, "__url_of__"))
-    //         return obj.attr("__url_of__")();
-    //     else
-    //         throw std::runtime_error(fmt::format("{} does not have __url_of__", obj.get_type()));
-    // });
-    // m.def("from_url", [](py::object url, py::object type) -> py::object {
-    //     if (pybind11::hasattr(type, "__from_url__"))
-    //         return type.attr("__from_url__")(url);
-    //     else
-    //         throw std::runtime_error(fmt::format("{} does not have __from_url__", type));
-    // });
 
     register_context(m);
     register_url(m);

@@ -43,8 +43,12 @@ namespace sardine
             case error::host_url_invalid_path:    return "host url invalid path";
             case error::host_url_offset_overflow: return "host url offset overflow";
             case error::host_url_size_overflow:   return "host url size overflow";
+            case error::host_incompatible_shape:   return "host opening with a shape that is incompatible with region size";
 
-            case error::managed_invalid_url_segment_count : return "managed invalid url segment count, expected 2";
+            case error::managed_invalid_url_segment_count: return "managed invalid url segment count, expected 2";
+
+            case error::embedded_type_not_handled: return "the requested type can not be constructed from json";
+            case error::embedded_url_missing_json: return "embedded url is missing the json parameter";
 
             case error::cuda_module_not_build:  return "sardine cuda module is not build. Recompile with SARDINE_CUDA";
             case error::cuda_invalid_memory_type:  return "cuda invalid memory type";
@@ -63,6 +67,9 @@ namespace sardine
 
             case error::location_cuda_unsupported_source_memory: return "location cuda unsupported source memory";
             case error::location_cuda_device_region_not_registered: return "location cuda device region not registered";
+            case error::location_conversion_not_handle: return "no conversion know to the requested device type";
+            case error::python_type_not_supported: return "python type is not supported by url";
+            case error::location_could_get_device_pointer: return "Could not get the device pointer of the registered region";
         }
         return "unknown";
     }
@@ -75,8 +82,4 @@ namespace sardine
         return emu::unexpected<std::error_code>( make_error_code(e) );
     }
 
-    void throw_error( error e ) {
-        // do not check for success. This function is called only when an error is detected.
-        throw std::system_error( make_error_code(e) );
-    }
 } // namespace sardine

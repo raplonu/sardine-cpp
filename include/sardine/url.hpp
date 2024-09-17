@@ -1,12 +1,14 @@
 #pragma once
 
-#include "view_mapper.hpp"
 #include <sardine/type.hpp>
 #include <sardine/view_mapper.hpp>
 #include <sardine/error.hpp>
 
+#include <sardine/region/embedded.hpp>
+
 #include <emu/location_policy.hpp>
 #include <emu/pointer.hpp>
+#include <sardine/memory_converter.hpp>
 
 namespace sardine
 {
@@ -14,34 +16,67 @@ namespace sardine
 namespace detail
 {
 
-    result<span_b> bytes_from_url( url_view u, emu::dlpack::device_type_t requested_device_type );
-
     result<url> url_from_bytes( span_cb bytes, bool allow_local = false );
+
+    /// Returns bytes from url. No type info, no bytes convertion
+    result<bytes_and_device> bytes_from_url( const url_view& u );
+
+    inline auto byte_converter_for(emu::dlpack::device_type_t requested_dt) {
+        return [requested_dt]( bytes_and_device res ) -> result< span_b > {
+            if (requested_dt == res.device.device_type // The device type match
+            or requested_dt == emu::dlpack::device_type_t::kDLExtDev) // the requested device type is unspecified
+                return res.data;
+
+            return convert_bytes(res, requested_dt);
+        };
+    }
+
+    /// Returns bytes from url. Type info for special regions and bytes convertion.
+    /// Types is needed for some sources such as embedded.
+    template<typename T>
+    result<span_b> bytes_from_url( const url_view& u ) {
+        constexpr auto requested_dt = emu::location_type_of<T>::device_type;
+
+        //here handle cases where opening url need to also know the type
+        // but the result is still bytes.
+        auto scheme = u.scheme();
+
+        result<bytes_and_device> bytes_and_device;
+
+        if ( scheme == region::embedded::url_scheme )
+            bytes_and_device = region::embedded::bytes_from_url<T>( u, requested_dt );
+        else
+            bytes_and_device = detail::bytes_from_url(u );
+
+        // Once we have the bytes, convert then if necessary.
+        return bytes_and_device.and_then(byte_converter_for(requested_dt));
+    }
 
 } // namespace detail
 
-    // result<span_b> bytes_from_url( url_view u, emu::dlpack::device_type_t requested_device_type );
-
     template<typename T>
-    auto from_url( url_view u ) {
+    auto from_url( const url_view& u ) {
         if constexpr (std::same_as<T, url>)
             // Special case when explicitly asks for a url
             // we return what we have regardless of if there is a url or not.
-            return url{u};
+            //Note: maybe we could open the url as a string_view ?
+            return result<url>{ url{u} };
         else {
             using return_type = result< typename view_mapper<T>::convert_type >;
-            using location_policy = emu::location_type_of<T>;
-            if (auto view = detail::bytes_from_url(u, location_policy::device_type); view)
-                return make_view_mapper< T >(u.params())
-                    .map([&](auto as) {
-                        return wrap_ref(as.convert(*view));
-                    });
+            // Using 'if constexpr', we have to manage different return type. using lambda here to specify
+            // it just here ─┐
+            //               ▼
+            return [&] () -> return_type {
 
-            return return_type(make_unexpected( error::url_unknown_scheme ));
+                auto view = EMU_UNWRAP( detail::bytes_from_url<T>( u ) );
+
+                return make_view_mapper< T >(u.params())
+                    .map([&view](auto as) -> decltype(auto) {
+                        return wrap_ref(as.convert(view));
+                    });
+            }(); // immediately call.
         }
     }
-
-    // result<url> url_from_bytes( span_cb bytes, emu::dlpack::device_t device, bool allow_local = false );
 
     template<typename T>
     result<url> url_of(const T& value, bool allow_local = false) {
@@ -49,9 +84,6 @@ namespace detail
             return value.url();
         else {
             auto view = as_span_of_bytes(value);
-            // auto device = emu::get_device_of_pointer(view.data());
-
-            // EMU_TRUE_OR_RETURN_ERROR(device);
 
             if ( auto url = detail::url_from_bytes( view, allow_local ); url ) {
                 sardine::update_url( *url, value);

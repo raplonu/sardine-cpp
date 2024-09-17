@@ -1,6 +1,8 @@
 #pragma once
 
-#include <sardine/accessor.hpp>
+#include <sardine/utility.hpp>
+#include <sardine/view_mapper/base.hpp>
+#include <sardine/buffer/view_mapper_base.hpp>
 #include <sardine/buffer/base.hpp>
 
 #include <pybind11/pybind11.h>
@@ -36,6 +38,26 @@ namespace detail
 
 } // namespace detail
 
+    inline result<span_b> bytes_from_url( url_view u, py::type type, py::dtype dtype) {
+        // for now, only handle cpu buffer.
+        constexpr auto requested_dt = emu::dlpack::device_type_t::kDLCPU; //emu::location_type_of<T>::device_type;
+
+        //here handle cases where opening url need to also know the type
+        // but the result is still bytes.
+        auto scheme = u.scheme();
+
+        result<bytes_and_device> bytes_and_device;
+
+        //TODO: implement custom function to parse json url into numpy array.
+        // if ( scheme == region::embedded::url_scheme )
+        //     bytes_and_device = region::embedded::bytes_from_url<T>( u, requested_dt );
+        // else
+            bytes_and_device = detail::bytes_from_url( u );
+
+        // Once we have the bytes, convert then if necessary.
+        return bytes_and_device.and_then(detail::byte_converter_for(requested_dt));
+    }
+
 namespace buffer::detail
 {
 
@@ -47,26 +69,28 @@ namespace buffer::detail
 } // namespace buffer::detail
 
 
-    // This is a fake array that will be used to change the shape of the input array
+    // This is a fake array pointer that will be used to compute change of the shape
+    // of the input array.
     // When the value is 0 or NULL, py::array will reallocate the memory. that make
-    // offset invalid.
-    constexpr static std::size_t fake_ptr = 1;
+    // offset invalid. That is why we are adding this offset at the creation
+    // and subtracting it afterward.
+    constexpr static size_t fake_ptr = 1;
 
     template<>
-    struct accessor< py_array >
+    struct view_mapper< py_array >
     {
         using view_type = py_array;
+        using convert_type = py_array;
+        using container_type = py_array;
 
-        // std::size_t offset_;
-
-        //TODO WARNING! fake_ptr might not work with pybind11 like it does with nanobind.
-
+    private:
         py_array fake_array;
 
-        static result< accessor > create(const interface::md_descriptor& f, py::dtype dtype) {
+    public:
+        static result< view_mapper > create(const interface::mapping_descriptor& f, py::dtype dtype) {
             auto extents = f.extents();
 
-            std::vector<std::size_t> shape(extents.begin(), extents.end());
+            std::vector<size_t> shape(extents.begin(), extents.end());
 
             std::vector<int64_t> strides;
             if (f.is_strided()) {
@@ -80,16 +104,15 @@ namespace buffer::detail
                 move(shape),
                 move(strides),
                 reinterpret_cast<void*>(fake_ptr),
-                py::handle()
+                py::str() // dummy parent class to avoid making a copy and reading the fake_ptr.
             );
-
-            return accessor(std::move(fake_array));
+            return view_mapper(std::move(fake_array));
         }
 
-        static accessor from_view(const py_array& array) {
+        static view_mapper from_view(const py_array& array) {
             const auto rank = array.ndim();
 
-            std::vector<std::size_t> shape(rank), strides(rank);
+            std::vector<size_t> shape(rank), strides(rank);
             std::copy_n(array.shape(), rank, shape.begin());
             std::copy_n(array.strides(), rank, strides.begin());
 
@@ -97,34 +120,34 @@ namespace buffer::detail
                 array.dtype(),
                 move(shape), move(strides),
                 reinterpret_cast<void*>(fake_ptr),
-                py::str()
+                py::str() // dummy parent class to avoid making a copy and reading the fake_ptr
             );
 
-            return accessor(std::move(fake_array));
+            return view_mapper(std::move(fake_array));
         }
 
-        accessor( py_array fake_array )
+        view_mapper( py_array fake_array )
             : fake_array(std::move(fake_array))
         {}
 
-        accessor(const accessor& other) = default;
+        view_mapper(const view_mapper& other) = default;
 
-        std::size_t size() const { return required_span_size(); }
-        std::size_t offset() const { return reinterpret_cast<std::size_t>(fake_array.data()) - fake_ptr; }
-        std::size_t lead_stride() const { return fake_array.strides(0); } // what about layout_f ?
+        size_t size() const { return required_span_size(); }
+        size_t offset() const { return reinterpret_cast<size_t>(fake_array.data()) - fake_ptr; }
+        size_t lead_stride() const { return fake_array.strides(0); } // what about layout_f ?
 
-        std::size_t required_span_size() const noexcept {
-            std::size_t span_size = 1;
+        size_t required_span_size() const noexcept {
+            size_t span_size = 1;
             for(unsigned r = 0; r < fake_array.ndim(); r++) {
                 // Return early if any of the extents are zero
                 if(fake_array.shape(r)==0) return 0;
                 //! stride is probably in bytes.
-                span_size = std::max(span_size, static_cast<std::size_t>(fake_array.shape(r) * fake_array.strides(r)));
+                span_size = std::max(span_size, static_cast<size_t>(fake_array.shape(r) * fake_array.strides(r)));
             }
             return span_size;
         }
 
-        accessor close_lead_dim() const {
+        view_mapper close_lead_dim() const {
             return submdspan_view_mapper(py::make_tuple(0));
         }
 
@@ -148,13 +171,13 @@ namespace buffer::detail
         //     return std::as_writable_bytes(value);
         // }
 
-        void copy(const py_array& src, py_array& dst) const {
-            //TODO: implement copy that works for mdspan (with strides support)
-            py::dict scope;
-            scope["src"] = src; scope["dst"] = dst;
+        // void copy(const py_array& src, py_array& dst) const {
+        //     //TODO: implement copy that works for mdspan (with strides support)
+        //     py::dict scope;
+        //     scope["src"] = src; scope["dst"] = dst;
 
-            py::exec("dst[()] = src", scope);
-        }
+        //     py::exec("dst[()] = src", scope);
+        // }
 
         // void update_json(json::object& jo) const {
 
@@ -172,6 +195,8 @@ namespace buffer::detail
             const auto* extent_ptr = fake_array.shape();
             const auto* stride_ptr = fake_array.strides();
 
+            params.set(item_size_key, std::to_string(fake_array.itemsize()));
+
             params.set(extent_key,
                 fmt::format("[{}]",
                     fmt::join(extent_ptr, extent_ptr + ndim, ",")
@@ -186,7 +211,7 @@ namespace buffer::detail
         }
 
     protected:
-        accessor submdspan_view_mapper(py::handle args) const
+        view_mapper submdspan_view_mapper(py::handle args) const
         {
             py::dict scope;
             scope["mapping"] = fake_array;
@@ -194,21 +219,21 @@ namespace buffer::detail
 
             auto result = py::cast<py_array>(py::eval("mapping[slices]", scope));
 
-            // We have to create a copy of the result shape, result.shape_ptr() is int64_t* and we need std::size_t*.
-            // std::vector<std::size_t> new_shape(result.ndim());
+            // We have to create a copy of the result shape, result.shape_ptr() is int64_t* and we need size_t*.
+            // std::vector<size_t> new_shape(result.ndim());
             // std::copy_n(result.shape_ptr(), result.ndim(), new_shape.begin());
 
-            // auto offset = (std::size_t)res.data();
+            // auto offset = (size_t)res.data();
 
             // fmt::print("offset = {}\n", offset / a.itemsize());
 
             // auto ptr = ((uint8_t*)a.data()) + offset;
 
 
-            return accessor{result};
+            return view_mapper{result};
 
             // fake_array was created with a fake pointer of 1. We need to remove this value.
-            // auto offset = reinterpret_cast<std::size_t>(result.data()) - fake_ptr;
+            // auto offset = reinterpret_cast<size_t>(result.data()) - fake_ptr;
 
             // Create a fake mdspan from offset and size. Use deduction guide.
             // emu::mdspan fake_mdspan(reinterpret_cast< std::byte* >(offset_), this->mapping_);
@@ -219,24 +244,24 @@ namespace buffer::detail
             // using new_mapping_t = typename decltype(sv)::mapping_type;
             // using new_mdspan_t = emu::mdspan<element_type, typename new_mapping_t::extents_type, typename new_mapping_t::layout_type>;
 
-            // return sardine::accessor<new_mdspan_t>{reinterpret_cast<std::size_t>(sv.data_handle()), sv.mapping()};
+            // return sardine::view_mapper<new_mdspan_t>{reinterpret_cast<size_t>(sv.data_handle()), sv.mapping()};
         }
     };
 
 namespace buffer
 {
     template <typename Derived>
-    struct accessor_interface< py_array, Derived > : sardine::accessor< py_array >
+    struct interface_base< py_array, Derived > : sardine::view_mapper< py_array >
     {
-        using accessor_t = sardine::accessor< py_array >;
+        using view_mapper_t = sardine::view_mapper< py_array >;
 
         // using element_type = typename V::element_type;
 
-        accessor_interface(const accessor_t & a) : accessor_t(a) {}
-        accessor_interface(const accessor_interface &) = default;
+        interface_base(const view_mapper_t & a) : view_mapper_t(a) {}
+        interface_base(const interface_base &) = default;
 
-        accessor_t       & accessor()       { return *this; }
-        accessor_t const & accessor() const { return *this; }
+        view_mapper_t       & view_mapper()       { return *this; }
+        view_mapper_t const & view_mapper() const { return *this; }
 
         auto close_lead_dim() const {
             return submdspan(py::make_tuple(0));

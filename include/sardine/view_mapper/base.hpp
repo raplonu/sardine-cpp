@@ -1,5 +1,6 @@
 #pragma once
 
+#include <asm-generic/errno.h>
 #include <sardine/type.hpp>
 #include <sardine/type/url.hpp>
 #include <sardine/error.hpp>
@@ -19,6 +20,7 @@ namespace sardine
         using view_type = T;
         using convert_type = T&;
         using value_type = T;
+        // using container_type = T;
 
         size_t offset_;
 
@@ -66,6 +68,7 @@ namespace sardine
         using convert_type = Span;
         using value_type = typename Span::value_type;
         using element_type = typename Span::element_type;
+        // using container_type = emu::container<value_type>;
 
     private:
         /**
@@ -153,10 +156,16 @@ namespace sardine
     {
         using view_type = MdSpan;
         using convert_type = MdSpan;
-        using value_type = typename MdSpan::value_type;
         using element_type = typename MdSpan::element_type;
+
+        using value_type = typename MdSpan::value_type;
+        using extents_type = typename MdSpan::extents_type;
+        using layout_type      = typename MdSpan::layout_type;
+        using accessor_type    = typename MdSpan::accessor_type;
+
         using mapping_type = typename MdSpan::mapping_type;
-        using extents_type = typename mapping_type::extents_type;
+        // using container_type = emu::mdcontainer< value_type, extents_type, layout_type, accessor_type >;
+
 
         size_t offset_;
         mapping_type mapping_;
@@ -260,6 +269,38 @@ namespace sardine
         }
     };
 
+    template<emu::cpts::any_string_view StringView>
+    struct view_mapper< StringView > : view_mapper< std::span< typename StringView::value_type > >
+    {
+        using base_t = view_mapper< std::span<typename StringView::value_type> >;
+
+        using view_type = StringView;
+        using convert_type = StringView;
+        using value_type = typename base_t::value_type;
+        using element_type = typename base_t::value_type;;
+
+        using base_t::base_t;
+
+        view_mapper(const base_t& base) : base_t(base) {}
+
+        static result< view_mapper > create(const interface::mapping_descriptor& f) {
+            // create base_t and then construct view_mapper from it.
+            return base_t::create(f).map(make<view_mapper>);
+        }
+
+        static view_mapper from_view(const view_type& value) {
+            return view_mapper(0, value.size());
+        }
+
+
+        convert_type convert(span_b buffer) const {
+            auto span_of_char = base_t::convert(buffer);
+
+            //TODO: replace by range constructor when C++23
+            return StringView(span_of_char.begin(), span_of_char.end() );
+        }
+
+    };
 
 
 } // namespace sardine

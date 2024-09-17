@@ -43,7 +43,7 @@ namespace sardine::buffer
     {
         using view_mapper_t = sardine::view_mapper< V >;
 
-        using element_type = typename V::element_type;
+        using element_type = typename view_mapper_t::element_type;
 
         interface_base(const view_mapper_t & a) : view_mapper_t(a) {}
         interface_base(const interface_base &) = default;
@@ -91,6 +91,39 @@ namespace sardine::buffer
         template<class... SliceSpecifiers>
         auto submdspan(SliceSpecifiers... specs) const {
             return self().clone_with_new_view_mapper(this->submdspan_view_mapper(specs...));
+        }
+
+    private:
+        const Derived &self() const { return *static_cast<const Derived *>(this); }
+    };
+
+
+    template <emu::cpts::any_string_view V, typename Derived>
+    struct interface_base< V, Derived > : sardine::view_mapper< V >
+    {
+        using view_mapper_t = sardine::view_mapper< V >;
+
+        using element_type = typename view_mapper_t::element_type;
+
+        interface_base(const view_mapper_t & a) : view_mapper_t(a) {}
+        interface_base(const interface_base &) = default;
+
+        view_mapper_t       & view_mapper()       { return *this; }
+        view_mapper_t const & view_mapper() const { return *this; }
+
+        auto close_lead_dim() const
+        {
+            using new_type = interface_base<element_type, Derived>;
+            using new_accessor_t = typename new_type::view_mapper_t;
+            return new_type{new_accessor_t{this->offset}};
+        }
+
+        auto substr(std::size_t new_offset, std::size_t new_size = V::npos) const {
+            // view_mapper is unaware of the element type, so we need to multiply by the size of the element
+            return self().clone_with_new_view_mapper(view_mapper_t::subspan(
+                new_offset,
+                new_size
+            ));
         }
 
     private:

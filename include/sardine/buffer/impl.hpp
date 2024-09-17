@@ -164,7 +164,7 @@ namespace impl
         return std::make_shared< impl::consumer<Ctx, Impl> >(std::move(impl));
     }
 
-    template<typename Ctx>
+    template<typename T, typename Ctx>
     struct bytes_factory : interface::factory<Ctx>
     {
         span_b shm_data;
@@ -191,8 +191,8 @@ namespace impl
             return buffer::make_s_consumer<Ctx>(buffer::default_producer_consumer<Ctx>{shm_data, u});
         }
 
-        static result< buffer::s_factory<Ctx> > create(url_view u, device_type_t requested_device_type) {
-            auto memory_h = sardine::detail::bytes_from_url(u, requested_device_type);
+        static result< buffer::s_factory<Ctx> > create(url_view u) {
+            auto memory_h = sardine::detail::bytes_from_url<T>(u);
             EMU_TRUE_OR_RETURN_ERROR(memory_h);
 
             auto md = make_mapping_descriptor(u.params());

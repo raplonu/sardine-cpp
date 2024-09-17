@@ -6,6 +6,7 @@ project(sardine VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(sardine_build_cuda "Enable cuda module" OFF)
+option(sardine_build_milk "Enable milk module" OFF)
 
 # add_compile_options (-fdiagnostics-color=always -fconcepts-diagnostics-depth=6)
 
@@ -20,6 +21,7 @@ add_library(sardine
     src/region/host/manager.cpp
     src/region/managed.cpp
     src/region/managed/manager.cpp
+    src/region/embedded.cpp
     src/region/cuda/device.cpp
 
     src/buffer/ring.cpp
@@ -52,8 +54,7 @@ target_sources(sardine
     include/sardine/context.hpp
     include/sardine/buffer.hpp
     include/sardine/python/cast/url.hpp
-    include/sardine/python/cast/region/host.hpp
-    include/sardine/python/accessor.hpp
+    include/sardine/python/view_mapper.hpp
     include/sardine/mapping/interface.hpp
     include/sardine/mapping/base.hpp
     include/sardine/view_mapper.hpp
@@ -63,10 +64,18 @@ target_sources(sardine
 )
 
 if(sardine_build_cuda)
+    target_sources(sardine PRIVATE
+        src/region/cuda/device/memory_converter.cpp
+    )
+
     target_sources(sardine PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
         include/sardine/region/cuda/device/utility.hpp
         include/sardine/region/cuda/device.hpp
     )
+    # Force the link of cuda_converter symbol in src/region/cuda/memory_converter.cpp
+    if(NOT BUILD_SHARED_LIBS)
+        target_link_options(sardine INTERFACE "-Wl,-u,sardine_cuda_converter")
+    endif()
 
     target_compile_definitions(sardine PUBLIC SARDINE_CUDA)
 endif()
@@ -75,24 +84,28 @@ target_compile_features(sardine PUBLIC cxx_std_20)
 
 find_package(emu REQUIRED)
 find_package(Boost REQUIRED)
-find_package(milk REQUIRED)
+
 find_package(PkgConfig REQUIRED)
 
 # pkg_check_modules(OCTOPUS IMPORTED_TARGET REQUIRED octopus=2.0.0)
 
 target_link_libraries(sardine PUBLIC
-    milk::milk
     emu::emu
     Boost::boost
 )
+
+if (sardine_build_milk)
+    find_package(milk REQUIRED)
+    target_link_libraries(sardine PUBLIC milk::milk)
+endif()
 
 install(TARGETS sardine
     FILE_SET HEADERS
 )
 
-add_executable(sardine_main src/main.cpp)
+# add_executable(sardine_main src/main.cpp)
 
-target_link_libraries(sardine_main PUBLIC sardine)
+# target_link_libraries(sardine_main PUBLIC sardine)
 
 ########################################################################
 #

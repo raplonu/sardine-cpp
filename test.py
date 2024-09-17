@@ -4,8 +4,6 @@ import numpy as np
 def addr(x):
     return hex(x.__array_interface__['data'][0])
 
-sa.fun()
-
 ctx = sa.host_context()
 
 buffer_nb = 3
@@ -17,17 +15,19 @@ frame_size = frame_size_x * frame_size_y
 
 total_size = buffer_nb * frame_nb * frame_size_x * frame_size_y * np.float32().itemsize
 
-region: np.ndarray = sa.region.host.open_or_create("trouduc", total_size)
+data: np.ndarray = sa.region.host.open_or_create("trouduc", [buffer_nb, frame_nb, frame_size_x, frame_size_y], dtype=np.float32)
 
-data = region.view(np.float32).reshape(buffer_nb, frame_nb, frame_size_x, frame_size_y)
+u_of_data = sa.url_of(data)
 
-me_v = sa.View(data)
+data2 = sa.from_url(u_of_data, np.ndarray, np.float32)
 
-u = me_v.url()
-v = me_v.view()
+# me_v = sa.View(data)
 
-me_ov = me_v[1]
+# u = me_v.url()
+# v = me_v.view()
 
-n = np.ones(10, dtype=np.int32)
+# me_ov = me_v[1]
 
-u_of_n = sa.url_of(n, allow_local=True)
+# n = np.ones(10, dtype=np.int32)
+
+# u_of_n = sa.url_of(n, allow_local=True)

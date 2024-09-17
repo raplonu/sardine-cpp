@@ -8,7 +8,7 @@ class SardinePythonConan(ConanFile):
     settings = 'os', 'compiler', 'build_type', 'arch'
 
     default_options = {
-        'emu/*:cuda'   : False, # Should not be necessary, but it is.
+        # 'emu/*:cuda'   : False, # Should not be necessary, but it is.
         'emu/*:python' : True, # Should not be necessary, but it is.
     }
 

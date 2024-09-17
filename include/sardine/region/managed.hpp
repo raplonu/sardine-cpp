@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <sardine/type.hpp>
 #include <sardine/type/url.hpp>
 #include <sardine/region/managed/utility.hpp>
@@ -168,8 +169,8 @@ namespace spe
             allocator<std::byte> alloc(&seg);
 
             return std::apply([&](auto&&... args) -> decltype(auto) {
-                return *seg.construct<T>(name)(std::forward<decltype(args)>(args)...);
-            }, std::uses_allocator_construction_args<T>(alloc, std::forward<Args>(args)...));
+                return *seg.construct<T>(name)(EMU_FWD(args)...);
+            }, std::uses_allocator_construction_args<T>(alloc, EMU_FWD(args)...));
         }
 
         static auto exist(managed_t shm, char_ptr_holder_t name) -> bool {
@@ -190,16 +191,16 @@ namespace spe
         }
 
         static auto region_of(const T& value) -> span_cb {
-            return std::as_bytes(std::span{&value, 1}); //span_cb{ reinterpret_cast<const std::byte*>(&value), 1 };
+            return std::as_bytes(std::span{&value, 1});
         }
 
     };
 
-    template<typename T, size_t Extent>
-    struct default_managed_adaptor< std::span<T, Extent> >
+    template< typename Span >
+        requires (emu::cpts::span<Span> or emu::host::cpts::span<Span> )
+    struct default_managed_adaptor< Span >
     {
         // T may be const, span::value_type is not.
-        using Span = std::span<T, Extent>;
         using value_type = typename Span::value_type;
 
         template<typename... Args>
@@ -210,8 +211,8 @@ namespace spe
             //TODO: delegate create to managed_adaptor<value_type>
 
             return std::apply([&](auto&&... args) {
-                return Span{seg.construct<value_type>(name)[count](std::forward<decltype(args)>(args)...), count};
-            }, std::uses_allocator_construction_args<value_type>(alloc, std::forward<Args>(args)...));
+                return Span{seg.construct<value_type>(name)[count](EMU_FWD(args)...), count};
+            }, std::uses_allocator_construction_args<value_type>(alloc, EMU_FWD(args)...));
         }
 
         static auto exist(managed_t shm, char_ptr_holder_t name) -> bool {
@@ -224,12 +225,56 @@ namespace spe
             return seg.destroy<value_type>(name);
         }
 
-        static auto from_region(managed_t, span_b region) {
+        static auto from_region(managed_t, span_b region) -> Span {
             return emu::as_t<value_type>(region);
         }
 
         static auto region_of(Span value) -> span_cb {
             return std::as_bytes(value);
+        }
+
+    };
+
+    template<emu::cpts::any_string_view StringView>
+    struct default_managed_adaptor< StringView > : default_managed_adaptor< std::span<typename StringView::value_type> >
+    {
+        using base_t = default_managed_adaptor< std::span<typename StringView::value_type> >;
+
+        using char_t = typename StringView::value_type;
+        using traits_type = typename StringView::traits_type;
+
+        static auto create(managed_t shm, char_ptr_holder_t name, const char_t* str) {
+            auto size = traits_type::length(str);
+
+            auto& seg = shm.segment_manager();
+            auto span_of_char = std::span{seg.construct<char_t>(name)[size](), size};
+
+            traits_type::copy(span_of_char.data(), str, size);
+
+            return StringView(span_of_char.begin(), span_of_char.end() );
+        }
+
+        // template<typename... Args>
+        // static auto create(managed_t shm, char_ptr_holder_t name, Args&&... args) {
+        //     auto& seg = shm.segment_manager();
+        //     allocator<std::byte> alloc(&seg);
+
+        //     auto& str = std::apply([&](auto&&... args) -> decltype(auto) {
+        //         return *seg.construct<string_equivalent>(name)(EMU_FWD(args)...);
+        //     }, std::uses_allocator_construction_args<T>(alloc, EMU_FWD(args)...));
+
+        //     return StringView( str );
+        // }
+
+        static auto from_region(managed_t m, span_b region) -> StringView {
+            auto span_of_char = base_t::from_region(m, region);
+
+            //TODO: replace by range constructor when C++23
+            return StringView(span_of_char.begin(), span_of_char.end() );
+        }
+
+        static auto region_of(const StringView& value) -> span_cb {
+            return base_t::region_of(std::span(value)); // conversion from string_view to span.
         }
 
     };

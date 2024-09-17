@@ -15,17 +15,17 @@ namespace sardine::region::host
 
     template<typename T>
     span<T> open(string name) {
-        return emu::as_t<T>(open(name));
+        return emu::as_t<T>(open(std::move(name)));
     }
 
     template<typename T>
     span<T> create(string name, size_t size) {
-        return emu::as_t<T>(create(name, size * sizeof(T)));
+        return emu::as_t<T>(create(std::move(name), size * sizeof(T)));
     }
 
     template<typename T>
     span<T> open_or_create(string name, size_t size) {
-        return emu::as_t<T>(open_or_create(name, size * sizeof(T)));
+        return emu::as_t<T>(open_or_create(std::move(name), size * sizeof(T)));
     }
 
     optional<shm_handle> find_handle(const byte* ptr);
@@ -34,6 +34,6 @@ namespace sardine::region::host
 
     optional<result<url>> url_from_bytes(span_cb data);
 
-    result<bytes_and_device> bytes_from_url(url_view u);
+    result<bytes_and_device> bytes_from_url(const url_view& u);
 
 } // namespace sardine::region::host

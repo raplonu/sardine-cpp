@@ -8,6 +8,7 @@ include(GoogleTest)
 add_executable(sardinetest
     src/main.cpp
     src/cache_test.cpp
+    src/embedded_test.cpp
     # src/managed_test.cpp
     # src/box_test.cpp
     src/producer_consumer_test.cpp

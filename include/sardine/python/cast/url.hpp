@@ -32,11 +32,13 @@ namespace sardine::cast::url
             else
                 return emu::nullopt;
 
-            auto result = boost::urls::parse_uri(static_cast<std::string>(s).c_str());
+            return sardine::url(s.cast<std::string_view>());
 
-            if (result.has_value()) {
-                return sardine::url(result.value());
-            }
+            // auto result = boost::urls::parse_uri(static_cast<std::string>(s).c_str());
+
+            // if (result.has_value()) {
+                // return sardine::url(result.value());
+            // }
         }
         return emu::nullopt;
     }

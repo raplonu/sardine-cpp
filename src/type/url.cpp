@@ -5,7 +5,7 @@
 namespace boost::urls
 {
 
-    void tag_invoke( json::value_from_tag, json::value& jv, url_view url ) {
+    void tag_invoke( json::value_from_tag, json::value& jv, const url_view& url ) {
         jv = url.buffer();
     }
 
@@ -16,7 +16,7 @@ namespace boost::urls
         return sardine::urls::parse_uri_reference(jv.as_string());
     }
 
-    void tag_invoke( json::value_from_tag, json::value& jv, params_view params ) {
+    void tag_invoke( json::value_from_tag, json::value& jv, const params_view& params ) {
         auto& obj = jv.as_object();
         for (auto&& [key, value, has_value] : params)
             if (not has_value)

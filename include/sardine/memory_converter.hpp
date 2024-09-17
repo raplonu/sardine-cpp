@@ -17,7 +17,7 @@ namespace sardine
 
 } // namespace sardine
 
-#define SARDINE_REGISTER_DEVICE_FINDER(CONVERTER, REVERT_CONVERTER)            \
-    void __attribute__ ((constructor)) EMU_UNIQUE_NAME(init_device_finder)() { \
-        ::sardine::register_converter(CONVERTER, REVERT_CONVERTER);            \
+#define SARDINE_REGISTER_DEVICE_FINDER(NAME, CONVERTER, REVERT_CONVERTER) \
+    extern "C" __attribute__ ((constructor)) void NAME() {                \
+        ::sardine::register_converter(CONVERTER, REVERT_CONVERTER);       \
     }

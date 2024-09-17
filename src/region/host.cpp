@@ -8,15 +8,15 @@ namespace sardine::region::host
 {
 
     span_b open(string name) {
-        return manager::instance().open(name);
+        return manager::instance().open(std::move(name));
     }
 
     span_b create(string name, size_t file_size) {
-        return manager::instance().create(name, file_size);
+        return manager::instance().create(std::move(name), file_size);
     }
 
     span_b open_or_create(string name, size_t file_size) {
-        return manager::instance().open_or_create(name, file_size);
+        return manager::instance().open_or_create(std::move(name), file_size);
     }
 
     optional<shm_handle> find_handle(const byte* ptr) {
@@ -29,7 +29,7 @@ namespace sardine::region::host
         });
     }
 
-    result<bytes_and_device> bytes_from_url(url_view url) {
+    result<bytes_and_device> bytes_from_url(const url_view& url) {
         auto data = open(url.host());
 
         auto segments = url.segments();
@@ -38,7 +38,7 @@ namespace sardine::region::host
 
         auto seg = segments.begin();
 
-        size_t offset;
+        size_t offset = 0;
         {
             auto offset_query = *seg;
             auto [p, ec] = std::from_chars(offset_query.data(), offset_query.data() + offset_query.size(), offset);
@@ -48,7 +48,7 @@ namespace sardine::region::host
 
         seg++;
 
-        size_t size;
+        size_t size = 0;
         {
             auto size_query = *seg;
             auto [p, ec] = std::from_chars(size_query.data(), size_query.data() + size_query.size(), size);

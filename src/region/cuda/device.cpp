@@ -21,20 +21,20 @@ namespace detail
 
     using handle_region_map = boost::bimap< void*, handle_impl* >;
 
-    handle_region_map& instance() {
-        static handle_region_map hrm;
-        return hrm;
+    handle_region_map& get_handle_region_map() {
+        static handle_region_map instance;
+        return instance;
     }
 
     result<handle_impl&> handle_of_region(span_cb data) {
-        auto& map = instance();
+        auto& map = get_handle_region_map();
 
         auto v_ptr = v_ptr_of(data);
 
         auto it = map.left.find(v_ptr);
         if (it == map.left.end()) {
             cudaIpcMemHandle_t ipc_handle;
-            EMU_CHECK_RETURN_UN_EC(cudaIpcGetMemHandle(&ipc_handle, v_ptr));
+            EMU_CUDA_CHECK_RETURN_UN_EC(cudaIpcGetMemHandle(&ipc_handle, v_ptr));
 
             handle_impl& handle = sardine::cache::request<handle_impl>(ipc_handle, data.size());
 
@@ -46,12 +46,12 @@ namespace detail
     }
 
     result<span_b> region_of_handle(handle_impl& handle) {
-        auto& map = instance();
+        auto& map = get_handle_region_map();
 
         auto it = map.right.find(&handle);
         if (it == map.right.end()) {
             void* v_ptr;
-            EMU_CHECK_RETURN_UN_EC(cudaIpcOpenMemHandle(&v_ptr, handle.handle, cudaIpcMemLazyEnablePeerAccess));
+            EMU_CUDA_CHECK_RETURN_UN_EC(cudaIpcOpenMemHandle(&v_ptr, handle.handle, cudaIpcMemLazyEnablePeerAccess));
 
             map.insert(handle_region_map::value_type(v_ptr, &handle));
             return span_b(b_ptr_of(v_ptr), handle.size);

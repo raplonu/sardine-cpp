@@ -24,7 +24,9 @@ namespace sardine::json
 
     using bj::value_to;
     using bj::value_from;
-    // using bj::try_value_to;
+    using bj::try_value_to;
+
+    using bj::value_to_tag;
 
     template<typename Value>
     optional<object> try_object(Value&& value) {
@@ -83,22 +85,33 @@ namespace sardine::json
     //     return as_result(bj::try_value_to<T>(j));
     // }
 
+
+    template<typename T>
+    T object_to(const object& obj, std::string_view key) {
+        return value_to<T>(obj.at(key));
+        // const value* it = obj.if_contains(key);
+
+        // EMU_TRUE_OR_RETURN_NULLOPT(it);
+
+        // return opt_to<T>(*it);
+    }
+
     template<typename T>
     optional<T> opt_to(const value& j) {
         auto res = bj::try_value_to<T>(j);
-        if(res.has_value())
-            return res.value();
-        else
-            return nullopt;
+
+        EMU_TRUE_OR_RETURN_NULLOPT(res.has_value());
+
+        return res.value();
     }
 
     template<typename T>
     optional<T> opt_to(const object& obj, std::string_view key) {
-        value* it = obj.if_contains(key);
-        if(it)
-            return *it;
-        else
-            return nullopt;
+        const value* it = obj.if_contains(key);
+
+        EMU_TRUE_OR_RETURN_NULLOPT(it);
+
+        return opt_to<T>(*it);
     }
 
     template<typename T>
@@ -130,3 +143,43 @@ namespace sardine::json
     }
 
 } // namespace sardine::json
+
+// namespace emu
+// {
+
+//     template<typename T>
+//     result_for< ip_address, value >::type
+//     tag_invoke( const try_value_to_tag< ip_address >&, value const& jv )
+//     {
+//         if( !jv.is_array() )
+//             return make_error_code( std::errc::invalid_argument );
+
+//         array const& arr = jv.get_array();
+//         if( arr.size() != 4 )
+//             return make_error_code( std::errc::invalid_argument );
+
+//         boost::system::result< unsigned char > oct1
+//             = try_value_to< unsigned char >( arr[0] );
+//         if( !oct1 )
+//             return make_error_code( std::errc::invalid_argument );
+
+//         boost::system::result< unsigned char > oct2
+//             = try_value_to< unsigned char >( arr[1] );
+//         if( !oct2 )
+//             return make_error_code( std::errc::invalid_argument );
+
+//         boost::system::result< unsigned char > oct3
+//             = try_value_to< unsigned char >( arr[2] );
+//         if( !oct3 )
+//             return make_error_code( std::errc::invalid_argument );
+
+//         boost::system::result< unsigned char > oct4
+//             = try_value_to< unsigned char >( arr[3] );
+//         if( !oct4 )
+//             return make_error_code( std::errc::invalid_argument );
+
+//         return ip_address{ *oct1, *oct2, *oct3, *oct4 };
+//     }
+
+
+// } // namespace emu

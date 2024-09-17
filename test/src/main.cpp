@@ -7,7 +7,6 @@
 
 struct Environment : ::testing::Environment
 {
-
     // Override this to define how to set up the environment.
     void SetUp() override
     {

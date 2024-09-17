@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/type/url.hpp>
 #include <sardine/error.hpp>
 
 #include <sardine/mapping/interface.hpp>

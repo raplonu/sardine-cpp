@@ -3,16 +3,16 @@
 #include <sardine/type.hpp>
 
 #include <emu/span.hpp>
+#include <emu/cstring_view.hpp>
 
 #include <fmt/format.h>
 
 #include <boost/interprocess/shared_memory_object.hpp>
-#include <boost/hana/fwd/core/make.hpp>
+#include <boost/hana/core/make.hpp>
 
 #include <type_traits>
 #include <stdexcept>
 #include <ranges>
-#include <string_view>
 
 // namespace nanobind {
 //     template <typename... Args> class ndarray;
@@ -48,13 +48,13 @@ namespace sardine
             return t;
     }
 
-    template<typename T>
-    constexpr result<T> as_result(boost::system::result<T> res) {
-        if (res)
-            return wrap_ref(res.value());
-        else
-            return unexpected(res.error());
-    }
+    // template<typename T>
+    // constexpr result<T> as_result(boost::system::result<T> res) {
+    //     if (res)
+    //         return wrap_ref(res.value());
+    //     else
+    //         return unexpected(res.error());
+    // }
 
     inline void remove(cstring_view name) {
         boost::interprocess::shared_memory_object::remove(name.c_str());
@@ -72,21 +72,28 @@ namespace sardine
 namespace detail
 {
         template<typename View>
-        struct as_span_of_bytes {
+        struct as_span_of_bytes
+        {
 
-            static constexpr auto as_span(View&& value) {
-                using d_view = emu::decay<View>;
+            template<typename ActualView>
+            static constexpr auto as_span(ActualView&& value) {
 
-                if constexpr (emu::cpts::span< d_view >) {
+                if constexpr (emu::cpts::span< View >) {
                     return emu::as_auto_bytes(value);
-                } else if constexpr (emu::cpts::mdspan< d_view >) {
+                } else if constexpr (emu::cpts::mdspan< View >) {
                     return emu::as_auto_bytes(std::span{value.data_handle(), value.mapping().required_span_size()});
                 } else {
                     return emu::as_auto_bytes(std::span{&value, 1});
                 }
             }
         };
-        // struct as_span_of_bytes;
+
+        template<emu::cpts::any_string_view Str>
+        struct as_span_of_bytes<Str> {
+            static constexpr auto as_span(const Str& value) -> span_cb {
+                return std::as_bytes(std::span(value));
+            }
+        };
 
         // template<typename View>
             // requires (not std::same_as<emu::decay<View>, nanobind::ndarray<>>)
@@ -97,7 +104,7 @@ namespace detail
 
     template<typename T>
     constexpr auto as_span_of_bytes(T&& value) {
-        return detail::as_span_of_bytes<T>::as_span(std::forward<T>(value));
+        return detail::as_span_of_bytes< emu::rm_cvref<T> >::as_span(std::forward<T>(value));
     }
 
 

@@ -5,11 +5,13 @@
 #include <emu/test/device_test.hpp>
 #include <emu/cuda.hpp>
 #include <emu/cuda/device/span.hpp>
+#include <emu/ostream.hpp>
 
 namespace
 {
 
     CUDA_TEST(CudaDevice, InprocCudaUrl) {
+
 
         auto u_s = cuda::memory::device::make_unique_span<int>(10);
         auto d_span = u_s.get();
@@ -20,7 +22,7 @@ namespace
 
         auto maybe_d_span2 = sardine::from_url<std::span<int>>(*maybe_url);
 
-        ASSERT_TRUE(maybe_d_span2) << "Could not open url: " << maybe_d_span2.error().message() << " url: " << maybe_url.value();
+        ASSERT_TRUE(maybe_d_span2) << "Could not open url: " << fmt::to_string(emu::pretty(maybe_d_span2.error())) << " url: " << maybe_url.value();
 
         auto d_span2 = maybe_d_span2.value();
 

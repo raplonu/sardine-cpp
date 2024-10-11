@@ -28,6 +28,8 @@ namespace sardine::region::host
 
         span_b at(cstring_view name);
 
+        // void register_region(string name)
+
         optional<shm_handle> find_handle(const byte* ptr);
     };
 

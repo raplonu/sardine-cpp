@@ -6,8 +6,11 @@
 #include <sardine/region/cuda/device.hpp>
 #include <sardine/region/managed.hpp>
 
+#include <emu/pointer.hpp>
+
 namespace sardine::detail
 {
+
     // TODO: flatten the optional of result.
     // I think it's because we could try other regions if detail::bytes_from_url fails.
     result<bytes_and_device> bytes_from_url( const url_view& u ) {

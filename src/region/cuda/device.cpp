@@ -90,7 +90,7 @@ namespace detail
 } // namespace detail
 
     optional<result<url>> url_from_bytes(span_cb data) {
-        auto v_ptr = v_ptr_of(data);
+        auto* v_ptr = v_ptr_of(data);
 
         // Only case where it is not an error is when memory is not device type.
         EMU_TRUE_OR_RETURN_NULLOPT(::cuda::memory::type_of(v_ptr) == ::cuda::memory::type_t::device_);

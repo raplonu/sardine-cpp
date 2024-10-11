@@ -21,7 +21,7 @@ add_library(sardine
     src/region/host/manager.cpp
     src/region/managed.cpp
     src/region/managed/manager.cpp
-    src/region/embedded.cpp
+    # src/region/embedded.cpp
     src/region/cuda/device.cpp
 
     src/buffer/ring.cpp
@@ -30,37 +30,37 @@ add_library(sardine
 
 target_sources(sardine
     PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
-    include/sardine/sardine.hpp
+    # include/sardine/sardine.hpp
     include/sardine/type.hpp
-    include/sardine/fwd.hpp
-    include/sardine/type/url.hpp
-    include/sardine/type/json.hpp
-    include/sardine/concepts.hpp
-    include/sardine/url.hpp
-    include/sardine/error.hpp
-    include/sardine/utility.hpp
-    include/sardine/region/host.hpp
-    include/sardine/region/host/manager.hpp
-    include/sardine/region/host/utility.hpp
-    include/sardine/region/local.hpp
-    include/sardine/region/managed.hpp
-    include/sardine/region/managed/utility.hpp
-    include/sardine/buffer/base.hpp
-    include/sardine/buffer/ring.hpp
-    include/sardine/buffer/interface.hpp
-    include/sardine/buffer/view_mapper_base.hpp
-    include/sardine/buffer/impl.hpp
-    include/sardine/buffer/utility.hpp
-    include/sardine/context.hpp
-    include/sardine/buffer.hpp
-    include/sardine/python/cast/url.hpp
-    include/sardine/python/view_mapper.hpp
-    include/sardine/mapping/interface.hpp
-    include/sardine/mapping/base.hpp
-    include/sardine/view_mapper.hpp
-    include/sardine/view_mapper/base.hpp
-    include/sardine/memory_converter.hpp
-    include/sardine/cache.hpp
+    # include/sardine/fwd.hpp
+    # include/sardine/type/url.hpp
+    # include/sardine/type/json.hpp
+    # include/sardine/concepts.hpp
+    # include/sardine/url.hpp
+    # include/sardine/error.hpp
+    # include/sardine/utility.hpp
+    # include/sardine/region/host.hpp
+    # include/sardine/region/host/manager.hpp
+    # include/sardine/region/host/utility.hpp
+    # include/sardine/region/local.hpp
+    # include/sardine/region/managed.hpp
+    # include/sardine/region/managed/utility.hpp
+    # include/sardine/buffer/base.hpp
+    # include/sardine/buffer/ring.hpp
+    # include/sardine/buffer/interface.hpp
+    # include/sardine/buffer/impl.hpp
+    # include/sardine/buffer/utility.hpp
+    # include/sardine/context.hpp
+    # include/sardine/buffer.hpp
+    # include/sardine/python/cast/url.hpp
+    # include/sardine/python/mapper.hpp
+    # include/sardine/mapping/interface.hpp
+    # include/sardine/mapping/base.hpp
+    # include/sardine/mapper.hpp
+    # include/sardine/mapper/base.hpp
+    # include/sardine/mapper/mapper_base.hpp
+    # include/sardine/memory_converter.hpp
+    # include/sardine/cache.hpp
 )
 
 if(sardine_build_cuda)

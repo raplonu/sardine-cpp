@@ -27,17 +27,21 @@ namespace sardine
             case error::local_url_invalid_path: return "local url invalid path";
 
             case error::json_parse_reference: return "json parse reference";
+            case error::json_no_conversion: return "type is not parsable from json";
+            case error::json_invalid_json: return "could not parse json into requested type";
 
             case error::url_resource_not_registered: return "resource not registered, cannot generate url";
             case error::url_unknown_scheme:          return "url unknown scheme";
+            case error::url_param_not_found:        return "url does not have the requested parameter";
 
-            case error::view_mapper_rank_mismatch:  return "view_mapper rank mismatch";
-            case error::view_mapper_not_scalar:     return "view_mapper not scalar";
-            case error::view_mapper_not_range:      return "view_mapper not range";
-            case error::view_mapper_not_contiguous: return "view_mapper not contiguous";
-            case error::view_mapper_missing_item_size: return "view_mapper missing item size";
-            case error::view_mapper_item_size_mismatch: return "view_mapper item size mismatch";
-            case error::view_mapper_incompatible_stride: return "view_mapper does not support provided stride";
+            case error::mapper_rank_mismatch:  return "mapper rank mismatch";
+            case error::mapper_not_scalar:     return "mapper not scalar";
+            case error::mapper_not_range:      return "mapper not range";
+            case error::mapper_not_contiguous: return "mapper not contiguous";
+            case error::mapper_missing_item_size: return "mapper missing item size";
+            case error::mapper_item_size_mismatch: return "mapper item size mismatch";
+            case error::mapper_incompatible_stride: return "mapper does not support provided stride";
+            case error::mapper_const: return "mapper is const";
 
             case error::host_type_not_supported:  return "host type not supported";
             case error::host_url_invalid_path:    return "host url invalid path";

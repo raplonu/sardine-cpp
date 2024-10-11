@@ -32,6 +32,8 @@ namespace sardine::region::host
 
     constexpr auto url_scheme = "host";
 
+    url url_from_unregistered_bytes(span_cb data);
+
     optional<result<url>> url_from_bytes(span_cb data);
 
     result<bytes_and_device> bytes_from_url(const url_view& u);

@@ -10,10 +10,11 @@ namespace boost::urls
     }
 
     json::result< url > tag_invoke( json::try_value_to_tag< url >, const json::value& jv ) {
-        if (! jv.is_string())
-            return json::make_error_code( json::error::not_string );
+        auto* str = jv.if_string();
 
-        return sardine::urls::parse_uri_reference(jv.as_string());
+        if (! str) return json::make_error_code( json::error::not_string );
+
+        return sardine::urls::parse_uri_reference(*str);
     }
 
     void tag_invoke( json::value_from_tag, json::value& jv, const params_view& params ) {

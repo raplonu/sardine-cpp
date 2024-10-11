@@ -3,10 +3,10 @@
 #include <sardine/type.hpp>
 #include <sardine/url.hpp>
 #include <sardine/context.hpp>
-#include <sardine/view_mapper.hpp>
+#include <sardine/mapper.hpp>
 #include <sardine/buffer/utility.hpp>
 #include <sardine/buffer/interface.hpp>
-#include <sardine/buffer/view_mapper_base.hpp>
+#include <sardine/mapper/mapper_base.hpp>
 
 #include <emu/concepts.hpp>
 
@@ -15,12 +15,12 @@
 namespace sardine
 {
 
-    template<typename T, typename Ctx>
-    struct box : buffer::interface_base< T, box< T, Ctx > >
+    template<typename T, typename Ctx = host_context>
+    struct box : buffer::mapper_base< T, box< T, Ctx > >
     {
-        using base_t = buffer::interface_base< T, box >;
-        using base_t::view_mapper_t;
-        using base_t::view_mapper;
+        using base_t = buffer::mapper_base< T, box >;
+        using base_t::mapper_t;
+        using base_t::mapper;
 
         using interface_t = buffer::interface_type<T>;
 
@@ -34,12 +34,10 @@ namespace sardine
 
         box(interface_t view);
 
-        box( sardine::view_mapper<T> a, buffer::s_producer<Ctx> p_impl, buffer::s_consumer<Ctx> c_impl )
+        box( sardine::mapper<T> a, buffer::s_producer<Ctx> p_impl, buffer::s_consumer<Ctx> c_impl )
             : base_t(move(a))
             , prod_impl(move(p_impl))
-            // , prod_location(prod_impl->bytes())
             , cons_impl(move(c_impl))
-            // , cons_location(cons_impl->bytes())
             , storage(cons_impl->bytes())
             , value(storage.init(this->convert(cons_impl->bytes())))
         {}
@@ -61,12 +59,12 @@ namespace sardine
 
         sardine::url url() const {
             auto u = cons_impl->url();
-            this->update_url(u);
+            update_url(u, mapper());
             return u;
         }
 
         template<typename NT>
-        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> box<NT, Ctx> {
+        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> box<NT, Ctx> {
             return box<NT, Ctx>( new_accessor, prod_impl, cons_impl );
         }
 
@@ -75,10 +73,11 @@ namespace sardine
     };
 
     template<typename T>
-    struct view_t : buffer::interface_base < T, view_t <T> >
+    struct view_t : buffer::mapper_base < T, view_t <T> >
     {
-        using base_t = buffer::interface_base< T, view_t >;
-        using base_t::view_mapper_t;
+        using base_t = buffer::mapper_base< T, view_t >;
+        using base_t::mapper_t;
+        using base_t::mapper;
 
         using interface_t = buffer::interface_type<T>;
 
@@ -86,7 +85,7 @@ namespace sardine
 
         view_t(interface_t view);
 
-        view_t(sardine::view_mapper<T> a, buffer::s_view i)
+        view_t(sardine::mapper<T> a, buffer::s_view i)
             : base_t(move(a))
             , impl(move(i))
         {}
@@ -97,23 +96,23 @@ namespace sardine
 
         sardine::url url() const {
             auto url = impl->url();
-            this->update_url(url);
+            update_url(url, mapper());
             return url;
         }
 
         template<typename NT>
-        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> view_t<NT> {
+        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> view_t<NT> {
             return view_t<NT>( new_accessor, impl );
         }
 
     };
 
     template <typename T, typename Ctx = host_context>
-    struct producer : buffer::interface_base< T, producer< T, Ctx > >
+    struct producer : buffer::mapper_base< T, producer< T, Ctx > >
     {
-        using base_t = buffer::interface_base< T, producer >;
-        using base_t::view_mapper_t;
-        using base_t::view_mapper;
+        using base_t = buffer::mapper_base< T, producer >;
+        using base_t::mapper_t;
+        using base_t::mapper;
 
         using interface_t = buffer::interface_type<T>;
 
@@ -121,7 +120,7 @@ namespace sardine
 
         producer(interface_t view);
 
-        producer(sardine::view_mapper<T> a, buffer::s_producer<Ctx> i)
+        producer(sardine::mapper<T> a, buffer::s_producer<Ctx> i)
             : base_t(move(a))
             , impl(move(i))
         {}
@@ -137,12 +136,12 @@ namespace sardine
 
         sardine::url url() const {
             auto url = impl->url();
-            this->update_url(url);
+            update_url(url, mapper());
             return url;
         }
 
         template<typename NT>
-        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> producer<NT, Ctx> {
+        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> producer<NT, Ctx> {
             return producer<NT, Ctx>( new_accessor, impl );
         }
 
@@ -153,11 +152,11 @@ namespace sardine
     };
 
     template <typename T, typename Ctx = host_context>
-    struct consumer : buffer::interface_base< T, consumer< T, Ctx > >
+    struct consumer : buffer::mapper_base< T, consumer< T, Ctx > >
     {
-        using base_t = buffer::interface_base< T, consumer >;
-        using base_t::view_mapper_t;
-        using base_t::view_mapper;
+        using base_t = buffer::mapper_base< T, consumer >;
+        using base_t::mapper_t;
+        using base_t::mapper;
 
         using interface_t = buffer::interface_type<T>;
 
@@ -165,7 +164,7 @@ namespace sardine
 
         consumer(interface_t view);
 
-        consumer(sardine::view_mapper<T> a, buffer::s_consumer<Ctx> i)
+        consumer(sardine::mapper<T> a, buffer::s_consumer<Ctx> i)
             : base_t(move(a))
             , impl(move(i))
         {}
@@ -181,13 +180,13 @@ namespace sardine
 
         sardine::url url() const {
             auto url = impl->url();
-            this->update_url(url);
+            update_url(url, mapper());
             return url;
         }
 
 
         template<typename NT>
-        auto clone_with_new_view_mapper(sardine::view_mapper<NT> new_accessor) const -> consumer<NT, Ctx> {
+        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> consumer<NT, Ctx> {
             return consumer<NT, Ctx>( new_accessor, impl );
         }
         // sardine::url url() const { return impl->url(); }
@@ -202,11 +201,14 @@ namespace sardine
     {
 
         buffer::s_factory<Ctx> impl;
-        [[no_unique_address]] sardine::view_mapper<T> view_mapper;
+        [[no_unique_address]] sardine::mapper<T> mapper;
+        default_mapping_descriptor mapping_desc;
 
-        factory(buffer::s_factory<Ctx> impl, sardine::view_mapper<T> view_mapper)
+
+        factory(buffer::s_factory<Ctx> impl, sardine::mapper<T> mapper)
             : impl(move(impl))
-            , view_mapper(move(view_mapper))
+            , mapper(move(mapper))
+            , mapping_desc(this->mapper.mapping_descriptor())
         {}
 
         static auto create_impl(url_view u) -> result< buffer::s_factory<Ctx> >;
@@ -214,14 +216,18 @@ namespace sardine
 
         result< producer<T, Ctx> > create_producer() {
             return impl->create_producer().map([&](buffer::s_producer<Ctx> s_prod) {
-                return producer<T, Ctx>{ view_mapper, move(s_prod) };
+                return producer<T, Ctx>{ mapper, move(s_prod) };
             });
         }
 
         result< consumer<T, Ctx> > create_consumer() {
             return impl->create_consumer().map([&](buffer::s_consumer<Ctx> s_cons) {
-                return consumer<T, Ctx>{ view_mapper, move(s_cons) };
+                return consumer<T, Ctx>{ mapper, move(s_cons) };
             });
+        }
+
+        const sardine::interface::mapping_descriptor& mapping_descriptor() const {
+            return mapping_desc;
         }
 
     };

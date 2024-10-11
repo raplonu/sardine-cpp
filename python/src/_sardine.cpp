@@ -17,7 +17,7 @@ namespace sardine
     void register_url(py::module_ m);
     // void register_shm_managed(py::module_ m);
     // void register_shm_json(py::module_ m);
-    // void register_shm_semaphore(py::module_ m);
+    void register_shm_semaphore(py::module_ m);
     void register_region_host(py::module_ m);
     // void register_region_device(py::module_m);
 
@@ -45,7 +45,7 @@ PYBIND11_MODULE(_sardine, m) {
 
     // register_shm_managed(m.def_submodule("managed", "managed submodule"));
     // register_shm_json(m.def_submodule("json", "json submodule"));
-    // register_shm_semaphore(m.def_submodule("semaphore", "semaphore submodule"));
+    register_shm_semaphore(m.def_submodule("semaphore", "semaphore submodule"));
 
     auto region = m.def_submodule("region", "region submodule");
     register_region_host(region.def_submodule("host", "host region submodule"));

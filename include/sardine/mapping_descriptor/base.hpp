@@ -4,7 +4,7 @@
 #include <sardine/type/url.hpp>
 #include <sardine/error.hpp>
 
-#include <sardine/mapping/interface.hpp>
+#include <sardine/mapping_descriptor/interface.hpp>
 
 #include <array>
 #include <vector>
@@ -13,46 +13,71 @@
 
 namespace sardine
 {
-    constexpr auto extent_key = "extent";
-    constexpr auto stride_key = "stride";
-    constexpr auto offset_key = "offset";
-    constexpr auto item_size_key = "item_size";
 
     struct default_mapping_descriptor : interface::mapping_descriptor
     {
         std::vector<size_t> extents_;
         std::vector<size_t> strides_;
-        size_t offset_;
-        std::size_t item_size_;
 
-        default_mapping_descriptor(std::vector<size_t> extents, std::vector<size_t> strides, size_t offset, size_t item_size)
+        // device_t device_;
+        data_type_ext_t data_type_;
+
+        size_t offset_;
+        bool is_const_;
+
+        default_mapping_descriptor() = default;
+
+        default_mapping_descriptor(
+            std::vector<size_t> extents, std::vector<size_t> strides,
+            // device_t device,
+            data_type_ext_t data_type,
+            size_t offset, bool is_const
+        )
             : extents_(std::move(extents))
             , strides_(std::move(strides))
+            // , device_(device)
+            , data_type_(data_type)
             , offset_(offset)
-            , item_size_(item_size)
+            , is_const_(is_const)
         {}
 
-        size_t item_size() const override { return item_size_; }
-        size_t offset() const override { return offset_; }
+        default_mapping_descriptor(const default_mapping_descriptor&) = default;
+
+        default_mapping_descriptor& operator=(const default_mapping_descriptor&) = default;
+
+        ~default_mapping_descriptor() = default;
+
         std::span<const size_t> extents() const override { return extents_; }
         bool is_strided() const override { return not strides_.empty(); }
         std::span<const size_t> strides() const override { return strides_; }
+
+        // device_t device() const override { return device_; }
+        data_type_ext_t data_type() const override { return data_type_; }
+
+        size_t offset() const override { return offset_; }
+        bool is_const() const override { return is_const_; }
     };
 
+    // consider returning `std::unique_ptr<interface::mapping_descriptor>`
     inline result<default_mapping_descriptor> make_mapping_descriptor(urls::params_view params) {
         using vector_t = std::vector<size_t>;
 
-        auto extents = urls::try_parse_at<vector_t>(params, extent_key).value_or(vector_t{1});
+        auto extents = urls::try_parse_at<vector_t>(params, extent_key).value_or(vector_t{});
 
         auto strides = urls::try_parse_at<vector_t>(params, stride_key).value_or(vector_t{});
 
+        using namespace emu::dlpack;
+
+        uint8_t code = EMU_UNWRAP(urls::try_parse_number_at<uint8_t>(params, data_type_code_key));
+        uint64_t bits = EMU_UNWRAP(urls::try_parse_number_at<uint64_t>(params, bits_key));
+        uint16_t lanes = EMU_UNWRAP(urls::try_parse_number_at(params, lanes_key, uint16_t(1)));
+
+        data_type_ext_t data_type{code, bits, lanes};
+
         auto offset = urls::try_parse_at<size_t>(params, offset_key).value_or(0);
+        auto is_const = urls::try_parse_at<bool>(params, is_const_key).value_or(false);
 
-        auto item_size = urls::try_parse_at<size_t>(params, item_size_key);
-
-        EMU_TRUE_OR_RETURN_UN_EC(item_size, error::view_mapper_missing_item_size);
-
-        return {in_place, std::move(extents), std::move(strides), offset, *item_size};
+        return {in_place, std::move(extents), std::move(strides)/* , device*/, data_type, offset, is_const};
     }
 
     template<typename Mapping>
@@ -67,7 +92,7 @@ namespace sardine
         constexpr static auto rank = Mapping::extents_type::rank();
 
         if (extents.size() != rank)
-            return make_unexpected(error::view_mapper_rank_mismatch);
+            return make_unexpected(error::mapper_rank_mismatch);
 
         if constexpr ( std::same_as<Layout, emu::layout_right>
                     or std::same_as<Layout, emu::layout_left> ) {
@@ -82,7 +107,7 @@ namespace sardine
                 array_t strides; std::ranges::copy(descriptor.strides(), strides.begin());
 
                 if (strides.size() != rank)
-                    return make_unexpected(error::view_mapper_rank_mismatch);
+                    return make_unexpected(error::mapper_rank_mismatch);
 
                 return Mapping(extents, strides);
             }

@@ -30,8 +30,6 @@ class sardineConan(ConanFile):
 
     def requirements(self):
         self.requires('emu/1.0.0', transitive_headers=True, options={'cuda' : self.options.cuda})
-        self.requires('fmt/10.0.0', transitive_headers=True)
-        self.requires('boost/1.84.0', transitive_headers=True)
 
         if self.options.milk:
             self.requires('milk/20240906.0.0', options={'cuda' : self.options.cuda})
@@ -68,8 +66,8 @@ class sardineConan(ConanFile):
         self.cpp_info.libs = ['sardine']
 
         if self.options.cuda:
-            self.cpp_info.components['cuda'].defines = ['SARDINE_CUDA']
+            self.cpp_info.defines = ['SARDINE_CUDA']
 
             if not self.options.shared:
                 # linker by default will not keep sardine_cuda_converter because it is not used explicitly.
-                self.cpp_info.components['cuda'].exelinkflags = ['-Wl,-u,sardine_cuda_converter']
+                self.cpp_info.exelinkflags = ['-Wl,-u,sardine_cuda_converter']

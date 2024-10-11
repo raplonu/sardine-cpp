@@ -1,8 +1,9 @@
 #pragma once
 
+#include <dlpack/dlpack.h>
 #include <sardine/utility.hpp>
-#include <sardine/view_mapper/base.hpp>
-#include <sardine/buffer/view_mapper_base.hpp>
+#include <sardine/mapper/base.hpp>
+#include <sardine/mapper/mapper_base.hpp>
 #include <sardine/buffer/base.hpp>
 
 #include <pybind11/pybind11.h>
@@ -10,6 +11,7 @@
 #include <pybind11/eval.h>
 
 #include <span>
+#include <type_traits>
 
 namespace sardine
 {
@@ -38,7 +40,7 @@ namespace detail
 
 } // namespace detail
 
-    inline result<span_b> bytes_from_url( url_view u, py::type type, py::dtype dtype) {
+    inline result<span_b> bytes_from_url( url_view u, py::type type) {
         // for now, only handle cpu buffer.
         constexpr auto requested_dt = emu::dlpack::device_type_t::kDLCPU; //emu::location_type_of<T>::device_type;
 
@@ -69,6 +71,92 @@ namespace buffer::detail
 } // namespace buffer::detail
 
 
+
+    inline uint8_t code_from_np_types(int numpy_type) {
+        switch (numpy_type) {
+            case py::detail::npy_api::constants::NPY_BOOL_:
+                return kDLUInt;
+
+            case py::detail::npy_api::constants::NPY_INT8_:
+            case py::detail::npy_api::constants::NPY_INT16_:
+            case py::detail::npy_api::constants::NPY_INT32_:
+            case py::detail::npy_api::constants::NPY_INT64_:
+                return kDLInt;
+
+            case py::detail::npy_api::constants::NPY_UINT8_:
+            case py::detail::npy_api::constants::NPY_UINT16_:
+            case py::detail::npy_api::constants::NPY_UINT32_:
+            case py::detail::npy_api::constants::NPY_UINT64_:
+                return kDLUInt;
+
+            case py::detail::npy_api::constants::NPY_FLOAT_:
+            case py::detail::npy_api::constants::NPY_DOUBLE_:
+            case py::detail::npy_api::constants::NPY_LONGDOUBLE_:
+                return kDLFloat;
+
+            default:
+                return kDLOpaqueHandle;
+        }
+
+    }
+
+    inline int dlpack_type_to_numpy(const emu::dlpack::data_type_ext_t& dtype) {
+        switch (dtype.code) {
+            case kDLInt:
+                switch (dtype.bits) {
+                    case 8: return py::detail::npy_api::constants::NPY_INT8_;
+                    case 16: return py::detail::npy_api::constants::NPY_INT16_;
+                    case 32: return py::detail::npy_api::constants::NPY_INT32_;
+                    case 64: return py::detail::npy_api::constants::NPY_INT64_;
+                    default: throw std::invalid_argument("Unsupported DLInt bit width");
+                }
+
+            case kDLUInt:
+                switch (dtype.bits) {
+                    case 8: return py::detail::npy_api::constants::NPY_UINT8_;
+                    case 16: return py::detail::npy_api::constants::NPY_UINT16_;
+                    case 32: return py::detail::npy_api::constants::NPY_UINT32_;
+                    case 64: return py::detail::npy_api::constants::NPY_UINT64_;
+                    default: throw std::invalid_argument("Unsupported DLUInt bit width");
+                }
+
+            case kDLFloat:
+                switch (dtype.bits) {
+                    case 32: return py::detail::npy_api::constants::NPY_FLOAT_;
+                    case 64: return py::detail::npy_api::constants::NPY_DOUBLE_;
+                    case 128: return py::detail::npy_api::constants::NPY_LONGDOUBLE_;
+                    default: throw std::invalid_argument("Unsupported DLFloat bit width");
+                }
+
+            case kDLOpaqueHandle:
+                // kDLOpaqueHandle doesn't have a direct equivalent in NumPy. You can return a special value.
+                // For example, return NPY_VOID or create your own custom enum value for opaque handles.
+                return py::detail::npy_api::constants::NPY_VOID_;
+
+            default:
+                throw std::invalid_argument("Unsupported DLPack type code");
+        }
+    }
+
+    inline bool is_strided(const pybind11::array& arr) {
+        // Get the strides and shape of the array
+        auto strides = arr.strides();
+        auto shape = arr.shape();
+        auto itemsize = arr.itemsize();
+
+        // Check if the array is contiguous by comparing strides to the expected layout
+        size_t expected_stride = itemsize;
+        for (ssize_t i = arr.ndim() - 1; i >= 0; --i) {
+            if (strides[i] != expected_stride) {
+                return true; // The array is strided
+            }
+            expected_stride *= shape[i];
+        }
+
+        // If all strides match the expected contiguous layout, the array is not strided
+        return false;
+    }
+
     // This is a fake array pointer that will be used to compute change of the shape
     // of the input array.
     // When the value is 0 or NULL, py::array will reallocate the memory. that make
@@ -77,17 +165,18 @@ namespace buffer::detail
     constexpr static size_t fake_ptr = 1;
 
     template<>
-    struct view_mapper< py_array >
+    struct mapper< py_array >
     {
         using view_type = py_array;
-        using convert_type = py_array;
-        using container_type = py_array;
+        // using convert_type = py_array;
+        // using container_type = py_array;
 
-    private:
         py_array fake_array;
+        emu::capsule capsule;
 
     public:
-        static result< view_mapper > create(const interface::mapping_descriptor& f, py::dtype dtype) {
+        static result< mapper > from_mapping_descriptor(const interface::mapping_descriptor& f, emu::capsule capsule) {
+            //TODO: add a lot of checks!
             auto extents = f.extents();
 
             std::vector<size_t> shape(extents.begin(), extents.end());
@@ -100,16 +189,16 @@ namespace buffer::detail
             }
 
             py_array fake_array(
-                dtype,
+                py::dtype(dlpack_type_to_numpy(f.data_type())),
                 move(shape),
                 move(strides),
                 reinterpret_cast<void*>(fake_ptr),
                 py::str() // dummy parent class to avoid making a copy and reading the fake_ptr.
             );
-            return view_mapper(std::move(fake_array));
+            return mapper{std::move(fake_array), emu::capsule()};
         }
 
-        static view_mapper from_view(const py_array& array) {
+        static mapper from(const py_array& array) {
             const auto rank = array.ndim();
 
             std::vector<size_t> shape(rank), strides(rank);
@@ -123,14 +212,8 @@ namespace buffer::detail
                 py::str() // dummy parent class to avoid making a copy and reading the fake_ptr
             );
 
-            return view_mapper(std::move(fake_array));
+            return mapper{std::move(fake_array), emu::capsule(std::move(array))};
         }
-
-        view_mapper( py_array fake_array )
-            : fake_array(std::move(fake_array))
-        {}
-
-        view_mapper(const view_mapper& other) = default;
 
         size_t size() const { return required_span_size(); }
         size_t offset() const { return reinterpret_cast<size_t>(fake_array.data()) - fake_ptr; }
@@ -147,8 +230,8 @@ namespace buffer::detail
             return span_size;
         }
 
-        view_mapper close_lead_dim() const {
-            return submdspan_view_mapper(py::make_tuple(0));
+        mapper close_lead_dim() const {
+            return submdspan_mapper(py::make_tuple(0));
         }
 
         py_array convert(span_b buffer) const {
@@ -166,6 +249,43 @@ namespace buffer::detail
                 py::str()
             );
         }
+
+        template<typename TT>
+        static auto as_bytes(TT&& array) {
+            byte* ptr = reinterpret_cast<byte*>(array.mutable_data());
+
+            return emu::as_writable_bytes(std::span{ptr, array.size()});
+        }
+
+
+        default_mapping_descriptor mapping_descriptor() const {
+            std::vector<size_t> extents; extents.resize(fake_array.ndim());
+            for (size_t i = 0; i < fake_array.ndim(); ++i)
+                extents[i] = fake_array.shape(i);
+
+            std::vector<size_t> strides;
+            //TODO: check if array is strided...
+            if (is_strided(fake_array)) {
+                strides.resize(fake_array.ndim());
+                for (size_t i = 0; i < fake_array.ndim(); ++i)
+                    strides[i] = fake_array.strides(i);
+            }
+
+            auto dtype = fake_array.dtype();
+
+            return default_mapping_descriptor(
+                  /* extents = */ std::move(extents),
+                  /* strides = */ std::move(strides),
+                  /* data_type = */ emu::dlpack::data_type_ext_t{
+                    .code = code_from_np_types(dtype.num()),
+                    .bits = dtype.itemsize() * CHAR_BIT,
+                    .lanes = 1
+                  },
+                  /* offset = */ offset(),
+                  /* is_const = */ false
+            );
+        }
+
 
         // span_b to_bytes(MdSpan value) const {
         //     return std::as_writable_bytes(value);
@@ -188,30 +308,8 @@ namespace buffer::detail
         //             jo[stride_key] = json::value_from(mapping.strides()); // or use fmt::format("[{}]", emu::stride(value, ","))
         // }
 
-        void update_url(url& u) const {
-            auto params = u.params();
-
-            auto ndim = fake_array.ndim();
-            const auto* extent_ptr = fake_array.shape();
-            const auto* stride_ptr = fake_array.strides();
-
-            params.set(item_size_key, std::to_string(fake_array.itemsize()));
-
-            params.set(extent_key,
-                fmt::format("[{}]",
-                    fmt::join(extent_ptr, extent_ptr + ndim, ",")
-            ));
-
-            params.set(stride_key,
-                fmt::format("[{}]",
-                    fmt::join(stride_ptr, stride_ptr + ndim, ",")
-            ));
-
-            params.set(offset_key, std::to_string(offset()));
-        }
-
     protected:
-        view_mapper submdspan_view_mapper(py::handle args) const
+        mapper submdspan_mapper(py::handle args) const
         {
             py::dict scope;
             scope["mapping"] = fake_array;
@@ -230,7 +328,7 @@ namespace buffer::detail
             // auto ptr = ((uint8_t*)a.data()) + offset;
 
 
-            return view_mapper{result};
+            return mapper{result, capsule};
 
             // fake_array was created with a fake pointer of 1. We need to remove this value.
             // auto offset = reinterpret_cast<size_t>(result.data()) - fake_ptr;
@@ -251,24 +349,24 @@ namespace buffer::detail
 namespace buffer
 {
     template <typename Derived>
-    struct interface_base< py_array, Derived > : sardine::view_mapper< py_array >
+    struct mapper_base< py_array, Derived > : sardine::mapper< py_array >
     {
-        using view_mapper_t = sardine::view_mapper< py_array >;
+        using mapper_t = sardine::mapper< py_array >;
 
         // using element_type = typename V::element_type;
 
-        interface_base(const view_mapper_t & a) : view_mapper_t(a) {}
-        interface_base(const interface_base &) = default;
+        mapper_base(const mapper_t & a) : mapper_t(a) {}
+        mapper_base(const mapper_base &) = default;
 
-        view_mapper_t       & view_mapper()       { return *this; }
-        view_mapper_t const & view_mapper() const { return *this; }
+        mapper_t       & mapper()       { return *this; }
+        mapper_t const & mapper() const { return *this; }
 
         auto close_lead_dim() const {
             return submdspan(py::make_tuple(0));
         }
 
         auto submdspan(py::handle args) const {
-            return self().clone_with_new_view_mapper(this->submdspan_view_mapper(args));
+            return self().clone_with_new_mapper(this->submdspan_mapper(args));
         }
 
     private:

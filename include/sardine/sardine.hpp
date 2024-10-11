@@ -7,6 +7,7 @@
 #include <sardine/type/url.hpp>
 #include <sardine/type/json.hpp>
 
+#include <sardine/json.hpp>
 #include <sardine/url.hpp>
 #include <sardine/utility.hpp>
 #include <sardine/region/host.hpp>
@@ -20,14 +21,14 @@
 #include <sardine/buffer/base.hpp>
 #include <sardine/buffer/ring.hpp>
 #include <sardine/buffer/interface.hpp>
-#include <sardine/buffer/view_mapper_base.hpp>
 #include <sardine/buffer/impl.hpp>
 #include <sardine/buffer/utility.hpp>
 #include <sardine/context.hpp>
 #include <sardine/buffer.hpp>
-#include <sardine/mapping/interface.hpp>
-#include <sardine/mapping/base.hpp>
-#include <sardine/view_mapper.hpp>
-#include <sardine/view_mapper/base.hpp>
+#include <sardine/mapping_descriptor/interface.hpp>
+#include <sardine/mapping_descriptor/base.hpp>
+#include <sardine/mapper.hpp>
+#include <sardine/mapper/base.hpp>
+#include <sardine/mapper/mapper_base.hpp>
 #include <sardine/memory_converter.hpp>
 #include <sardine/cache.hpp>

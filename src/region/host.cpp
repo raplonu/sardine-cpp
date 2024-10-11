@@ -1,8 +1,11 @@
+#include <optional>
 #include <sardine/region/host.hpp>
 #include <sardine/region/host/manager.hpp>
 #include <sardine/error.hpp>
 
 #include <charconv>
+
+#include <emu/pointer.hpp>
 
 namespace sardine::region::host
 {
@@ -19,9 +22,28 @@ namespace sardine::region::host
         return manager::instance().open_or_create(std::move(name), file_size);
     }
 
+    // void register_shm(string name, span_cb region) {
+
+    // }
+
     optional<shm_handle> find_handle(const byte* ptr) {
         return manager::instance().find_handle(ptr);
     }
+
+    constexpr auto shm_path_prefix = "/dev/shm";
+
+    // optional<shm_handle> deduce_handle(const byte* ptr) {
+    //     auto desc = emu::pointer_descritor_of(ptr);
+
+    //     EMU_TRUE_OR_RETURN_NULLOPT(desc.location.start_with(shm_path_prefix));
+
+
+
+    // }
+
+    // optional<url> url_from_unregistered_bytes(span_cb data) {
+    //     return emu::nullopt;
+    // }
 
     optional<result<url>> url_from_bytes(span_cb data) {
         return find_handle(data.data()).map([&](shm_handle handle) -> result<url> {

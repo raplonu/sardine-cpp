@@ -40,7 +40,7 @@ pybind11_add_module(_sardine
     src/url.cpp
     # src/managed.cpp
     # src/json.cpp
-    # src/semaphore.cpp
+    src/semaphore.cpp
     src/region/host.cpp
     # src/region/device.cpp
     src/buffer.cpp

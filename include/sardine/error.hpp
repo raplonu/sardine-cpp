@@ -27,17 +27,21 @@ namespace sardine
         local_url_invalid_path,
 
         json_parse_reference,
+        json_no_conversion,
+        json_invalid_json,
 
         url_resource_not_registered,
         url_unknown_scheme,
+        url_param_not_found,
 
-        view_mapper_rank_mismatch,
-        view_mapper_not_scalar,
-        view_mapper_not_range,
-        view_mapper_not_contiguous,
-        view_mapper_missing_item_size,
-        view_mapper_item_size_mismatch,
-        view_mapper_incompatible_stride,
+        mapper_rank_mismatch,
+        mapper_not_scalar,
+        mapper_not_range,
+        mapper_not_contiguous,
+        mapper_missing_item_size,
+        mapper_item_size_mismatch,
+        mapper_incompatible_stride,
+        mapper_const,
 
         host_type_not_supported,
         host_url_invalid_path,

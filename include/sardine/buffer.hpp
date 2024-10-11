@@ -20,28 +20,28 @@ namespace sardine
 
     template <typename T, typename Ctx>
     box<T, Ctx>::box(interface_t view)
-        : base_t(view_mapper_from_view(view))
+        : base_t(mapper_from(view))
         , prod_impl(buffer::make_s_producer<Ctx>(buffer::native::producer<host_context>{as_span_of_bytes(view)}))
         , cons_impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<host_context>{as_span_of_bytes(view)}))
         , storage(cons_impl->bytes())
-        , value(storage.init(view_mapper().convert(cons_impl->bytes())))
+        , value(storage.init(mapper().convert(cons_impl->bytes())))
     {}
 
     template <typename T>
     view_t<T>::view_t(interface_t view)
-        : base_t(view_mapper_from_view(view))
+        : base_t(mapper_from(view))
         , impl(buffer::make_s_view(buffer::native::view_t{as_span_of_bytes(view)}))
     {}
 
     template <typename T, typename Ctx>
     producer<T, Ctx>::producer(interface_t view)
-        : base_t(view_mapper_from_view(view))
+        : base_t(mapper_from(view))
         , impl(buffer::make_s_producer<Ctx>(buffer::native::producer<Ctx>{as_span_of_bytes(view)}))
     {}
 
     template <typename T, typename Ctx>
     consumer<T, Ctx>::consumer(interface_t view)
-        : base_t(view_mapper_from_view(view))
+        : base_t(mapper_from(view))
         , impl(buffer::make_s_consumer<Ctx>(buffer::native::consumer<Ctx>{as_span_of_bytes(view)}))
     {}
 
@@ -59,14 +59,14 @@ namespace sardine
 
     template<typename T, typename Ctx>
     auto factory<T, Ctx>::create(url_view u) -> result<factory> {
-        auto scheme = u.scheme();
+        // use scheme here for factory that need to know the actual type.
+        // auto scheme = u.scheme();
 
-        result<buffer::s_factory<Ctx>> res = create_impl(u);
-        EMU_TRUE_OR_RETURN_ERROR( res );
+        buffer::s_factory<Ctx> fac_impl = EMU_UNWRAP(create_impl(u));
 
-        return sardine::view_mapper<T>::create(*res.value())
-            .map([&](auto view_mapper) {
-                return factory{res.value(), view_mapper};
+        return mapper_from_mapping_descriptor<T>(fac_impl->mapping_descriptor())
+            .map([&](auto mapper) {
+                return factory{fac_impl, mapper};
             });
     }
 
@@ -78,7 +78,7 @@ namespace sardine
 
                 auto cons = EMU_UNWRAP(f.impl->create_consumer());
 
-                return box<T, Ctx>(f.view_mapper, prod, cons);
+                return box<T, Ctx>(f.mapper, prod, cons);
             }
         );
     }

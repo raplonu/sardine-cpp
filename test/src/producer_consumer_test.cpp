@@ -56,6 +56,7 @@ namespace
     {
         const size_t ring_size = 4;
 
+
         auto host = region::host::open_or_create<int>(host_filename, 1024).subspan(0, ring_size);
         auto& index_host = region::host::open_or_create<size_t>("index_host", 1).front();
 

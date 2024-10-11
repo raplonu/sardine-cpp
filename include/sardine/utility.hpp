@@ -3,6 +3,7 @@
 #include <sardine/type.hpp>
 
 #include <emu/span.hpp>
+#include <emu/capsule.hpp>
 #include <emu/cstring_view.hpp>
 
 #include <fmt/format.h>
@@ -160,6 +161,12 @@ namespace detail
             throw std::runtime_error("Key already exists");
         return auto_emplace(map, key, fn).first;
     }
+
+namespace detail
+{
+    void keep_alive(emu::capsule c);
+
+} // namespace detail
 
     using boost::hana::make;
 

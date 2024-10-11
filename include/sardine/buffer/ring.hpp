@@ -4,7 +4,7 @@
 #include <sardine/context.hpp>
 #include <sardine/buffer/base.hpp>
 #include <sardine/buffer/impl.hpp>
-#include <sardine/mapping/base.hpp>
+#include <sardine/mapping_descriptor/base.hpp>
 // #include <sardine/buffer/adaptor.hpp>
 
 namespace sardine::ring
@@ -233,20 +233,32 @@ namespace sardine::ring
     template<typename T, typename Ctx>
     struct factory : sardine::buffer::interface::factory<Ctx>
     {
-        default_mapping_descriptor mapping_descriptor;
+        default_mapping_descriptor mapping_descriptor_;
         view_t view;
         size_t offset_; // should I keep the offset ?
 
         factory(default_mapping_descriptor mapping_descriptor, url_view u, span_b shm_data, index idx, size_t size, size_t offset, size_t stride)
-            : mapping_descriptor(move(mapping_descriptor))
+            : mapping_descriptor_(move(mapping_descriptor))
             , view(u, shm_data, move(idx), size, offset, stride)
         {}
 
-        size_t offset() const override { return mapping_descriptor.offset(); }
-        size_t item_size() const override { return mapping_descriptor.item_size(); }
-        std::span<const size_t> extents() const override { return mapping_descriptor.extents(); }
-        bool is_strided() const override { return mapping_descriptor.is_strided(); }
-        std::span<const size_t> strides() const override { return mapping_descriptor.strides(); }
+        const sardine::interface::mapping_descriptor& mapping_descriptor() const {
+            return mapping_descriptor_;
+        }
+
+        // std::span<const size_t> extents() const override { return mapping_descriptor.extents(); }
+
+        // bool is_strided() const override { return mapping_descriptor.is_strided(); }
+        // std::span<const size_t> strides() const override { return mapping_descriptor.strides(); }
+
+        // data_type_t data_type() const override {
+
+        // }
+
+        // size_t offset() const override { return mapping_descriptor.offset(); }
+        // bool is_const() const override {
+
+        // }
 
         result< buffer::s_producer<Ctx> > create_producer() override {
             return buffer::make_s_producer<Ctx>(producer<Ctx>{view});
@@ -287,14 +299,14 @@ namespace detail
 {
 
     template<typename T>
-        requires cpts::closable_lead_dim< sardine::view_mapper< emu::decay<T> > >
+        requires cpts::closable_lead_dim< sardine::mapper< emu::decay<T> > >
     auto make_view(T&& data, index idx, size_t offset = 0)
     {
-        auto view_mapper = view_mapper_from_view(EMU_FWD(data));
+        auto mapper = mapper_from(EMU_FWD(data));
 
-        auto view = as_span_of_bytes(data);
+        auto view = sardine::as_bytes(data);
 
-        auto closed_accessor = view_mapper.close_lead_dim();
+        auto closed_accessor = mapper.close_lead_dim();
 
         offset += closed_accessor.offset();
 
@@ -310,7 +322,7 @@ namespace detail
                     move(idx),
                     closed_accessor.size() * t_size,
                     offset * t_size,
-                    view_mapper.lead_stride() * t_size
+                    mapper.lead_stride() * t_size
                 )
             );
         });
@@ -323,7 +335,7 @@ namespace detail
     auto make_view(T&& data, index idx, size_t offset = 0) {
         return detail::make_view(EMU_FWD(data), move(idx), offset).map([&](auto pair) {
             auto [accessor, view] = move(pair);
-            using data_view_t = typename decltype(accessor)::view_type;
+            using data_view_t = typename decltype(accessor)::type;
             return sardine::view_t<data_view_t>(accessor, buffer::make_s_view(move(view)));
         });
     }

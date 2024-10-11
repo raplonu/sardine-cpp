@@ -1,7 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/mapping/base.hpp>
+#include <sardine/mapping_descriptor/base.hpp>
 
 #include <memory>
 
@@ -55,7 +55,7 @@ namespace interface
 {
 
     template<typename Ctx>
-    struct factory : sardine::interface::mapping_descriptor
+    struct factory
     {
         virtual ~factory() = default;
 
@@ -64,6 +64,8 @@ namespace interface
 
         virtual result< s_producer<Ctx> > create_producer() = 0;
         virtual result< s_consumer<Ctx> > create_consumer() = 0;
+
+        virtual const sardine::interface::mapping_descriptor& mapping_descriptor() const = 0;
     };
 
 } // namespace interface

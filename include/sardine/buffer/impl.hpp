@@ -2,7 +2,7 @@
 
 #include <sardine/buffer/interface.hpp>
 #include <sardine/type/url.hpp>
-#include <sardine/mapping/base.hpp>
+#include <sardine/mapping_descriptor/base.hpp>
 #include <sardine/url.hpp>
 
 #include <emu/macro.hpp>
@@ -168,20 +168,24 @@ namespace impl
     struct bytes_factory : interface::factory<Ctx>
     {
         span_b shm_data;
-        default_mapping_descriptor mapping_descriptor;
+        default_mapping_descriptor mapping_descriptor_;
         url u;
 
         bytes_factory(span_b shm_data, default_mapping_descriptor mapping_descriptor, url_view u)
             : shm_data(shm_data)
-            , mapping_descriptor(move(mapping_descriptor))
+            , mapping_descriptor_(move(mapping_descriptor))
             , u(u)
         {}
 
-        size_t                  offset()     const override { return mapping_descriptor.offset();     }
-        size_t                  item_size()  const override { return mapping_descriptor.item_size();  }
-        std::span<const size_t> extents()    const override { return mapping_descriptor.extents();    }
-        bool                    is_strided() const override { return mapping_descriptor.is_strided(); }
-        std::span<const size_t> strides()    const override { return mapping_descriptor.strides();    }
+        const sardine::interface::mapping_descriptor& mapping_descriptor() const {
+            return mapping_descriptor_;
+        }
+
+        // size_t                  offset()     const override { return mapping_descriptor.offset();     }
+        // size_t                  item_size()  const override { return mapping_descriptor.item_size();  }
+        // std::span<const size_t> extents()    const override { return mapping_descriptor.extents();    }
+        // bool                    is_strided() const override { return mapping_descriptor.is_strided(); }
+        // std::span<const size_t> strides()    const override { return mapping_descriptor.strides();    }
 
         result< buffer::s_producer<Ctx> > create_producer() override {
             return buffer::make_s_producer<Ctx>(buffer::default_producer_consumer<Ctx>{shm_data, u});

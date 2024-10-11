@@ -1,7 +1,7 @@
 #include <emu/assert.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/region/host/manager.hpp>
-#include <sardine/python/view_mapper.hpp>
+#include <sardine/python/mapper.hpp>
 
 #include <emu/pybind11/cast/span.hpp>
 #include <emu/pybind11/cast/cstring_view.hpp>

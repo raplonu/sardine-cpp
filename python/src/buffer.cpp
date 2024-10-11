@@ -1,6 +1,6 @@
 #include <sardine/buffer.hpp>
 #include <sardine/python/cast/url.hpp>
-#include <sardine/python/view_mapper.hpp>
+#include <sardine/python/mapper.hpp>
 
 namespace py = pybind11;
 

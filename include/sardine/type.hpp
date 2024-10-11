@@ -7,6 +7,7 @@
 #include <emu/optional.hpp>
 #include <emu/cstring_view.hpp>
 #include <emu/span.hpp>
+#include <emu/container.hpp>
 #include <emu/detail/dlpack_types.hpp>
 
 #include <boost/system.hpp>
@@ -19,12 +20,15 @@
 
 namespace sardine
 {
-    using std::size_t, std::move, std::byte, std::string, std::string_view;
+    using std::size_t, std::move, std::byte, std::string, std::string_view, std::dynamic_extent;
 
     using emu::span, emu::cstring_view;
 
     using span_b = std::span<std::byte>;
     using span_cb = std::span<const std::byte>;
+
+    using container_b = emu::container<byte>;
+    using container_cb = emu::container<const byte>;
 
     using emu::optional;
 
@@ -57,5 +61,11 @@ namespace sardine
         span_b data;
         emu::dlpack::device_t device;
     };
+
+    // struct mapped_region {
+    //     container_cb region;
+    //     std::unique_ptr<interface::mapping_descriptor> md;
+    // };
+
 
 } // namespace sardine

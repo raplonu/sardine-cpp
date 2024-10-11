@@ -3,7 +3,7 @@
 #include <sardine/type.hpp>
 #include <sardine/type/url.hpp>
 #include <sardine/type/json.hpp>
-#include <sardine/view_mapper.hpp>
+#include <sardine/mapper.hpp>
 
 #include <emu/capsule.hpp>
 
@@ -123,17 +123,6 @@ namespace spe
     {};
 
 } // namespace spe
-
-namespace cpts
-{
-
-    template<typename T>
-    concept has_json_to = boost::json::has_value_to< typename spe::json_adaptor<T>::json_to_type >::value;
-
-    template<typename T>
-    concept has_json_from = boost::json::has_value_from< typename spe::json_adaptor<T>::json_from_type >::value;
-
-} // namespace cpts
 
 
     template<typename T>

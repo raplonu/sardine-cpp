@@ -49,6 +49,13 @@ namespace sardine
             return t;
     }
 
+    inline bool is_contained(span_cb region, span_cb data) {
+        // Check if data is entirely within the region
+        return (data.data() >= region.data()) &&
+            (data.data() + data.size() <= region.data() + region.size());
+    }
+
+
     // template<typename T>
     // constexpr result<T> as_result(boost::system::result<T> res) {
     //     if (res)

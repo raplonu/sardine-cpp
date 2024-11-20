@@ -1,5 +1,6 @@
 #pragma once
 
+#include <sardine/config.hpp>
 #include <sardine/concepts.hpp>
 #include <sardine/type.hpp>
 #include <sardine/type/json.hpp>
@@ -156,7 +157,7 @@ namespace urls
 
 } // namespace sardine
 
-namespace boost::urls
+namespace EMU_BOOST_NAMESPACE::urls
 {
 
     void tag_invoke( json::value_from_tag, json::value& jv, const url_view& url );
@@ -168,14 +169,14 @@ namespace boost::urls
     // We are only interested by converting to json.
     json::result< params_ref > tag_invoke( json::try_value_to_tag< params_ref >, const json::value& jv ) = delete;
 
-} // namespace boost::urls
+} // namespace EMU_BOOST_NAMESPACE::urls
 
 template <sardine::cpts::url Url> struct fmt::formatter<Url> : ostream_formatter {};
 
 template<typename CharT>
-struct fmt::formatter<boost::core::basic_string_view<CharT>> : fmt::formatter<fmt::basic_string_view<CharT>> {
+struct fmt::formatter<EMU_BOOST_NAMESPACE::core::basic_string_view<CharT>> : fmt::formatter<fmt::basic_string_view<CharT>> {
     template <typename FormatContext>
-    auto format(boost::core::basic_string_view<CharT> data, FormatContext &ctx) const {
+    auto format(EMU_BOOST_NAMESPACE::core::basic_string_view<CharT> data, FormatContext &ctx) const {
         return fmt::formatter<fmt::basic_string_view<CharT>>::format({data.data(), data.size()}, ctx);
     }
 };

@@ -1,7 +1,13 @@
 #pragma once
 
+#include <sardine/config.hpp>
+
 #include <emu/type_traits.hpp>
+#include <emu/fwd.hpp>
 #include <emu/error.hpp>
+
+#include <boost/url.hpp>
+#include <boost/json.hpp>
 
 namespace std
 {
@@ -10,28 +16,6 @@ namespace std
 
 } // namespace std
 
-
-namespace boost::urls
-{
-
-    struct url;
-    struct url_view;
-
-    struct params_view;
-    struct params_ref;
-
-    struct parse_uri;
-    struct parse_uri_reference;
-
-} // namespace boost::urls
-
-namespace boost::json
-{
-
-    struct value;
-
-
-} // namespace boost::json
 
 
 namespace tl

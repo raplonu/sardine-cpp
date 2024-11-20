@@ -17,8 +17,14 @@ namespace sardine::cpts
                       or std::same_as<T, sardine::urls::params_view>;
 
     template<typename T>
-    concept url_aware = requires(const T& t) {
-        { t.url() } -> cpts::url;
+    concept url_of_aware = requires(const T& t) {
+        // test if t.url_of() is either cpts::url or result<cpts::url>
+        { t.url_of() };
+    };
+
+    template<typename T>
+    concept from_url_aware = requires(const sardine::url_view& url) {
+        { T::from_url(url) };
     };
 
     // template<typename T>

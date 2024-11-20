@@ -1,3 +1,5 @@
+#include <sardine/config.hpp>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
 #include <pybind11/stl.h>
@@ -5,7 +7,7 @@
 #include <emu/pybind11.hpp>
 
 namespace py = pybind11;
-namespace json = boost::json;
+namespace json = EMU_BOOST_NAMESPACE::json;
 
 namespace sardine::json
 {

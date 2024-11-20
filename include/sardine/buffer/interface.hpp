@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/type/url.hpp>
 #include <sardine/mapping_descriptor/base.hpp>
 
 #include <memory>
@@ -16,7 +17,7 @@ namespace interface
         virtual ~view_t() = default;
 
         virtual span_b bytes() = 0;
-        virtual sardine::url url() const = 0;
+        virtual sardine::url url_of() const = 0;
     };
 
     template <typename Ctx>
@@ -27,7 +28,7 @@ namespace interface
         virtual void   send(Ctx&) = 0;
         virtual void   revert(Ctx&) = 0;
 
-        // virtual sardine::url url() = 0;
+        // virtual sardine::url url_of() = 0;
     };
 
     template <typename Ctx>
@@ -38,7 +39,7 @@ namespace interface
         virtual void   recv(Ctx&) = 0;
         virtual void   revert(Ctx&) = 0;
 
-        // virtual sardine::url url() = 0;
+        // virtual sardine::url url_of() = 0;
     };
 
 } // namespace interface

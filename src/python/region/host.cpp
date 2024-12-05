@@ -21,61 +21,140 @@ namespace sardine
     {
         //TODO: returns data as memoryview instead.
 
-        m.def("open", [](std::string name) -> std::span<uint8_t> {
-            return emu::as_t<uint8_t>(region::host::open(name));
-        }, py::arg("name"));
-
-        m.def("create", [](std::string name, std::size_t size) -> std::span<uint8_t> {
-            return emu::as_t<uint8_t>(region::host::create(name, size));
-        }, py::arg("name"), py::arg("size"));
-
-        m.def("open_or_create", [](std::string name, std::size_t size) -> std::span<uint8_t> {
-            return emu::as_t<uint8_t>(region::host::open_or_create(name, size));
-        }, py::arg("name"), py::arg("size"));
+        {
+            auto shm = m.def_submodule("shm", "shm submodule");
 
 
-        m.def("open", [](std::string name, py::object data_type) -> np_ndarray {
-            auto dtype = py::dtype::from_args(data_type);
-            auto bytes = region::host::open(name);
+            shm.def("open", [](std::string name, bool read_only) -> py::memoryview {
+                auto data = region::host::open_shm(name, read_only);
+                return memoryview::from_memory(
+                    reinterpret_cast<void*>(data.data()),
+                    static_cast<py::ssize_t>(data.size()),
+                    read_only
+                );
+            }, py::arg("name"), py::arg("read_only") = false);
 
-            return np_ndarray(
-                /* dtype = */ dtype,
-                /* shape = */ std::vector<py::ssize_t>(1, bytes.size() / dtype.itemsize() ),
-                /* ptr = */ v_ptr_of(bytes),
-                py::str() // dummy handle to avoid copying the data.
-            );
-        }, py::arg("name"), py::arg("dtype"));
+            shm.def("create", [](std::string name, std::size_t size, bool read_only) -> py::memoryview {
+                auto data = region::host::create_shm(name, size, read_only);
+                return memoryview::from_memory(
+                    reinterpret_cast<void*>(data.data()),
+                    static_cast<py::ssize_t>(data.size()),
+                    read_only
+                );
+            }, py::arg("name"), py::arg("size"), py::arg("read_only") = false);
 
-        m.def("create", [](std::string name, std::vector<py::ssize_t> shape, py::object data_type) -> np_ndarray {
-            auto dtype = py::dtype::from_args(data_type);
-            size_t bytes_size = dtype.itemsize(); for (auto e : shape) bytes_size *= e;
+            shm.def("open_or_create", [](std::string name, std::size_t size, bool read_only) -> py::memoryview {
+                auto data = region::host::open_or_create_shm(name, size, read_only);
+                return memoryview::from_memory(
+                    reinterpret_cast<void*>(data.data()),
+                    static_cast<py::ssize_t>(data.size()),
+                    read_only
+                );
+            }, py::arg("name"), py::arg("size"), py::arg("read_only") = false);
 
-            auto bytes = region::host::create(name, bytes_size);
 
-            return np_ndarray(
-                /* dtype = */ dtype,
-                /* shape = */ move(shape),
-                /* ptr = */ v_ptr_of(bytes),
-                py::str() // dummy handle to avoid copying the data.
-            );
-        }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+            shm.def("open_shm", [](std::string name, py::object data_type) -> np_ndarray {
+                auto dtype = py::dtype::from_args(data_type);
+                auto bytes = region::host::open_shm(name);
 
-        m.def("open_or_create", [](std::string name, std::vector<py::ssize_t> shape, py::object data_type) -> np_ndarray {
-            auto dtype = py::dtype::from_args(data_type);
-            size_t bytes_size = dtype.itemsize(); for (auto e : shape) bytes_size *= e;
+                return np_ndarray(
+                    /* dtype = */ dtype,
+                    /* shape = */ std::vector<py::ssize_t>(1, bytes.size() / dtype.itemsize() ),
+                    /* ptr = */ v_ptr_of(bytes),
+                    py::str() // dummy handle to avoid copying the data.
+                );
+            }, py::arg("name"), py::arg("dtype"));
 
-            auto bytes = region::host::open_or_create(name, bytes_size);
+            shm.def("create", [](std::string name, std::vector<py::ssize_t> shape, py::object data_type) -> np_ndarray {
+                auto dtype = py::dtype::from_args(data_type);
+                size_t bytes_size = dtype.itemsize(); for (auto e : shape) bytes_size *= e;
 
-            // In case of opening an exiting host shm.
-            EMU_TRUE_OR_THROW(bytes_size == bytes.size(), error::host_incompatible_shape);
+                auto bytes = region::host::create_shm(name, bytes_size);
 
-            return np_ndarray(
-                /* dtype = */ dtype,
-                /* shape = */ move(shape),
-                /* ptr = */ v_ptr_of(bytes),
-                py::str() // dummy handle to avoid copying the data.
-            );
-        }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+                return np_ndarray(
+                    /* dtype = */ dtype,
+                    /* shape = */ move(shape),
+                    /* ptr = */ v_ptr_of(bytes),
+                    py::str() // dummy handle to avoid copying the data.
+                );
+            }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+
+            shm.def("open_or_create", [](std::string name, std::vector<py::ssize_t> shape, py::object data_type) -> np_ndarray {
+                auto dtype = py::dtype::from_args(data_type);
+                size_t bytes_size = dtype.itemsize(); for (auto e : shape) bytes_size *= e;
+
+                auto bytes = region::host::open_or_create_shm(name, bytes_size);
+
+                // In case of opening an exiting host shm.
+                EMU_TRUE_OR_THROW(bytes_size == bytes.size(), errc::host_incompatible_shape);
+
+                return np_ndarray(
+                    /* dtype = */ dtype,
+                    /* shape = */ move(shape),
+                    /* ptr = */ v_ptr_of(bytes),
+                    py::str() // dummy handle to avoid copying the data.
+                );
+            }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+        }
+        {
+            auto file = m.def_submodule("file", "file submodule");
+
+            file.def("open", [](std::string name) -> std::span<uint8_t> {
+                return emu::as_t<uint8_t>(region::host::open_file(name));
+            }, py::arg("name"));
+
+            file.def("create", [](std::string name, std::size_t size) -> std::span<uint8_t> {
+                return emu::as_t<uint8_t>(region::host::create_file(name, size));
+            }, py::arg("name"), py::arg("size"));
+
+            file.def("open_or_create", [](std::string name, std::size_t size) -> std::span<uint8_t> {
+                return emu::as_t<uint8_t>(region::host::open_or_create_file(name, size));
+            }, py::arg("name"), py::arg("size"));
+
+
+            file.def("open_shm", [](std::string name, py::object data_type) -> np_ndarray {
+                auto dtype = py::dtype::from_args(data_type);
+                auto bytes = region::host::open_file(name);
+
+                return np_ndarray(
+                    /* dtype = */ dtype,
+                    /* shape = */ std::vector<py::ssize_t>(1, bytes.size() / dtype.itemsize() ),
+                    /* ptr = */ v_ptr_of(bytes),
+                    py::str() // dummy handle to avoid copying the data.
+                );
+            }, py::arg("name"), py::arg("dtype"));
+
+            file.def("create", [](std::string name, std::vector<py::ssize_t> shape, py::object data_type) -> np_ndarray {
+                auto dtype = py::dtype::from_args(data_type);
+                size_t bytes_size = dtype.itemsize(); for (auto e : shape) bytes_size *= e;
+
+                auto bytes = region::host::create_file(name, bytes_size);
+
+                return np_ndarray(
+                    /* dtype = */ dtype,
+                    /* shape = */ move(shape),
+                    /* ptr = */ v_ptr_of(bytes),
+                    py::str() // dummy handle to avoid copying the data.
+                );
+            }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+
+            file.def("open_or_create", [](std::string name, std::vector<py::ssize_t> shape, py::object data_type) -> np_ndarray {
+                auto dtype = py::dtype::from_args(data_type);
+                size_t bytes_size = dtype.itemsize(); for (auto e : shape) bytes_size *= e;
+
+                auto bytes = region::host::open_or_create_file(name, bytes_size);
+
+                // In case of opening an exiting host shm.
+                EMU_TRUE_OR_THROW(bytes_size == bytes.size(), errc::host_incompatible_shape);
+
+                return np_ndarray(
+                    /* dtype = */ dtype,
+                    /* shape = */ move(shape),
+                    /* ptr = */ v_ptr_of(bytes),
+                    py::str() // dummy handle to avoid copying the data.
+                );
+            }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+        }
 
     }
 

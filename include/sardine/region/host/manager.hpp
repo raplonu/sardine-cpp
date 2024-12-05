@@ -3,7 +3,6 @@
 #include <sardine/type.hpp>
 #include <sardine/region/host/utility.hpp>
 
-#include <emu/cstring_view.hpp>
 #include <emu/associative_container.hpp>
 
 namespace sardine::region::host
@@ -22,15 +21,17 @@ namespace sardine::region::host
         manager(const manager &) = delete;
         manager(manager &&) = delete;
 
-        span_b open(string name);
-        span_b create(string name, size_t size);
-        span_b open_or_create(string name, size_t size);
+        span_b open_shm(string name);
+        span_b create_shm(string name, size_t size);
+        span_b open_or_create_shm(string name, size_t size);
+
+        span_b open_file(string path);
+        span_b create_file(string path, size_t size);
+        span_b open_or_create_file(string path, size_t size);
 
         span_b at(cstring_view name);
 
-        // void register_region(string name)
-
-        optional<shm_handle> find_handle(const byte* ptr);
+        optional<region_handle> find_handle(const byte* ptr);
     };
 
 } // namespace sardine::region::host

@@ -1,21 +1,26 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <emu/detail/dlpack_types.hpp>
+#include <sardine/error.hpp>
 
 #include <functional>
 
-namespace sardine::registry
+namespace sardine
 {
-    using converter_t = std::function<optional<result<container_b>>(bytes_and_device, emu::dlpack::device_type_t)>;
+
+namespace registry
+{
+    using converter_t = std::function<optional<result<container_b>>(bytes_and_device, device_type_t)>;
     using revert_converter_t = std::function<optional<span_b>(span_cb)>;
 
     void register_converter( converter_t converter, revert_converter_t revert_converter );
 
-    result<container_b> convert_bytes( bytes_and_device input, emu::dlpack::device_type_t requested_device_type );
+} // namespace registry
+
+    result<container_b> convert_bytes( bytes_and_device input, device_type_t requested_dt );
     optional<span_b> revert_convert_bytes( span_cb input );
 
-} // namespace sardine::registry
+} // namespace sardine
 
 #ifndef NDEBUG // Debug mode
 

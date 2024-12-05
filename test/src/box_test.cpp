@@ -19,13 +19,20 @@ namespace
 
         ASSERT_EQ(scalar, 42);
 
-        auto url = url_of(scalar).value();
+        auto maybe_url = sardine::url_of(scalar);
 
-        ASSERT_EQ(url.scheme(), region::managed::url_scheme);
-        ASSERT_EQ(url.host(), managed_filename);
-        ASSERT_EQ(url.path(), "/integer_box/4");
+        ASSERT_TRUE(maybe_url) << "Could not create url: " << maybe_url.error().message();
 
-        auto b = box<int>::open(url).value();
+        auto url = maybe_url.value();
+
+        ASSERT_EQ(url.scheme(), region::host::url_scheme);
+        ASSERT_EQ(url.host(), region::host::shm_idenfier);
+
+        auto maybe_box = box<int&>::open(url);
+
+        ASSERT_TRUE(maybe_box) << "Could not open url: " << maybe_box.error().message() << " with url: " << url;
+
+        auto b = maybe_box.value();
 
         ASSERT_EQ(b.value, 42);
 

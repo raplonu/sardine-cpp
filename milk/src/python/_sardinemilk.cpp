@@ -37,7 +37,7 @@ PYBIND11_MODULE(_sardinemilk, m) {
     // m.def("cupy_ndarray_from_url", [](url url) -> py::object {
     //     auto view = EMU_UNWRAP_RES_OR_THROW(detail::bytes_from_url(url, emu::dlpack::device_type_t::kDLCUDA));
 
-    //     auto mapping = EMU_UNWRAP_RES_OR_THROW(make_mapping_descriptor(url.params()));
+    //     auto mapping = EMU_UNWRAP_RES_OR_THROW(make_mapping(url.params()));
 
     //     auto map = EMU_UNWRAP_RES_OR_THROW(mapper< cp_ndarray >::from_mapping_descriptor(mapping, emu::capsule()));
 

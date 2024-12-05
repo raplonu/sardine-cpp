@@ -13,13 +13,17 @@ namespace sardine::cuda::device
 {
 
     struct span_equal{
-        constexpr bool operator()(span_b lhs, span_b rhs) const noexcept {
+        constexpr bool operator()(const span_b& lhs, const span_b& rhs) const noexcept {
+            return lhs.data() == rhs.data() and lhs.size() == rhs.size();
+        }
+
+        constexpr bool operator()(const container_b& lhs, const container_b& rhs) const noexcept {
             return lhs.data() == rhs.data() and lhs.size() == rhs.size();
         }
     };
 
     // key: source region, value: device region
-    using revert_converter_reference = std::unordered_map<span_b, span_b, std::hash<span_b>, span_equal>;
+    using revert_converter_reference = std::unordered_map<container_b, span_b, std::hash<container_b>, span_equal>;
 
     revert_converter_reference& get_revert_converter_reference() {
         static revert_converter_reference instance;
@@ -59,7 +63,7 @@ namespace sardine::cuda::device
 
         span_b device_region(static_cast<byte*>(pointer_desc.get_for_device()), bad.region.size());
 
-        EMU_TRUE_OR_RETURN_UN_EC(device_region.data() != nullptr, error::location_could_get_device_pointer);
+        EMU_TRUE_OR_RETURN_UN_EC(device_region.data() != nullptr, errc::location_could_get_device_pointer);
 
         rcr.emplace(bad.region, device_region);
 

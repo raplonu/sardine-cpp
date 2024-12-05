@@ -6,8 +6,12 @@
 #include <string>
 #include <cstddef>
 #include <span>
+#include <type_traits>
 
-namespace sardine::milk
+namespace sardine
+{
+
+namespace milk
 {
 
     void remove_array(cstring_view name);
@@ -20,7 +24,7 @@ namespace sardine::milk
 
         ArrayBase() = default;
 
-        ArrayBase(s_image_t h);
+        ArrayBase(s_image_t&& h, bool blocking);
 
         ArrayBase(ArrayBase && array) = default;
         ArrayBase(const ArrayBase & array);
@@ -30,30 +34,31 @@ namespace sardine::milk
 
         ~ArrayBase() = default;
 
+        result<ArrayBase> convert_to(emu::dlpack::device_type_t requested_dt) const;
+
         array::image_t& handle();
         const array::image_t& handle() const;
 
         s_image_t handle_ptr() const { return handle_; }
 
-        void wait();
+        void recv();
 
         /// Increment shared index and sem notify.
         /// Also increment local if behind.
-        void notify();
+        void send();
 
-        /// Increment local index.
-        void next();
-        /// Assign global index to local one.
-        void sync_ptr();
 
         /// Check if local is behind.
         bool available() const;
 
-        uint64_t current_index() const;
+        void next();
+
+        uint64_t index() const;
         uint64_t next_index() const;
+        void set_index(uint64_t index);
 
         size_t distance() const {
-            auto ci = current_index();
+            auto ci = index();
             auto ni = next_index();
             if (ci <= ni) {
                 return ni - ci;
@@ -78,9 +83,7 @@ namespace sardine::milk
         /// Pointer to the first buffer.
         span_b base_bytes() const;
         /// Pointer to the active local buffer.
-        span_b current_bytes() const;
-        /// Pointer to the next global buffer.
-        span_b next_bytes() const;
+        span_b bytes() const;
 
         dtype_t dtype() const;
         size_t item_size() const;
@@ -93,13 +96,15 @@ namespace sardine::milk
 
         sardine::url url_of() const;
 
+        sardine::url url_of_current() const;
+
     private:
         s_image_t handle_;
-        // type_t data_type;
+        container_b data_;
 
         uint64_t local_index;
         ScopedSemIndex sem_index;
-        // string sem_name_;
+        bool blocking;
     };
 
     template<typename T>
@@ -107,22 +112,23 @@ namespace sardine::milk
     {
         using ArrayBase::ArrayBase;
 
+        using value_type = T;
+
         span<T> base_view() const { return emu::as_t<T>(base_bytes()); }
-        span<T> current_view() const { return emu::as_t<T>(current_bytes()); }
-        span<T> next_view() const { return emu::as_t<T>(next_bytes()); }
+        span<T> view() const { return emu::as_t<T>(bytes()); }
     };
 
     ArrayBase from_url(url_view u);
 
-    ArrayBase open(string name);
+    ArrayBase open(string name, bool blocking = true);
 
-    ArrayBase create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool overwrite = false);
+    ArrayBase create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool blocking = true);
 
-    ArrayBase open_or_create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool overwrite = false);
+    ArrayBase open_or_create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool blocking = true);
 
     template<typename T>
-    Array<T> open(string name) {
-        auto array = open(name);
+    Array<T> open(string name, bool blocking = true) {
+        auto array = open(name, blocking);
 
         if (array.dtype() != emu::dlpack::data_type_ext<T>) {
             throw std::runtime_error("Array type mismatch.");
@@ -132,38 +138,44 @@ namespace sardine::milk
     }
 
     template<typename T>
-    Array<T> create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool overwrite = true) {
-        return {create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location)};
+    Array<T> create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool blocking = true) {
+        return {create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location, blocking)};
     }
 
     template<typename T>
-    Array<T> open_or_create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool overwrite = true) {
-        return {open_or_create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location)};
+    Array<T> open_or_create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool blocking = true) {
+        auto array = open_or_create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location, blocking);
+
+        if (array.dtype() != emu::dlpack::data_type_ext<T>) {
+            throw std::runtime_error("Array type mismatch.");
+        }
+
+        return {std::move(array)};
     }
 
 
 namespace host
 {
 
-    ArrayBase open(string name);
+    ArrayBase open(string name, bool blocking = true);
 
-    ArrayBase create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, bool overwrite = true);
+    ArrayBase create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, bool blocking = true);
 
-    ArrayBase open_or_create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, bool overwrite = true);
+    ArrayBase open_or_create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, bool blocking = true);
 
     template<typename T>
-    Array<T> open(string name) {
-        return {open(name)};
+    Array<T> open(string name, bool blocking = true) {
+        return {open(name, blocking)};
     }
 
     template<typename T>
-    Array<T> create(string name, span<const size_t> extents, size_t buffer_nb, bool overwrite = true) {
-        return {create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>)};
+    Array<T> create(string name, span<const size_t> extents, size_t buffer_nb, bool blocking = true) {
+        return {create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, blocking)};
     }
 
     template<typename T>
-    Array<T> open_or_create(string name, span<const size_t> extents, size_t buffer_nb, bool overwrite = true) {
-        return {open_or_create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>)};
+    Array<T> open_or_create(string name, span<const size_t> extents, size_t buffer_nb, bool blocking = true) {
+        return {open_or_create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, blocking)};
     }
 
 } // namespace host
@@ -171,27 +183,29 @@ namespace host
 namespace cuda
 {
 
-    ArrayBase open(string name);
+    ArrayBase open(string name, bool blocking = true);
 
-    ArrayBase create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool overwrite = true);
+    ArrayBase create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool blocking = true);
 
-    ArrayBase open_or_create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool overwrite = true);
+    ArrayBase open_or_create(string name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location, bool blocking = true);
 
     template<typename T>
-    Array<T> open(string name) {
-        return {open(name)};
+    Array<T> open(string name, bool blocking = true) {
+        return {open(name, blocking)};
     }
 
     template<typename T>
-    Array<T> create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool overwrite = true) {
-        return {create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location)};
+    Array<T> create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool blocking = true) {
+        return {create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location, blocking)};
     }
 
     template<typename T>
-    Array<T> open_or_create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool overwrite = true) {
-        return {open_or_create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location)};
+    Array<T> open_or_create(string name, span<const size_t> extents, size_t buffer_nb, int location, bool blocking = true) {
+        return {open_or_create(name, extents, buffer_nb, emu::dlpack::data_type_ext<T>, location, blocking)};
     }
 
 } // namespace cuda
 
-} // namespace sardine::milk
+} // namespace milk
+
+} // namespace sardine

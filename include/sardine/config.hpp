@@ -9,4 +9,6 @@ namespace sardine
     // Allow to use boost with custom namespace name to avoid conflict with other libraries
     namespace boost = ::EMU_BOOST_NAMESPACE;
 
+    constexpr auto shm_path_prefix = "/dev/shm";
+
 } // namespace sardine

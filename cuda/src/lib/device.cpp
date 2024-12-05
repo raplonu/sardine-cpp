@@ -82,7 +82,7 @@ namespace detail
             return handle_of_region(region);
         }
 
-        return make_unexpected(error::cuda_url_invalid_path);
+        return make_unexpected(errc::cuda_url_invalid_path);
     }
 
 
@@ -113,7 +113,7 @@ namespace detail
 
     result<bytes_and_device> bytes_from_url(url_view u) {
         auto maybe_handle_url = urls::try_get_at(u.params(), "handle");
-        EMU_TRUE_OR_RETURN_UN_EC(maybe_handle_url, error::cuda_url_invalid_path);
+        EMU_TRUE_OR_RETURN_UN_EC(maybe_handle_url, errc::cuda_url_invalid_path);
 
         url handle_url(*maybe_handle_url);
 
@@ -128,7 +128,7 @@ namespace detail
 
             auto segments = u.segments();
             // We want only one segments. The offset is handle by the url's host
-            EMU_TRUE_OR_RETURN_UN_EC(segments.size() == 1, error::cuda_url_invalid_path);
+            EMU_TRUE_OR_RETURN_UN_EC(segments.size() == 1, errc::cuda_url_invalid_path);
 
             size_t offset;
             {
@@ -136,7 +136,7 @@ namespace detail
                 auto [p, ec] = std::from_chars(offset_query.data(), offset_query.data() + offset_query.size(), offset);
                 EMU_TRUE_OR_RETURN_UN_EC(ec == std::errc(), ec);
             }
-            EMU_TRUE_OR_RETURN_UN_EC(offset <= region.size(), error::cuda_url_offset_overflow);
+            EMU_TRUE_OR_RETURN_UN_EC(offset <= region.size(), errc::cuda_url_offset_overflow);
 
             size_t size;
             {
@@ -144,7 +144,7 @@ namespace detail
                 auto [p, ec] = std::from_chars(size_query.data(), size_query.data() + size_query.size(), size);
                 EMU_TRUE_OR_RETURN_UN_EC(ec == std::errc(), ec);
             }
-            EMU_TRUE_OR_RETURN_UN_EC(offset + size <= region.size(), error::cuda_url_size_overflow);
+            EMU_TRUE_OR_RETURN_UN_EC(offset + size <= region.size(), errc::cuda_url_size_overflow);
 
             return bytes_and_device{
                 .region=region,

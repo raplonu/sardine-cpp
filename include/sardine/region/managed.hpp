@@ -1,6 +1,5 @@
 #pragma once
 
-#include <memory>
 #include <sardine/type.hpp>
 #include <sardine/type/url.hpp>
 #include <sardine/region/managed/utility.hpp>
@@ -254,18 +253,6 @@ namespace spe
             return StringView(span_of_char.begin(), span_of_char.end() );
         }
 
-        // template<typename... Args>
-        // static auto create(managed_t shm, char_ptr_holder_t name, Args&&... args) {
-        //     auto& seg = shm.segment_manager();
-        //     allocator<std::byte> alloc(&seg);
-
-        //     auto& str = std::apply([&](auto&&... args) -> decltype(auto) {
-        //         return *seg.construct<string_equivalent>(name)(EMU_FWD(args)...);
-        //     }, std::uses_allocator_construction_args<T>(alloc, EMU_FWD(args)...));
-
-        //     return StringView( str );
-        // }
-
         static auto from_region(managed_t m, span_b region) -> StringView {
             auto span_of_char = base_t::from_region(m, region);
 
@@ -286,31 +273,11 @@ namespace spe
 
 } // namespace spe
 
-    struct shm_handle {
-        emu::cstring_view name;
-        managed_t shm;
-        handle_t offset;
-    };
-
     managed_t open(std::string name);
 
     managed_t create(std::string name, size_t file_size);
 
     managed_t open_or_create(std::string name, size_t file_size);
-
-    optional<shm_handle> find_handle(const std::byte* ptr);
-
-    struct managed_area {
-        managed_t shm;
-        span_b region;
-    };
-
-    constexpr auto url_scheme = "managed";
-
-    optional<result<url>> url_from_bytes(span_cb data);
-
-    result<bytes_and_device> bytes_from_url(url_view u);
-
 
 } // namespace managed
 

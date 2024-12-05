@@ -34,7 +34,7 @@ namespace sardine
         if ( auto maybe_url = json::opt_to<url>(value); maybe_url )
             return from_url<T>(*maybe_url);
 
-        return make_unexpected(error::json_invalid_json);
+        return make_unexpected(errc::json_invalid_json);
 
     }
 

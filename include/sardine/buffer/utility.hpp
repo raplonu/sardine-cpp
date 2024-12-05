@@ -36,66 +36,46 @@ namespace sardine::buffer
     template<typename T>
     struct storage
     {
-        // Note: empty storage since T is not a view.
-        storage(span_b shm_data) {}
+        using type = emu::rm_cvref<T>;
 
-        // span_b data() {
-        //     return std::as_writable_bytes(std::span{&value, 1});
-        // }
+        type value;
 
-        T init(T& shm_data) {
-            return shm_data;
-        }
+        storage(T value)
+            : value(value)
+        {}
     };
 
     template<typename Span>
         requires emu::cpts::span<Span> or emu::host::cpts::span<Span>
     struct storage< Span >
     {
+        using value_type = typename Span::element_type;
         //TODO: use unique_ptr instead of vector.
-        std::vector< byte > local_data;
+        std::vector< value_type > local_data;
 
-        storage(span_b shm_data):
-            local_data(shm_data.begin(), shm_data.end())
+        Span value;
+
+        storage(Span shm_data)
+            : local_data(shm_data.begin(), shm_data.end())
+            , value(local_data)
         {}
-
-        // span_b data() {
-        //     return local_data;
-        // }
-
-
-        Span init(Span shm_data) {
-            using element_type = typename Span::element_type;
-
-            auto* ptr = reinterpret_cast<element_type*>(local_data.data());
-
-            return Span(ptr, shm_data.size());
-        }
     };
 
     template<typename MdSpan>
         requires emu::cpts::mdspan<MdSpan> or emu::host::cpts::mdspan<MdSpan>
     struct storage< MdSpan >
     {
-        //TODO: use unique_ptr instead of vector.
-        std::vector< byte > local_data;
+        using value_type = typename MdSpan::element_type;
 
-        storage(span_b shm_data):
-            local_data(shm_data.begin(), shm_data.end())
+        //TODO: use unique_ptr instead of vector.
+        std::vector< value_type > local_data;
+        MdSpan value;
+
+        storage(MdSpan shm_data)
+            : local_data(shm_data.data_handle(), shm_data.required_span_size())
+            , value(local_data.data(), shm_data.mapping)
         {}
 
-        // span_b data() {
-        //     return local_data;
-        // }
-
-
-        MdSpan init(MdSpan shm_data) {
-            using element_type = typename MdSpan::element_type;
-
-            auto* ptr = reinterpret_cast<element_type*>(local_data.data());
-
-            return MdSpan(ptr, shm_data.mapping);
-        }
     };
 
 namespace detail

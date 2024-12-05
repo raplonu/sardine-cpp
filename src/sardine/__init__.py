@@ -6,7 +6,7 @@ from . import host
 from .managed import Managed
 from . import cache
 
-from . import milk
+# from . import milk
 
 from .url import from_url, query, url_of
 

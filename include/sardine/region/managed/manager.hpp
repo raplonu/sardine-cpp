@@ -1,14 +1,9 @@
 #pragma once
 
-#include <sardine/region/managed.hpp>
+#include <sardine/type.hpp>
 #include <sardine/region/managed/utility.hpp>
 
-#include <emu/cstring_view.hpp>
 #include <emu/associative_container.hpp>
-#include <emu/optional.hpp>
-
-#include <string>
-#include <cstddef>
 
 namespace sardine::region::managed
 {
@@ -26,13 +21,17 @@ namespace sardine::region::managed
         manager(const manager&) = delete;
         manager(manager&&) = delete;
 
-        managed_t open(std::string name);
-        managed_t create(std::string name, size_t file_size);
-        managed_t open_or_create(std::string name, size_t file_size);
+        shared_memory& open(std::string name);
+        shared_memory& create(std::string name, size_t file_size);
+        shared_memory& open_or_create(std::string name, size_t file_size);
 
-        managed_t at(emu::cstring_view name);
+        shared_memory& at(cstring_view name);
 
-        emu::optional<shm_handle> find_handle(const std::byte* ptr);
+        optional<shm_handle> find_handle(const byte* ptr);
+
+        using base::find;
+        using base::begin;
+        using base::end;
     };
 
 } // namespace sardine::region::managed

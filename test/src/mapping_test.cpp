@@ -50,7 +50,7 @@ namespace
         ASSERT_EQ(&view, &value);
 
         // Generate mapping from mapper.
-        auto mapping = mapper.mapping_descriptor();
+        auto mapping = mapper.mapping();
 
         // The mapping should reflect value properties
         ASSERT_FALSE(mapping.is_strided());
@@ -59,7 +59,7 @@ namespace
         ASSERT_EQ(mapping.data_type(), emu::dlpack::data_type_ext<int>);
 
         // Create a new mapper from the mapping.
-        auto new_mapper = sardine::mapper_from_mapping_descriptor<type>(mapping);
+        auto new_mapper = sardine::mapper_from_mapping<type&>(mapping);
 
         ASSERT_TRUE(new_mapper) << "Could not generate mapper from descriptor because:" << new_mapper.error().message();
 
@@ -102,7 +102,7 @@ namespace
         ASSERT_EQ(sub_span.size(), 3);
         ASSERT_EQ(sub_span.data(), span.data() + 1);
 
-        auto mapping = sub_mapper.mapping_descriptor();
+        auto mapping = sub_mapper.mapping();
 
         ASSERT_FALSE(mapping.is_strided());
         ASSERT_FALSE(mapping.is_const());
@@ -110,7 +110,7 @@ namespace
         ASSERT_EQ(mapping.data_type(), emu::dlpack::data_type_ext<int>);
 
         // Create a new mapper from the mapping.
-        auto new_mapper = sardine::mapper_from_mapping_descriptor<std::span<int>>(mapping);
+        auto new_mapper = sardine::mapper_from_mapping<std::span<int>>(mapping);
 
         ASSERT_TRUE(new_mapper) << "Could not generate mapper from descriptor because:" << new_mapper.error().message();
 
@@ -152,10 +152,10 @@ namespace
 
         auto bytes = sardine::as_bytes(vec);
 
-        auto mapping = mapper.mapping_descriptor();
+        auto mapping = mapper.mapping();
 
         // Destination only require read only buffer here.
-        auto span_mapper = sardine::mapper_from_mapping_descriptor<std::span<const int>>(mapping);
+        auto span_mapper = sardine::mapper_from_mapping<std::span<const int>>(mapping);
 
         ASSERT_TRUE(span_mapper) << "Could not generate mapper from descriptor because:" << span_mapper.error().message();
 

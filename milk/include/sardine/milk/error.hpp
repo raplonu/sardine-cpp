@@ -45,7 +45,7 @@ namespace sardine::milk
         fps_field_does_not_exist,
         fps_field_already_exist,
         fps_field_type_not_handled,
-        fps_field_type_mismatch,
+        fps_field_type_mismatch
     };
 
     /**
@@ -76,7 +76,7 @@ namespace sardine::milk
     EMU_SUCCESS_OR_THROW(static_cast<::sardine::milk::errc>(expr), ::sardine::milk::errc::success)
 
 #define MILK_CHECK_THROW_LOG(expr, ...) \
-EMU_SUCCESS_OR_THROW_LOG(static_cast<::sardine::milk::errc>(expr), ::sardine::milk::errc::success, __VA_ARGS__)
+    EMU_SUCCESS_OR_THROW_LOG(static_cast<::sardine::milk::errc>(expr), ::sardine::milk::errc::success, __VA_ARGS__)
 
 
 template<>

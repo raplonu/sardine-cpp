@@ -1,4 +1,5 @@
 #include <sardine/cache.hpp>
+#include <sardine/config.hpp>
 
 #include <fmt/format.h>
 
@@ -14,7 +15,6 @@ namespace detail
     using region::managed_t;
 
     constexpr size_t default_cache_size = 1024 * 1024;
-
 
     managed_t get_next_managed_cache(size_t required_space) {
         static size_t current_idx = 0;
@@ -64,9 +64,9 @@ namespace detail
     {
         // removes all files in /dev/shm that start with "sardine_cache_"
         std::string prefix = "sardine_cache_";
-        std::filesystem::path shm_dir = "/dev/shm";
+        // std::filesystem::path shm_dir = "/dev/shm";
 
-        for (const auto& entry : std::filesystem::directory_iterator(shm_dir))
+        for (const auto& entry : std::filesystem::directory_iterator(shm_path_prefix))
         {
             if (entry.is_regular_file() && entry.path().filename().string().starts_with(prefix))
             {

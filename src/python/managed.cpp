@@ -157,7 +157,7 @@ namespace detail
             //     auto bytes = region::host::open_or_create(name, bytes_size);
 
             //     // In case of opening an exiting host shm.
-            //     EMU_TRUE_OR_THROW_ERROR(bytes_size == bytes.size(), error::host_incompatible_shape);
+            //     EMU_TRUE_OR_THROW_ERROR(bytes_size == bytes.size(), errc::host_incompatible_shape);
 
             //     return py_array(
             //         /* dtype = */ dtype,

@@ -11,16 +11,7 @@ option(sardine_build_cuda "Enable cuda module" OFF)
 
 # Only when building the python module
 if(SKBUILD)
-    # check if cuda exists
-    # find_package(CUDAToolkit)
-    # if(CUDAToolkit_FOUND)
-    #     message(STATUS "CUDA found sdlfkjsdlfkjsdASKLDJLASKJDLASKJDLASKJDLlkfjsd")
-    #     set(sardine_build_cuda ON)
-    # else()
-    #     message(STATUS "CUDA not found sldkfjlkJLJFLSKDJFSKLDJFLSKFJSLKDJFSLKDFJ")
-    # endif()
-
-    set(CONAN_INSTALL_ARGS "--build=missing;--options=baldr/*:python_module=True;")
+    set(CONAN_INSTALL_ARGS "--build=missing;--options=sardine-milk/*:python_module=True;")
     if (CONAN_ARGS)
         set(CONAN_INSTALL_ARGS "${CONAN_INSTALL_ARGS};${CONAN_ARGS}")
     endif()
@@ -45,7 +36,6 @@ add_library(sardinemilk SHARED
 )
 
 target_sources(sardinemilk PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
-    include/sardine/milk/array/detail/utility.hpp
     include/sardine/milk/array/shm/handle.hpp
     include/sardine/milk/array/synchronization/detail/atomic.hpp
     include/sardine/milk/array/synchronization/detail/lock.hpp

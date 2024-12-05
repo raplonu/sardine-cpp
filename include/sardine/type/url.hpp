@@ -77,7 +77,7 @@ namespace urls
             EMU_TRUE_OR_RETURN_ERROR(emu::from_chars(*str, result));
             return result;
         } else {
-            return make_unexpected(error::url_param_not_found);
+            return make_unexpected(errc::url_param_not_found);
         }
     }
 

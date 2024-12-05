@@ -6,7 +6,7 @@
 
 namespace sardine
 {
-    using emu::result;
+    using emu::result, emu::success;
 
     struct error_category: public std::error_category
     {
@@ -16,7 +16,7 @@ namespace sardine
         static const std::error_category& instance();
     };
 
-    enum class error
+    enum class errc
     {
         success = 0,
 
@@ -47,6 +47,9 @@ namespace sardine
         host_url_offset_overflow,
         host_url_size_overflow,
         host_incompatible_shape,
+        host_unknown_region,
+        host_unknow_region_kind,
+        host_non_local_region,
 
         cuda_module_not_build,
         cuda_invalid_memory_type,
@@ -56,6 +59,7 @@ namespace sardine
         cuda_url_size_overflow,
 
         managed_invalid_url_segment_count,
+        managed_unknown_region,
 
         embedded_type_not_handled,
         embedded_url_missing_json,
@@ -73,16 +77,19 @@ namespace sardine
         location_conversion_not_handle,
         location_could_get_device_pointer,
 
-        python_type_not_supported
+        python_type_not_supported,
+
+        buffer_translator_not_found,
+        memory_translator_not_found
     };
 
     /**
-     * @brief Return a std::error_code from a sardine::error
+     * @brief Return a std::error_code from a sardine::errc
      *
      * @param e
      * @return std::error_code
      */
-    std::error_code make_error_code( error e );
+    std::error_code make_error_code( errc e );
 
     /**
      * @brief Utility function to easily exit from a function that return a expected type.
@@ -90,9 +97,9 @@ namespace sardine
      * @param e
      * @return tl::unexpected< std::error_code >
      */
-    emu::unexpected< std::error_code > make_unexpected( error e );
+    emu::unexpected< std::error_code > make_unexpected( errc e );
 
 } // namespace sardine
 
 template<>
-struct std::is_error_code_enum< ::sardine::error > : std::true_type { };
+struct std::is_error_code_enum< ::sardine::errc > : std::true_type { };

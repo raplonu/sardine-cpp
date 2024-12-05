@@ -14,35 +14,42 @@
 #include <fmt/format.h>
 
 #include <ranges>
-#include <functional>
 
 namespace sardine::region::managed
 {
 
-    using shared_memory = boost::interprocess::managed_shared_memory;
-    using segment_manager = boost::interprocess::managed_shared_memory::segment_manager;
+    namespace bi = boost::interprocess;
 
-    using boost::interprocess::offset_ptr;
-
-    template<typename T>
-    using unique_ptr = boost::interprocess::managed_unique_ptr<T, shared_memory>;
-
-    using char_ptr_holder_t = segment_manager::char_ptr_holder_t;
-
-    using boost::interprocess::anonymous_instance;
-    using boost::interprocess::unique_instance;
-
-    using boost::interprocess::bad_alloc;
+    using shared_memory = bi::managed_shared_memory;
+    using segment_manager = bi::managed_shared_memory::segment_manager;
 
     using handle_t = shared_memory::handle_t;
 
-    template <typename T>
-    using allocator = boost::interprocess::allocator<T, segment_manager>;
+    struct shm_handle {
+        cstring_view name;
+        shared_memory* shm;
+        handle_t offset;
+    };
 
-    using string = boost::interprocess::basic_string<char, std::char_traits<char>, allocator<char>>;
+    using bi::offset_ptr;
+
+    template<typename T>
+    using unique_ptr = bi::managed_unique_ptr<T, shared_memory>;
+
+    using char_ptr_holder_t = segment_manager::char_ptr_holder_t;
+
+    using bi::anonymous_instance;
+    using bi::unique_instance;
+
+    using bi::bad_alloc;
 
     template <typename T>
-    using vector = boost::interprocess::vector<T, allocator<T>>;
+    using allocator = bi::allocator<T, segment_manager>;
+
+    using string = bi::basic_string<char, std::char_traits<char>, allocator<char>>;
+
+    template <typename T>
+    using vector = bi::vector<T, allocator<T>>;
 
     template <typename T>
     using stable_vector = boost::container::stable_vector<T, allocator<T>>;
@@ -52,10 +59,10 @@ namespace sardine::region::managed
     // for instance if we want to use a string as key, we can use a string_view for lookup and avoid
     // unnecessary allocations on shm.
     template <typename Key, typename T, typename Compare = std::less<>>
-    using map = boost::interprocess::map<Key, T, Compare, allocator<std::pair<const Key, T>>>;
+    using map = bi::map<Key, T, Compare, allocator<std::pair<const Key, T>>>;
 
     template <typename T>
-    using list = boost::interprocess::list<T, allocator<T>>;
+    using list = bi::list<T, allocator<T>>;
 
 
     struct named_range : public std::ranges::view_interface<named_range>

@@ -5,22 +5,22 @@
 namespace sardine::ring
 {
 
-    index::index(box<std::size_t, host_context> global_index, std::size_t buffer_nb, next_policy policy)
+    index::index(box<size_t&> global_index, size_t buffer_nb, next_policy policy)
         : global_index(std::move(global_index))
-        , idx(global_index.value)
+        , idx(this->global_index.value)
         , buffer_nb(buffer_nb)
         , policy(policy)
     {}
 
-    index::index(std::size_t& global_index, std::size_t buffer_nb, next_policy policy)
+    index::index(size_t& global_index, size_t buffer_nb, next_policy policy)
         : global_index(global_index)
         , idx(global_index)
         , buffer_nb(buffer_nb)
         , policy(policy)
     {}
 
-    // result<index> open(sardine::url url, std::size_t buffer_nb, next_policy policy) {
-    //     auto global_index = box<std::size_t, host_context>::open(url);
+    // result<index> open(sardine::url url, size_t buffer_nb, next_policy policy) {
+    //     auto global_index = box<size_t, host_context>::open(url);
     //     if (not global_index)
     //         return unexpected(global_index.error());
 
@@ -81,4 +81,52 @@ namespace sardine::ring
         }
     }
 
+    sardine::url view_t::url_of() const {
+        sardine::url url(fmt::format("{}://", url_scheme));
+
+        {
+            auto param_ref = url.params();
+
+            param_ref.set(data_key  , pkg->data_url.c_str());
+            param_ref.set(index_key , idx.url_of().c_str());
+            param_ref.set(size_key  , fmt::to_string(size));
+            param_ref.set(offset_key, fmt::to_string(offset));
+            param_ref.set(stride_key, fmt::to_string(stride));
+        }
+
+        return url;
+    }
+
+
+    result< sardine::package::s_memory_package > make_package( const url_view& u, device_type_t requested_dt) {
+        auto params = u.params();
+
+        auto size = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_parse_at<size_t>(params, size_key),
+                                                    errc::ring_url_missing_size);
+
+        auto offset = urls::try_parse_at<size_t>(params, offset_key).value_or(0);
+        auto stride = urls::try_parse_at<size_t>(params, stride_key).value_or(std::dynamic_extent);
+
+        auto data_url = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_get_at(params, data_key).map(make<url>),
+                                                        errc::ring_url_missing_data);
+
+        auto idx_url = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_get_at(params, index_key),
+                                                        errc::ring_url_missing_index);
+
+        auto pkg = EMU_UNWRAP(sardine::package::url_to_memory_package(data_url, requested_dt));
+
+        auto bytes = pkg->bytes();
+        const auto& mapping = pkg->mapping();
+
+        auto idx = EMU_UNWRAP(index::open(url_view(idx_url)));
+
+        return std::make_shared<memory_package>(bytes, mapping, std::move(idx), size, offset, stride, std::move(data_url), emu::capsule(std::move(pkg)));
+    }
+
 } // namespace sardine::ring
+
+SARDINE_REGISTER_MEMORY_PACKAGE_FACTORY(
+    ring_memory_package,
+    sardine::ring::url_scheme,
+    sardine::ring::make_package
+);

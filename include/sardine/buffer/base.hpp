@@ -1,234 +1,193 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/url.hpp>
 #include <sardine/context.hpp>
 #include <sardine/mapper.hpp>
+#include <sardine/mapper/proxy.hpp>
 #include <sardine/buffer/utility.hpp>
 #include <sardine/buffer/interface.hpp>
-#include <sardine/mapper/mapper_base.hpp>
+#include <sardine/package/interface.hpp>
+#include <sardine/buffer/native.hpp>
 
 #include <emu/concepts.hpp>
-
-#include <cstddef>
 
 namespace sardine
 {
 
-    template<typename T, typename Ctx = host_context>
-    struct box : buffer::mapper_base< T, box< T, Ctx > >
+    template<typename T>
+    struct box : mapper::proxy< T, box< T > >, buffer::storage<T>
     {
-        using base_t = buffer::mapper_base< T, box >;
-        using base_t::mapper_t;
+        static_assert(not emu::is_ptr<T>, "T must not be a pointer");
+        static_assert(not emu::is_const<T>, "T must not be const");
+
+        using base_t = mapper::proxy< T, box >;
+        using storage_base = buffer::storage<T>;
+
+        using mapper_t = base_t::mapper_t;
         using base_t::mapper;
 
-        using interface_t = base_t::view_type;
+        package::s_buffer_package pkg;
+        buffer::interface::producer* prod;
+        buffer::interface::consumer* cons;
 
-        buffer::s_producer<Ctx> prod_impl;
-        buffer::s_consumer<Ctx> cons_impl;
-
-        // storage may be empty if the T is not a view.
-        [[no_unique_address]] buffer::storage<T> storage;
-        T value;
-
-
-        box(interface_t view);
-
-        box( sardine::mapper<T> a, buffer::s_producer<Ctx> p_impl, buffer::s_consumer<Ctx> c_impl )
-            : base_t(std::move(a))
-            , prod_impl(std::move(p_impl))
-            , cons_impl(std::move(c_impl))
-            , storage(cons_impl->bytes())
-            , value(storage.init(this->convert(cons_impl->bytes())))
+        box( mapper_t t_mapper, package::s_buffer_package&& pkg )
+            : base_t(std::move(t_mapper))
+            , storage_base(this->convert(pkg->consumer().bytes()))
+            , pkg(std::move(pkg))
+            , prod(&this->pkg->producer())
+            , cons(&this->pkg->consumer())
         {}
 
-        void send(Ctx& ctx) {
+        box(T view)
+            : box(mapper_t::from(view), *buffer::native::make_package(view))
+        {}
+
+        void send(host_context& ctx) {
             // TODO: move the copy out of the accessor and add the Ctx as a parameter.
-            buffer::copy(value, this->convert(prod_impl->bytes()), ctx);
-            prod_impl->send(ctx);
+            buffer::copy(this->value, this->convert(prod->bytes()), ctx);
+            prod->send(ctx);
         }
-        void recv(Ctx& ctx) {
-            cons_impl->recv(ctx);
-            buffer::copy(this->convert(cons_impl->bytes()), value, ctx);
+        void recv(host_context& ctx) {
+            cons->recv(ctx);
+            // this is bad… maybe let the package do the copy?
+            //
+            buffer::copy(this->convert(cons->bytes()), this->value, ctx);
         }
 
-        void revert(Ctx& ctx) {
-            prod_impl->revert(ctx);
-            cons_impl->revert(ctx);
+        void revert(host_context& ctx) {
+            prod->revert(ctx);
+            cons->revert(ctx);
         }
 
         sardine::url url_of() const {
-            auto u = cons_impl->url_of();
+            auto u = cons->url_of();
             update_url(u, mapper());
             return u;
         }
 
         template<typename NT>
-        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> box<NT, Ctx> {
-            return box<NT, Ctx>( new_accessor, prod_impl, cons_impl );
+        auto clone_with_new_mapper(sardine::type_mapper<NT> new_accessor) const -> box<NT> {
+            return box<NT>( new_accessor, prod, cons );
         }
 
         // static auto load(url_view u/* , map_t parameter = map_t() */) -> result<box>;
-        static auto open(url_view u) -> result<box>;
+        static auto open(const url_view& u) -> result<box>;
     };
 
     template<typename T>
-    struct view_t : buffer::mapper_base < T, view_t <T> >
+    struct view_t : mapper::proxy < T, view_t <T> >
     {
-        using base_t = buffer::mapper_base< T, view_t >;
-        using base_t::mapper_t;
+        using base_t = mapper::proxy< T, view_t >;
+        using mapper_t = base_t::mapper_t;
         using base_t::mapper;
 
-        using interface_t = base_t::view_type;
+        package::s_buffer_package pkg;
+        buffer::interface::view_t* view_;
 
-        buffer::s_view impl;
-
-        view_t(interface_t view);
-
-        view_t(sardine::mapper<T> a, buffer::s_view i)
-            : base_t(std::move(a))
-            , impl(std::move(i))
+        view_t(base_t::mapper_t t_mapper, package::s_buffer_package&& pkg)
+            : base_t(std::move(t_mapper))
+            , pkg(std::move(pkg))
+            , view_(&this->pkg->consumer()) // cast consumer into view_t.
         {}
 
-        auto view() const -> decltype(auto) {
-            return this->convert(impl->bytes());
+        view_t(T view) : view_t(mapper_t::from(view), *buffer::native::make_package(view))
+        {}
+
+        auto view() const -> T {
+            return this->convert(view_->bytes());
         }
 
         sardine::url url_of() const {
-            auto url = impl->url_of();
+            auto url = view_->url_of();
             update_url(url, mapper());
             return url;
         }
 
         template<typename NT>
-        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> view_t<NT> {
-            return view_t<NT>( new_accessor, impl );
+        auto clone_with_new_mapper(sardine::type_mapper<NT> new_accessor) const -> view_t<NT> {
+            return view_t<NT>( new_accessor, package::s_buffer_package(pkg) );
         }
 
     };
 
-    template <typename T, typename Ctx = host_context>
-    struct producer : buffer::mapper_base< T, producer< T, Ctx > >
+    template <typename T>
+    struct producer : mapper::proxy< T, producer< T > >
     {
-        using base_t = buffer::mapper_base< T, producer >;
-        using base_t::mapper_t;
+        using base_t = mapper::proxy< T, producer >;
+        using mapper_t = base_t::mapper_t;
         using base_t::mapper;
 
-        using interface_t = base_t::view_type;
+        package::s_buffer_package pkg;
+        buffer::interface::producer* prod;
 
-        buffer::s_producer<Ctx> impl;
-
-        producer(interface_t view);
-
-        producer(sardine::mapper<T> a, buffer::s_producer<Ctx> i)
-            : base_t(std::move(a))
-            , impl(std::move(i))
+        producer(base_t::mapper_t t_mapper, package::s_buffer_package&& pkg)
+            : base_t(std::move(t_mapper))
+            , pkg(std::move(pkg))
+            , prod(&this->pkg->producer())
         {}
 
-        auto view() const -> decltype(auto) {
-            return this->convert(impl->bytes());
+        producer(T view) : producer(mapper_t::from(view), *buffer::native::make_package(view))
+        {}
+
+        auto view() const -> T {
+            return this->convert(prod->bytes());
         }
 
-        void send(Ctx& ctx) { impl->send(ctx); }
-        void revert(Ctx& ctx) { impl->revert(ctx); }
-
-        // static auto load(const json::value& jv) -> result<producer>;
+        void send(host_context& ctx) { prod->send(ctx); }
+        void revert(host_context& ctx) { prod->revert(ctx); }
 
         sardine::url url_of() const {
-            auto url = impl->url_of();
+            auto url = prod->url_of();
             update_url(url, mapper());
             return url;
         }
 
         template<typename NT>
-        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> producer<NT, Ctx> {
-            return producer<NT, Ctx>( new_accessor, impl );
+        auto clone_with_new_mapper(sardine::type_mapper<NT> new_accessor) const -> producer<NT> {
+            return producer<NT>( new_accessor, package::s_buffer_package(pkg) );
         }
 
-        // sardine::url url_of() const { return impl->url_of(); }
-
-        // static auto open(json_t json, map_t parameter = map_t()) -> result<producer>;
-        static auto open(url_view u) -> result<producer>;
+        static auto open(const url_view& u) -> result<producer>;
     };
 
-    template <typename T, typename Ctx = host_context>
-    struct consumer : buffer::mapper_base< T, consumer< T, Ctx > >
+    template <typename T>
+    struct consumer : mapper::proxy< T, consumer< T > >
     {
-        using base_t = buffer::mapper_base< T, consumer >;
-        using base_t::mapper_t;
+        using base_t = mapper::proxy< T, consumer >;
+        using mapper_t = base_t::mapper_t;
         using base_t::mapper;
 
-        using interface_t = base_t::view_type;
+        package::s_buffer_package pkg;
+        buffer::interface::consumer* cons;
 
-        buffer::s_consumer<Ctx> impl;
-
-        consumer(interface_t view);
-
-        consumer(sardine::mapper<T> a, buffer::s_consumer<Ctx> i)
-            : base_t(std::move(a))
-            , impl(std::move(i))
+        consumer(base_t::mapper_t t_mapper, package::s_buffer_package&& pkg)
+            : base_t(std::move(t_mapper))
+            , pkg(std::move(pkg))
+            , cons(&this->pkg->consumer())
         {}
 
-        auto view() const -> decltype(auto) {
-            return this->convert(impl->bytes());
+        consumer(T view) : consumer(mapper_t::from(view), buffer::native::make_package(view))
+        {}
+
+        auto view() const -> T {
+            return this->convert(cons->bytes());
         }
 
-        void recv(Ctx& ctx) { impl->recv(ctx); }
-        void revert(Ctx& ctx) { impl->revert(ctx); }
-
-        static auto load(const json::value& jv) -> result<consumer>;
+        void recv(host_context& ctx) { cons->recv(ctx); }
+        void revert(host_context& ctx) { cons->revert(ctx); }
 
         sardine::url url_of() const {
-            auto url = impl->url_of();
+            auto url = cons->url_of();
             update_url(url, mapper());
             return url;
         }
 
-
         template<typename NT>
-        auto clone_with_new_mapper(sardine::mapper<NT> new_accessor) const -> consumer<NT, Ctx> {
-            return consumer<NT, Ctx>( new_accessor, impl );
-        }
-        // sardine::url url_of() const { return impl->url_of(); }
-
-        // static auto open(json_t json, map_t parameter = map_t()) -> result<consumer>;
-        static auto open(url_view u) -> result<consumer>;
-
-    };
-
-    template<typename T, typename Ctx = host_context>
-    struct factory
-    {
-
-        buffer::s_factory<Ctx> impl;
-        [[no_unique_address]] sardine::mapper<T> mapper;
-        default_mapping_descriptor mapping_desc;
-
-
-        factory(buffer::s_factory<Ctx> impl, sardine::mapper<T> mapper)
-            : impl(std::move(impl))
-            , mapper(std::move(mapper))
-            , mapping_desc(this->mapper.mapping_descriptor())
-        {}
-
-        static auto create_impl(url_view u) -> result< buffer::s_factory<Ctx> >;
-        static auto create(url_view u) -> result<factory>;
-
-        result< producer<T, Ctx> > create_producer() {
-            return impl->create_producer().map([&](buffer::s_producer<Ctx> s_prod) {
-                return producer<T, Ctx>{ mapper, std::move(s_prod) };
-            });
+        auto clone_with_new_mapper(sardine::type_mapper<NT> new_accessor) const -> consumer<NT> {
+            return consumer<NT>( new_accessor, package::s_buffer_package(pkg) );
         }
 
-        result< consumer<T, Ctx> > create_consumer() {
-            return impl->create_consumer().map([&](buffer::s_consumer<Ctx> s_cons) {
-                return consumer<T, Ctx>{ mapper, std::move(s_cons) };
-            });
-        }
-
-        const sardine::interface::mapping_descriptor& mapping_descriptor() const {
-            return mapping_desc;
-        }
+        static auto open(const url_view& u) -> result<consumer>;
 
     };
 

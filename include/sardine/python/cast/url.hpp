@@ -18,17 +18,17 @@ namespace sardine::cast::url
 
     inline py::handle to_handle(sardine::url_view u) {
         auto buff = u.buffer();
-        return parse_module().attr("urlparse")(py::str(buff.data(), buff.size())).inc_ref();
+        return py::str(buff.data(), buff.size()).inc_ref();
     }
 
     inline emu::optional<sardine::url> from_handle(py::handle h) {
         if (not h.is_none()) {
             py::str s;
 
-            if      (py::isinstance(h, parse_module().attr("ParseResult")) )
-                s = py::str(h.attr("geturl")());
-            else if (py::isinstance<py::str>(h))
+            if      (py::isinstance<py::str>(h))
                 s = py::str(h);
+            else if (py::isinstance(h, parse_module().attr("ParseResult")) )
+                s = py::str(h.attr("geturl")());
             else
                 return emu::nullopt;
 

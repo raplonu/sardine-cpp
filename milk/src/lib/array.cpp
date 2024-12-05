@@ -1,38 +1,50 @@
+#include <sardine/milk/error.hpp>
 #include <sardine/milk/array.hpp>
+
+#include <sardine/url.hpp>
 
 namespace sardine::milk
 {
+
+    constexpr auto non_blocking_key = "nblk";
 
     void remove_array(cstring_view name) {
         array::remove(name);
     }
 
-    ArrayBase::ArrayBase(s_image_t h)
-        : handle_(h) //, data_type(handle().type())
+    ArrayBase::ArrayBase(s_image_t&& h, bool blocking)
+        : handle_(std::move(h))
+        , data_(handle_->base_buffer())
         , local_index(handle().index())
         , sem_index(handle().lock_sem_index())
-        // , sem_name_(handle().sem_name_at(sem_index.value))
+        , blocking(blocking)
     {}
 
     ArrayBase::ArrayBase(const ArrayBase & array)
-        : handle_(array.handle_) //, data_type(array.data_type)
+        : handle_(array.handle_)
+        , data_(array.data_)
         , local_index(array.local_index)
         // The created ArrayBase share the handle but get an unique semaphore index
         , sem_index(handle().lock_sem_index())
-        // , sem_name_(handle().sem_name_at(sem_index.value))
+        , blocking(array.blocking)
     {}
 
     ArrayBase& ArrayBase::operator=(const ArrayBase & array)
     {
         handle_ = array.handle_;
-        // data_type = array.data_type;
+        data_ = array.data_;
         local_index = array.local_index;
         // The created ArrayBase share the handle but get an unique semaphore index
         sem_index = handle().lock_sem_index();
-        // sem_name_ = handle().sem_name_at(sem_index.value);
+        blocking = array.blocking;
 
         return *this;
     }
+
+    result<ArrayBase> ArrayBase::convert_to(emu::dlpack::device_type_t requested_dt) const {
+        EMU_THROW_ERROR_LOG(emu::errc::not_implemented, "milk array memory converter not implemented");
+    }
+
 
     auto ArrayBase::handle() -> image_t& {
         return *handle_;
@@ -42,33 +54,36 @@ namespace sardine::milk
         return *handle_;
     }
 
-    void ArrayBase::wait() {
-        local_index = handle().wait_on(sem_index.value);
+    void ArrayBase::recv() {
+        if (blocking)
+            local_index = handle().wait_on(sem_index.value);
+        else
+            local_index = handle().index();
     }
 
-    void ArrayBase::notify() {
+    void ArrayBase::send() {
         handle().set_index_and_notify(local_index);
+        next();
+    }
+
+    bool ArrayBase::available() const {
+        return handle().available(sem_index.value);
     }
 
     void ArrayBase::next() {
         local_index = handle().next_index();
     }
 
-    void ArrayBase::sync_ptr() {
-        local_index = handle().index();
-    }
-
-    bool ArrayBase::available() const {
-        // return local_index != handle().index();
-        return handle().available(sem_index.value);
-    }
-
-    uint64_t ArrayBase::current_index() const {
+    uint64_t ArrayBase::index() const {
         return local_index;
     }
 
     uint64_t ArrayBase::next_index() const {
         return handle().next_index();
+    }
+
+    void ArrayBase::set_index(uint64_t index) {
+        local_index = index;
     }
 
     size_t ArrayBase::buffer_nb() const {
@@ -93,15 +108,11 @@ namespace sardine::milk
     }
 
     span_b ArrayBase::base_bytes() const {
-        return handle().base_buffer();
+        return data_;
     }
 
-    span_b ArrayBase::current_bytes() const {
+    span_b ArrayBase::bytes() const {
         return base_bytes().subspan( local_index * size_byte(), size_byte());
-    }
-
-    span_b ArrayBase::next_bytes() const {
-        return handle().next_buffer();
     }
 
     int ArrayBase::location() const {
@@ -116,58 +127,62 @@ namespace sardine::milk
         return handle().item_size();
     }
 
-
-    // cstring_view ArrayBase::sem_name() const {
-    //     return sem_name_;
-    // }
-
     cstring_view ArrayBase::name() const {
         return handle().name();
     }
 
     url ArrayBase::url_of() const {
-        return handle().url_of();
+        auto url = handle().url_of();
+
+        // blocking is the default, so we only need to add the parameter if it is non-blocking
+        if (not blocking) url.params().append({non_blocking_key, nullptr});
+
+        return url;
     }
+
+    sardine::url ArrayBase::url_of_current() const {
+        return handle().url_of_at(local_index);
+    }
+
 
     ArrayBase from_url(url_view u) {
-        return {array::image_t::from_url(u)};
+        bool blocking = not u.params().contains(non_blocking_key);
+
+        return {array::image_t::from_url(u), blocking};
     }
 
-    ArrayBase open(string name) {
-        return {array::image_t::open(name)};
+    ArrayBase open(string name, bool blocking) {
+        return {array::image_t::open(name), blocking};
     }
 
-    ArrayBase create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool overwrite) {
-        if (array::exists(name) and overwrite)
-            array::remove(name);
-
-        return {array::image_t::create(name, shape, buffer_nb, dtype, location)};
+    ArrayBase create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool blocking) {
+        return {array::image_t::create(name, shape, buffer_nb, dtype, location), blocking};
     }
 
-    ArrayBase open_or_create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool overwrite) {
-        if (array::exists(name) and overwrite)
-            array::remove(name);
+    ArrayBase open_or_create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool blocking) {
+        auto img = array::image_t::open_or_create(name, shape, buffer_nb, dtype, location);
+        auto base_data = img->base_buffer();
 
-        return {array::image_t::open_or_create(name, shape, buffer_nb, dtype, location)};
+        // If location is different from the requested location, we need to try convert the data.
+        EMU_TRUE_OR_THROW_LOG(location == img->location(), errc::array_open_location_mismatch,
+            "Location mismatch: expected {}, got {}", location, img->location());
+
+        return {std::move(img), blocking};
     }
 
 namespace host
 {
 
-    ArrayBase open(string name) {
-        auto res = sardine::milk::open(name);
-        if (res.location() != -1)
-            throw std::runtime_error(fmt::format("Location mismatch: expected {}, got {}", -1, res.location()));
-
-        return res;
+    ArrayBase open(string name, bool blocking) {
+        return sardine::milk::open(name, blocking);
     }
 
-    ArrayBase create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, bool overwrite) {
-        return sardine::milk::create(name, shape, buffer_nb, dtype, -1, overwrite);
+    ArrayBase create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, bool blocking) {
+        return sardine::milk::create(name, shape, buffer_nb, dtype, -1, blocking);
     }
 
-    ArrayBase open_or_create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, bool overwrite) {
-        return sardine::milk::open_or_create(name, shape, buffer_nb, dtype, -1, overwrite);
+    ArrayBase open_or_create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, bool blocking) {
+        return sardine::milk::open_or_create(name, shape, buffer_nb, dtype, -1, blocking);
     }
 
 } // namespace host
@@ -175,20 +190,16 @@ namespace host
 namespace cuda
 {
 
-    ArrayBase open(string name) {
-        auto res = sardine::milk::open(name);
-        if (res.location() == -1)
-            throw std::runtime_error(fmt::format("Location mismatch: expected not {}, got {}", -1, res.location()));
-
-        return res;
+    ArrayBase open(string name, bool blocking) {
+        return sardine::milk::open(name, blocking);
     }
 
-    ArrayBase create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool overwrite) {
-        return sardine::milk::create(name, shape, buffer_nb, dtype, location, overwrite);
+    ArrayBase create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool blocking) {
+        return sardine::milk::create(name, shape, buffer_nb, dtype, location, blocking);
     }
 
-    ArrayBase open_or_create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool overwrite) {
-        return sardine::milk::open_or_create(name, shape, buffer_nb, dtype, location, overwrite);
+    ArrayBase open_or_create(string name, span<const size_t> shape, size_t buffer_nb, dtype_t dtype, int location, bool blocking) {
+        return sardine::milk::open_or_create(name, shape, buffer_nb, dtype, location, blocking);
     }
 
 } // namespace cuda

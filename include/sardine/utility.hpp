@@ -169,12 +169,6 @@ namespace detail
         return auto_emplace(map, key, fn).first;
     }
 
-namespace detail
-{
-    void keep_alive(emu::capsule c);
-
-} // namespace detail
-
     using boost::hana::make;
 
 } // namespace sardine

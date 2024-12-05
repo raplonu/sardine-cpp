@@ -2,7 +2,9 @@
 
 #include <sardine/type.hpp>
 #include <sardine/type/url.hpp>
-#include <sardine/mapping_descriptor/base.hpp>
+#include <sardine/mapping.hpp>
+
+#include <sardine/context.hpp>
 
 #include <memory>
 
@@ -17,61 +19,60 @@ namespace interface
         virtual ~view_t() = default;
 
         virtual span_b bytes() = 0;
-        virtual sardine::url url_of() const = 0;
+        virtual url url_of() const = 0;
     };
 
-    template <typename Ctx>
     struct producer : view_t
     {
         virtual ~producer() = default;
 
-        virtual void   send(Ctx&) = 0;
-        virtual void   revert(Ctx&) = 0;
-
-        // virtual sardine::url url_of() = 0;
+        virtual void   send(host_context&) = 0;
+        virtual void   revert(host_context&) = 0;
     };
 
-    template <typename Ctx>
     struct consumer : view_t
     {
         virtual ~consumer() = default;
 
-        virtual void   recv(Ctx&) = 0;
-        virtual void   revert(Ctx&) = 0;
-
-        // virtual sardine::url url_of() = 0;
+        virtual void   recv(host_context&) = 0;
+        virtual void   revert(host_context&) = 0;
     };
 
 } // namespace interface
 
-    using s_view = std::shared_ptr< interface::view_t >;
+// namespace view
+// {
 
-    template<typename Ctx>
-    using s_producer = std::shared_ptr< interface::producer<Ctx> >;
+//     struct view_t
+//     {
+//         interface::view_t* impl;
 
-    template<typename Ctx>
-    using s_consumer = std::shared_ptr< interface::consumer<Ctx> >;
+//         span_b bytes() { return impl->bytes(); }
+//         url url_of() const { return impl->url_of(); }
+//     };
 
-namespace interface
-{
+//     struct producer
+//     {
+//         interface::producer* impl;
 
-    template<typename Ctx>
-    struct factory
-    {
-        virtual ~factory() = default;
+//         void send(host_context& ctx) { impl->send(ctx); }
+//         void revert(host_context& ctx) { impl->revert(ctx); }
 
-        //Note: factory cannot guarantee that the producer and consumer are always available.
-        // Some factories may be read-only, some may be write-only (unlikely).
+//         span_b bytes() { return impl->bytes(); }
+//         url url_of() const { return impl->url_of(); }
+//     };
 
-        virtual result< s_producer<Ctx> > create_producer() = 0;
-        virtual result< s_consumer<Ctx> > create_consumer() = 0;
+//     struct consumer
+//     {
+//         interface::consumer* impl;
 
-        virtual const sardine::interface::mapping_descriptor& mapping_descriptor() const = 0;
-    };
+//         void recv(host_context& ctx) { impl->recv(ctx); }
+//         void revert(host_context& ctx) { impl->revert(ctx); }
 
-} // namespace interface
+//         span_b bytes() { return impl->bytes(); }
+//         url url_of() const { return impl->url_of(); }
+//     };
 
-    template<typename Ctx>
-    using s_factory = std::shared_ptr< interface::factory<Ctx> >;
+// } // namespace view
 
 } // namespace sardine::buffer

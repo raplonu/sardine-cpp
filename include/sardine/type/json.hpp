@@ -74,7 +74,7 @@ namespace json
     //         if (((its != obj.end()) && ...))
     //             return f(its->value()...);
     //         else
-    //             return bj::make_error_code( bj::error::not_found );
+    //             return bj::make_error_code( bj::errc::not_found );
     //     } (obj.find(names)...);
     // }
 

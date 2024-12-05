@@ -18,8 +18,7 @@ namespace sardine::milk
 
     enum class Region {
         base,
-        current,
-        next
+        current
     };
 
     py::object get_array_view(const ArrayBase& array, Region region)
@@ -31,20 +30,16 @@ namespace sardine::milk
         switch (region) {
             case Region::base:
                 bytes = array.base_bytes();
-                shape = {
-                    static_cast<ssize_t>(array.buffer_nb()),
-                    static_cast<ssize_t>(extents[0]), static_cast<ssize_t>(extents[1]) //TODO: it maube not be the right order.
-                };
+                shape.push_back(array.buffer_nb());
                 break;
             case Region::current:
-                bytes = array.current_bytes();
-                shape = {static_cast<ssize_t>(extents[0]), static_cast<ssize_t>(extents[1])};
-                break;
-            case Region::next:
-                bytes = array.next_bytes();
-                shape = {static_cast<ssize_t>(extents[0]), static_cast<ssize_t>(extents[1])};
+                bytes = array.bytes();
                 break;
         }
+        for (auto ext : extents)
+            shape.push_back(static_cast<ssize_t>(ext));
+
+
         auto dt = py::dtype(dlpack_type_to_numpy(array.dtype()));
 
         auto capsule_handle = emu::pybind11::detail::capsule_to_handle(emu::capsule(array.handle_ptr()));
@@ -86,12 +81,11 @@ namespace sardine::milk
         py::class_<ArrayBase> array(m, "Array");
 
         array
-            .def("wait", &ArrayBase::wait)
-            .def("notify", &ArrayBase::notify)
-            .def("next", &ArrayBase::next)
-            .def("sync_ptr", &ArrayBase::sync_ptr)
+            .def("recv", &ArrayBase::recv)
+            .def("send", &ArrayBase::send)
             .def_property_readonly("available", &ArrayBase::available)
-            .def_property_readonly("current_index", &ArrayBase::current_index)
+            .def("next", &ArrayBase::next)
+            .def_property_readonly("index", &ArrayBase::index)
             .def_property_readonly("next_index", &ArrayBase::next_index)
             .def_property_readonly("buffer_nb", &ArrayBase::buffer_nb)
             .def_property_readonly("rank", &ArrayBase::rank)
@@ -102,20 +96,18 @@ namespace sardine::milk
             })
             .def_property_readonly("location", &ArrayBase::location)
             .def_property_readonly("name", &ArrayBase::name)
-            .def("__url_of__", &ArrayBase::url)
+            .def("__url_of__", &ArrayBase::url_of)
+            .def("url_of_current", &ArrayBase::url_of_current)
             .def_static("__from_url__", [](url u) { return from_url(u); }, py::arg("url"))
             .def_property_readonly("base_view", [](const ArrayBase& array){
                 return get_array_view(array, Region::base);
             })
-            .def_property_readonly("current_view", [](const ArrayBase& array){
+            .def_property_readonly("view", [](const ArrayBase& array){
                 return get_array_view(array, Region::current);
-            })
-            .def_property_readonly("next_view", [](const ArrayBase& array){
-                return get_array_view(array, Region::next);
             })
             .def("__repr__", [](const ArrayBase& array){
                 return fmt::format("<Array name='{}' shape={} dtype={} location={} buffer_nb={} @{}->{}>",
-                    array.name(), array.extents(), array.dtype(), array.location(), array.buffer_nb(), array.current_index(), array.distance());
+                    array.name(), array.extents(), array.dtype(), array.location(), array.buffer_nb(), array.index(), array.distance());
             })
         ;
 

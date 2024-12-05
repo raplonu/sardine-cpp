@@ -2,10 +2,7 @@
 #include <gmock/gmock.h>
 #include <config.hpp>
 
-#include <sardine/url.hpp>
-#include <sardine/region/host.hpp>
-
-#include <sardine/buffer.hpp>
+#include <sardine/sardine.hpp>
 
 using namespace sardine;
 
@@ -14,7 +11,7 @@ namespace
 
     TEST(ProducerConsumer, HostIntegerProCon)
     {
-        auto host = region::host::open_or_create<int>(host_filename, 1024);
+        auto host = region::host::open_or_create_shm<int>(host_filename, 1024);
 
         int& scalar = host.front();
 
@@ -25,11 +22,10 @@ namespace
         auto url = url_of(scalar).value();
 
         ASSERT_EQ(url.scheme(), region::host::url_scheme);
-        ASSERT_EQ(url.host(), host_filename);
-        ASSERT_EQ(url.path(), "/0/4");
+        ASSERT_EQ(url.host(), region::host::shm_idenfier);
 
-        auto p_res = producer<int, host_context>::open(url);
-        auto c_res = consumer<int, host_context>::open(url);
+        auto p_res = producer<int&>::open(url);
+        auto c_res = consumer<int&>::open(url);
 
         ASSERT_TRUE(p_res) << "fail to open from " << url << "because " << p_res.error().message();
         ASSERT_TRUE(c_res) << "fail to open from " << url << "because " << p_res.error().message();
@@ -57,8 +53,8 @@ namespace
         const size_t ring_size = 4;
 
 
-        auto host = region::host::open_or_create<int>(host_filename, 1024).subspan(0, ring_size);
-        auto& index_host = region::host::open_or_create<size_t>("index_host", 1).front();
+        auto host = region::host::open_or_create_shm<int>(host_filename, 1024).subspan(0, ring_size);
+        auto& index_host = region::host::open_or_create_shm<size_t>("index_host", 1).front();
 
         index_host = 0;
 
@@ -68,7 +64,7 @@ namespace
 
         ASSERT_TRUE(ring_view) << "fail to create view because " << ring_view.error().message();
 
-        auto maybe_url = url_of(*ring_view);
+        auto maybe_url = sardine::url_of(*ring_view);
 
         ASSERT_TRUE(maybe_url) << "fail to create url because " << maybe_url.error().message();
 
@@ -76,11 +72,11 @@ namespace
 
         ASSERT_EQ(url.scheme(), ring::url_scheme);
 
-        auto p_res = producer<int, host_context>::open(url);
-        auto c_res = consumer<int, host_context>::open(url);
+        auto p_res = producer<int&>::open(url);
+        auto c_res = consumer<int&>::open(url);
 
-        ASSERT_TRUE(p_res);
-        ASSERT_TRUE(c_res);
+        ASSERT_TRUE(p_res) << "fail to open from " << url << "because " << p_res.error().message();
+        ASSERT_TRUE(c_res) << "fail to open from " << url << "because " << p_res.error().message();
 
         auto p = p_res.value();
         auto c = c_res.value();

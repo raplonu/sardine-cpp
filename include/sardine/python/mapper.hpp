@@ -61,7 +61,7 @@ namespace sardine
         np_ndarray fake_array;
         emu::capsule capsule;
 
-        static result< mapper > from_mapping_descriptor(const interface::mapping_descriptor& f, emu::capsule capsule) {
+        static result< mapper > from_mapping_descriptor(const interface::mapping& f, emu::capsule capsule) {
             //TODO: add a lot of checks!
             auto extents = f.extents();
 
@@ -144,7 +144,7 @@ namespace sardine
         }
 
 
-        default_mapping_descriptor mapping_descriptor() const {
+        default_mapping_descriptor mapping() const {
             std::vector<size_t> extents; extents.resize(fake_array.ndim());
             for (size_t i = 0; i < fake_array.ndim(); ++i)
                 extents[i] = fake_array.shape(i);

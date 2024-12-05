@@ -3,12 +3,14 @@
 #include <sardine/milk/error.hpp>
 #include <sardine/milk/utility.hpp>
 
+#include <sardine/url.hpp>
 #include <sardine/region_register.hpp>
-#include <sardine/mapping_descriptor/base.hpp>
+#include <sardine/mapping.hpp>
 
 #include <fmt/core.h>
 #include <fmt/ranges.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <sched.h>
 
@@ -62,10 +64,12 @@ namespace detail
 {
 
     std::array<uint32_t, 3> dimensions(span<const size_t> extents, size_t buffer_nb) {
-        if (extents.size() != 2)
-            throw std::runtime_error(fmt::format("Expect 2 dimensions extents, got {} with {} dimensions", extents, extents.size()));
+        uint32_t dim_0 = extents.size() > 0 ? static_cast<uint32_t>(extents[0]) : 1;
+        uint32_t dim_1 = extents.size() > 1 ? static_cast<uint32_t>(extents[1]) : 1;
+        if (extents.size() > 2)
+            throw std::runtime_error(fmt::format("Expect no more than 2 dimensions extents, got {} with {} dimensions", extents, extents.size()));
 
-        return {static_cast<uint32_t>(extents[0]), static_cast<uint32_t>(extents[1]), static_cast<uint32_t>(buffer_nb)};
+        return {dim_0, dim_1, static_cast<uint32_t>(buffer_nb)};
     }
 
     dtype_t dtype(const handle_t& handle) {
@@ -119,7 +123,7 @@ namespace detail
     //     throw std::runtime_error(fmt::format("Location mismatch: expected {}, got {}", l, location(handle)));
     // }
 
-    result<void> check_if_mismatch(const handle_t & handle, span<const size_t> extents, size_t buffer_nb, dtype_t dtype, int location) {
+    result<void> check_if_match(const handle_t & handle, span<const size_t> extents, size_t buffer_nb, dtype_t dtype, int location) {
 
         EMU_TRUE_OR_RETURN_UN_EC_LOG(type_match(handle, dtype), errc::array_open_type_mismatch,
             "Type mismatch: expected {}, got {}", dtype, detail::dtype(handle));
@@ -179,7 +183,7 @@ namespace detail
             auto res = open(name);
 
             if (res) {
-                EMU_RES_TRUE_OR_RETURN_UN_EC_LOG(check_if_mismatch(*res, extents, rank, type, location),
+                EMU_RES_TRUE_OR_RETURN_UN_EC_LOG(check_if_match(*res, extents, rank, type, location),
                     "Mismatch for {}", name);
             }
 
@@ -261,40 +265,42 @@ namespace detail
     auto image_t::open(cstring_view name) -> s_value_type
     {
         return find_or_emplace(name, [name = name]{
-            return new image_t(image::detail::open(name).value(), true);
+            auto handle = image::detail::open(name).value();
+            return new image_t(handle, image::detail::rank(handle), true);
         }).first;
     }
 
     auto image_t::create(cstring_view name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location) -> s_value_type
     {
         return emplace_or_throw(name, [&, name = name]{
-            return new image_t(image::detail::create(name, extents, buffer_nb, type, location).value(), true);
+            return new image_t(image::detail::create(name, extents, buffer_nb, type, location).value(), extents.size(), true);
         }).first;
     }
 
     auto image_t::open_or_create(cstring_view name, span<const size_t> extents, size_t buffer_nb, dtype_t type, int location) -> s_value_type
     {
         auto res = find_or_emplace(name, [&, name = name]{
-            return new image_t(image::detail::create(name, extents, buffer_nb, type, location).value(), true);
+            return new image_t(image::detail::create(name, extents, buffer_nb, type, location).value(), extents.size(), true);
         });
 
-        if (not res.second){ // If the image already exists.
-            EMU_RES_TRUE_OR_THROW_LOG(image::detail::check_if_mismatch(res.first->handle(), extents, buffer_nb, type, location),
-                    "Mismatch for {}", name);
-        }
+        if (not res.second) // If the image already exists.
+            EMU_RES_TRUE_OR_THROW_LOG(image::detail::check_if_match(res.first->handle(), extents, buffer_nb, type, location),
+                "Mismatch for {}", name);
+
 
         return res.first;
     }
 
     auto image_t::wrap(image::handle_t handle, bool take_ownership) -> s_value_type
     {
-        return try_emplace(image::detail::name(handle), handle, take_ownership).first;
+        return try_emplace(image::detail::name(handle), handle, image::detail::rank(handle), take_ownership).first;
     }
 
 
-    image_t::image_t(image::handle_t handle, bool owning) :
+    image_t::image_t(image::handle_t handle, size_t rank, bool owning) :
         handle_(handle, owning),
-        extents_(image::detail::extents(handle_.value))
+        extents_(image::detail::extents(handle_.value)),
+        rank_(rank)
     {}
 
     span_b image_t::base_buffer() const
@@ -358,7 +364,7 @@ namespace detail
 
     size_t image_t::rank() const
     {
-        return image::detail::rank(handle());
+        return rank_;
     }
 
     size_t image_t::buffer_nb() const
@@ -450,11 +456,13 @@ namespace detail
     {
         auto u = sardine::url{fmt::format("milk://array/{}", name())};
 
-        std::vector<size_t> extents(1, buffer_nb());
-        for (auto e : extents_) extents.push_back(e);
+        std::vector<size_t> exts; exts.reserve(rank() + 1);
+
+        exts.push_back(buffer_nb());
+        for (auto e : extents()) exts.push_back(e);
 
         default_mapping_descriptor dmd{
-            /* extents = */ extents,
+            /* extents = */ std::move(exts),
             /* strides = */ {},
             /* data_type = */ dtype(),
             /* offset = */ 0,
@@ -466,38 +474,57 @@ namespace detail
         return u;
     }
 
-    optional<result<url>> url_from_bytes(span_cb data) {
-        auto& [map, mutex] = image_t::ressource();
-        std::lock_guard lg(mutex);
+    url image_t::url_of_at(size_t idx) const
+    {
+        auto bytes = base_buffer().subspan(idx * size_bytes(), size_bytes());
 
-        for (auto& [name, handle] : map) {
-            auto s_ptr = handle.lock();
-            if (is_contained(s_ptr->base_buffer(), data)) {
-                //TODO: add offset and size to the url
-                return s_ptr->get_url();
-            }
-        }
+        auto u = EMU_UNWRAP_RES_OR_THROW(sardine::detail::url_from_bytes(bytes, /*allow_local =*/ false));
 
-        return emu::nullopt;
-
-    }
-
-    result<bytes_and_device> bytes_from_url(url_view u) {
-        auto image = image_t::from_url(u);
-
-        // Take the region here before the move.
-        auto region = image->base_buffer();
-
-        return bytes_and_device{
-            .region=region,
-            .data=region,
-            .capsule=emu::capsule(std::move(image))
+        default_mapping_descriptor dmd{
+            /* extents = */ std::vector(extents().begin(), extents().end()),
+            /* strides = */ {},
+            /* data_type = */ dtype(),
+            /* offset = */ 0,
+            /* is_const = */ false
         };
+
+        update_url(u, dmd);
+
+        return u;
     }
+
+    // optional<result<url>> url_from_bytes(span_cb data) {
+    //     auto& [map, mutex] = image_t::ressource();
+    //     std::lock_guard lg(mutex);
+
+    //     for (auto& [name, handle] : map) {
+    //         auto s_ptr = handle.lock();
+    //         if (is_contained(s_ptr->base_buffer(), data)) {
+    //             //TODO: add offset and size to the url
+    //             return s_ptr->url_of();
+    //         }
+    //     }
+
+    //     return emu::nullopt;
+
+    // }
+
+    // result<bytes_and_device> bytes_from_url(url_view u) {
+    //     auto image = image_t::from_url(u);
+
+    //     // Take the region here before the move.
+    //     auto region = image->base_buffer();
+
+    //     return bytes_and_device{
+    //         .region=region,
+    //         .data=region, //TODO: parse offset and size from the url
+    //         .capsule=emu::capsule(std::move(image))
+    //     };
+    // }
 
 } // namespace sardine::milk::array
 
-SARDINE_REGISTER_URL_CONVERTER(sardine_milk_url_converter, sardine::milk::array::url_scheme,
-    sardine::milk::array::url_from_bytes,
-    sardine::milk::array::bytes_from_url
-)
+// SARDINE_REGISTER_URL_CONVERTER(sardine_milk_url_converter, sardine::milk::array::url_scheme,
+//     sardine::milk::array::url_from_bytes,
+//     sardine::milk::array::bytes_from_url
+// )

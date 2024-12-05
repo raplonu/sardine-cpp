@@ -90,7 +90,7 @@ namespace detail
         friend optional<result<url>> url_from_bytes(span_cb data);
 
     protected:
-        image_t(image::handle_t handle, bool owning);
+        image_t(image::handle_t handle, size_t rank, bool owning);
 
     public:
 
@@ -149,9 +149,12 @@ namespace detail
 
         sardine::url url_of() const;
 
+        sardine::url url_of_at(size_t idx) const;
+
     private:
         ScopedHandle handle_;
         std::array<size_t, 2> extents_;
+        size_t rank_;
     };
 
     using s_image_t = image_t::s_value_type;

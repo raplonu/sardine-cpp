@@ -2,6 +2,8 @@
 #include <sardine/python/cast/url.hpp>
 #include <sardine/python/mapper.hpp>
 
+#include <sardine/python/url_helper.hpp>
+
 namespace py = pybind11;
 
 namespace sardine
@@ -16,24 +18,25 @@ namespace sardine
 
     void register_buffer(py::module_ m) {
 
-        py::class_<sardine::np_view_t>(m, "View")
+        py::class_<sardine::np_view_t> view(m, "View");
+        view
             .def(py::init<sardine::np_ndarray&>())
             .def("__getitem__", &sardine::np_view_t::submdspan)
             .def("view", &sardine::np_view_t::view) // TODO: returns a reference. check if still correct
-            .def("url", &sardine::np_view_t::url_of);
+        ;
 
-        py::class_<sardine::np_producer>(m, "Producer")
+        py::class_<sardine::np_producer> producer(m, "Producer");
+        producer
             .def(py::init<sardine::np_ndarray&>())
             .def("__getitem__", &sardine::np_producer::submdspan)
             .def("view", &sardine::np_producer::view) // TODO: returns a reference. check if still correct
-            .def("url", &sardine::np_producer::url_of)
             .def("send", &sardine::np_producer::send);
 
-        py::class_<sardine::np_consumer>(m, "Consumer")
+        py::class_<sardine::np_consumer> consumer(m, "Consumer");
+        consumer
             .def(py::init<sardine::np_ndarray&>())
             .def("__getitem__", &sardine::np_consumer::submdspan)
             .def("view", &sardine::np_consumer::view) // TODO: returns a reference. check if still correct
-            .def("url", &sardine::np_consumer::url_of)
             .def("recv", &sardine::np_consumer::recv);
 
         // py::class_<sardine::np_box>(m, "box")

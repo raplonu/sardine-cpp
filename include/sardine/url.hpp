@@ -1,12 +1,12 @@
 #pragma once
 
-#include "type/url.hpp"
-#include "utility.hpp"
 #include <sardine/type.hpp>
+#include <sardine/type/url.hpp>
+#include <sardine/utility.hpp>
 #include <sardine/mapper.hpp>
 #include <sardine/error.hpp>
+#include <sardine/package/registry.hpp>
 
-#include <emu/location_policy.hpp>
 #include <emu/dlpack.hpp>
 
 namespace sardine
@@ -15,38 +15,41 @@ namespace sardine
 namespace detail
 {
 
-    result<url> url_from_bytes( span_cb bytes, bool allow_local = false );
+    result<url> url_from_bytes( span_cb bytes );
 
-    /// Returns bytes from url. Type info for special regions and bytes convertion.
-    result<container_b> bytes_from_url( const url_view& u, emu::dlpack::device_type_t requested_dt);
+    // /// Returns bytes from url. Type info for special regions and bytes convertion.
+    // result<container_b> bytes_from_url( const url_view& u, device_type_t requested_dt);
 
     template<typename T>
-    auto from_url( const url_view& u ) -> result<typename mapper<T>::view_type> {
-        constexpr auto requested_dt = emu::location_type_of<T>::device_type;
+    auto from_url( const url_view& u ) -> result<T> {
+        using type = emu::rm_cvref<T>;
 
-        auto [view, capsule] = EMU_UNWRAP( detail::bytes_from_url( u, requested_dt ) ).as_pair();
+        constexpr auto requested_dt = emu::location_type_of<type>::device_type;
 
-        auto mapping = EMU_UNWRAP(make_mapping_descriptor(u.params()));
+        auto pkg = EMU_UNWRAP( package::url_to_memory_package(u, requested_dt) );
 
-        // TODO: retrieve the capsule from bytes_from_url.
-        return sardine::mapper_from_mapping_descriptor<T>(mapping, std::move(capsule))
-            .map([&](auto mapper){
-                return wrap_ref(mapper.convert(view));
+        return sardine::mapper_from_mapping< type >(pkg->mapping())
+            .and_then([pkg = std::move(pkg)](auto mapper) -> result<T> {
+                auto bytes = pkg->bytes();
+                return std::move(mapper).convert(emu::container(bytes, emu::capsule(std::move(pkg))));
             });
     }
 
     template<typename T>
-    auto url_of(T&& value, bool allow_local) -> result<url> {
+    auto url_of(T&& value) -> result<url> {
+        using type = emu::rm_cvref<T>;
 
-        auto bytes = sardine::as_bytes(value);
+        using mapper_t = sardine::type_mapper< type >;
 
-        auto url = EMU_UNWRAP(detail::url_from_bytes( bytes, allow_local ));
+        auto bytes = mapper_t::as_bytes(value);
+
+        auto url = EMU_UNWRAP(detail::url_from_bytes( bytes ));
 
         //TODO: is it safe to maybe move value without invalidating bytes ?
-        auto descriptor = sardine::mapper_from(value).mapping_descriptor();
+        auto mapping = mapper_t::from(value).mapping();
 
         // managed_tensor_versioned will be deleted immediately after the call of update_url.
-        update_url(url, descriptor);
+        update_url(url, mapping);
 
         return url;
     }
@@ -56,6 +59,7 @@ namespace detail
     template<typename T>
     auto from_url( const url_view& u ) {
         if constexpr ( cpts::from_url_aware<T> )
+            //TODO: be sure that it returns a result
             return T::from_url(u);
         else
             return detail::from_url<T>(u);
@@ -63,21 +67,26 @@ namespace detail
 
 
     template<typename T>
-    auto from_url_throw( const url_view& u ) {
-        return EMU_UNWRAP_RES_OR_THROW(from_url<T>(u));
+    auto from_url_or_throw( const url_view& u ) -> decltype(auto) {
+        decltype(auto) res = EMU_UNWRAP_RES_OR_THROW(from_url<T>(u));
+
+        if constexpr (emu::cpts::specialization_of<decltype(res), std::reference_wrapper>)
+            return res.get();
+        else
+            return res;
     }
 
     template<typename T>
-    result<url> url_of(T&& value, bool allow_local = false) {
+    result<url> url_of(T&& value) {
         if constexpr ( cpts::url_of_aware< emu::rm_cvref<T> > )
             return value.url_of();
         else
-            return detail::url_of(EMU_FWD(value), allow_local);
+            return detail::url_of(EMU_FWD(value));
     }
 
     template<typename T>
-    url url_or_throw(T&& value, bool allow_local = false) {
-        return EMU_UNWRAP_RES_OR_THROW(url_of(EMU_FWD(value), allow_local));
+    url url_of_or_throw(T&& value) {
+        return EMU_UNWRAP_RES_OR_THROW(url_of(EMU_FWD(value)));
     }
 
 } // namespace sardine

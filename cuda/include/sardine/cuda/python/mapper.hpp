@@ -45,7 +45,7 @@ namespace sardine
         using base_t::fake_array;
         using base_t::capsule;
 
-        static result< mapper > from_mapping_descriptor(const interface::mapping_descriptor& f, emu::capsule capsule) {
+        static result< mapper > from_mapping_descriptor(const interface::mapping& f, emu::capsule capsule) {
             //TODO: add a lot of checks!
             auto extents = f.extents();
 
@@ -155,7 +155,7 @@ namespace sardine
         }
 
 
-        using base_t::mapping_descriptor;
+        using base_t::mapping;
 
         mapper submdspan_mapper(py::handle args) const
         {

@@ -3,16 +3,16 @@
 #include <sardine/concepts.hpp>
 #include <sardine/mapper/base.hpp>
 
-namespace sardine::buffer
+namespace sardine::mapper
 {
 
     /**
-     * mapper_base is a proxy to interact easily with mapper. It provides a common interface to select a sub region of a buffer.
+     * A proxy interacts easily with mapper. It provides a common interface to select a sub region of a buffer.
      *
      * It requires some CRTP boilerplate to work properly.
      *
-     * For instance, Using a class that inherits from mapper_base<span<int>, Derived> will provide the following methods:
-     * - close_lead_dim() // The type returned will be another specialization of Derived but will now inherit from mapper_base<int, Derived>.
+     * For instance, Using a class that inherits from proxy<span<int>, Derived> will provide the following methods:
+     * - close_lead_dim() // The type returned will be another specialization of Derived but will now inherit from proxy<int, Derived>.
      * - subspan(std::size_t new_offset, std::size_t new_size = std::dynamic_extent)
      *
      */
@@ -24,38 +24,38 @@ namespace sardine::buffer
      * @tparam Derived
      */
     template <typename T, typename Derived>
-    struct mapper_base : sardine::mapper<T>
+    struct proxy : sardine::type_mapper<T>
     {
-        using mapper_t = sardine::mapper<T>;
+        using mapper_t = sardine::type_mapper<T>;
 
-        mapper_base(const mapper_t & a) : mapper_t(a) {}
-        mapper_base(const mapper_base &) = default;
+        proxy(const mapper_t & a) : mapper_t(a) {}
+        proxy(const proxy &) = default;
 
-        sardine::mapper<T>       & mapper()       { return *this; }
-        sardine::mapper<T> const & mapper() const { return *this; }
+        sardine::type_mapper<T>       & mapper()       { return *this; }
+        sardine::type_mapper<T> const & mapper() const { return *this; }
 
     private:
         const Derived& self() const { return *static_cast<const Derived *>(this); }
     };
 
     template <mapper_cpts::contiguous V, typename Derived>
-    struct mapper_base< V, Derived > : sardine::mapper< V >
+    struct proxy< V, Derived > : sardine::type_mapper< V >
     {
-        using mapper_t = sardine::mapper< V >;
+        using mapper_t = sardine::type_mapper< V >;
 
         using element_type = typename mapper_t::element_type;
 
-        mapper_base(const mapper_t & a) : mapper_t(a) {}
-        mapper_base(const mapper_base &) = default;
+        proxy(const mapper_t & a) : mapper_t(a) {}
+        proxy(const proxy &) = default;
 
         mapper_t       & mapper()       { return *this; }
         mapper_t const & mapper() const { return *this; }
 
         auto close_lead_dim() const
         {
-            using new_mapper_t = sardine::mapper<element_type>;
+            using new_mapper_t = sardine::type_mapper<element_type>;
 
-            // using new_type = mapper_base<element_type, Derived>;
+            // using new_type = proxy<element_type, Derived>;
             return self().clone_with_new_mapper(new_mapper_t(this->offset()));
         }
 
@@ -72,14 +72,14 @@ namespace sardine::buffer
     };
 
     template <mapper_cpts::mapped V, typename Derived>
-    struct mapper_base< V, Derived > : sardine::mapper< V >
+    struct proxy< V, Derived > : sardine::type_mapper< V >
     {
-        using mapper_t = sardine::mapper< V >;
+        using mapper_t = sardine::type_mapper< V >;
 
         using element_type = typename V::element_type;
 
-        mapper_base(const mapper_t & a) : mapper_t(a) {}
-        mapper_base(const mapper_base &) = default;
+        proxy(const mapper_t & a) : mapper_t(a) {}
+        proxy(const proxy &) = default;
 
         mapper_t       & mapper()       { return *this; }
         mapper_t const & mapper() const { return *this; }
@@ -98,4 +98,4 @@ namespace sardine::buffer
         const Derived &self() const { return *static_cast<const Derived *>(this); }
     };
 
-} // namespace sardine::buffer
+} // namespace sardine::mapper

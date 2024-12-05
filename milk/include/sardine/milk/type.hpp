@@ -39,8 +39,6 @@ namespace sardine::milk
 
     using fps_int_type_t = int;
 
-
-
     // using sardine::create_only;
     // using sardine::open_only;
     // using sardine::open_or_create;

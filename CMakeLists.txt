@@ -9,7 +9,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Only when building the python module
 if(SKBUILD)
-    set(CONAN_INSTALL_ARGS "--build=missing;--options=baldr/*:python_module=True;")
+    set(CONAN_INSTALL_ARGS "--build=missing;--options=sardine/*:python_module=True;")
     if (CONAN_ARGS)
         set(CONAN_INSTALL_ARGS "${CONAN_INSTALL_ARGS};${CONAN_ARGS}")
     endif()
@@ -21,71 +21,69 @@ endif()
 # sardine compiles as shared to avoid singleton duplication.
 add_library(sardine SHARED
     src/lib/url.cpp
-    src/lib/type/json.cpp
     src/lib/cache.cpp
     src/lib/type/url.cpp
     src/lib/error.cpp
     src/lib/sink.cpp
-    src/lib/region_register.cpp
-    src/lib/region/local.cpp
+    src/lib/mapping.cpp
     src/lib/region/host.cpp
     src/lib/region/host/manager.cpp
+    src/lib/region/host/package.cpp
     src/lib/region/managed.cpp
     src/lib/region/managed/manager.cpp
     src/lib/buffer/ring.cpp
+    src/lib/region_register.cpp
     src/lib/memory_converter.cpp
+    src/lib/package/registry.cpp
     src/lib/utility/sync/barrier.cpp
     src/lib/utility/sync/spin_lock.cpp
 )
 
 target_sources(sardine PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
-    include/sardine/python/dtype.hpp
-    include/sardine/python/url_helper.hpp
-    include/sardine/python/managed_helper.hpp
-    include/sardine/python/mapper.hpp
-    include/sardine/python/cast/url.hpp
-    include/sardine/python/cast/json.hpp
-    include/sardine/context.hpp
-    include/sardine/fwd.hpp
-    include/sardine/type.hpp
-    include/sardine/buffer.hpp
-    include/sardine/concepts.hpp
-    include/sardine/utility.hpp
-    include/sardine/mapper.hpp
-    include/sardine/mapping_descriptor/interface.hpp
-    include/sardine/mapping_descriptor/base.hpp
-    include/sardine/buffer/base.hpp
-    include/sardine/buffer/impl.hpp
-    include/sardine/buffer/ring.hpp
-    include/sardine/buffer/interface.hpp
-    include/sardine/buffer/utility.hpp
-    include/sardine/load.hpp
-    include/sardine/url.hpp
-    include/sardine/error.hpp
-    include/sardine/config.hpp
-    include/sardine/mapping_descriptor.hpp
-    include/sardine/region_register.hpp
-    include/sardine/logger.hpp
-    include/sardine/cache.hpp
     include/sardine/sardine.hpp
+    include/sardine/type.hpp
+    include/sardine/fwd.hpp
     include/sardine/type/url.hpp
     include/sardine/type/json.hpp
-    include/sardine/sink.hpp
-    include/sardine/json.hpp
-    include/sardine/memory_converter.hpp
-    include/sardine/mapper/mapper_base.hpp
-    include/sardine/mapper/base.hpp
+    include/sardine/concepts.hpp
+    include/sardine/url.hpp
+    include/sardine/error.hpp
+    include/sardine/utility.hpp
+    include/sardine/region/host.hpp
     include/sardine/region/host/manager.hpp
     include/sardine/region/host/utility.hpp
     include/sardine/region/managed.hpp
-    include/sardine/region/managed/utility.hpp
     include/sardine/region/managed/manager.hpp
-    include/sardine/region/local.hpp
-    include/sardine/region/embedded.hpp
-    include/sardine/region/host.hpp
-    include/sardine/utility/sync/sync.hpp
+    include/sardine/region/managed/utility.hpp
+    include/sardine/context.hpp
+    include/sardine/buffer.hpp
+    include/sardine/python/cast/url.hpp
+    include/sardine/python/cast/json.hpp
+    include/sardine/python/mapper.hpp
+    include/sardine/python/url_helper.hpp
+    include/sardine/python/managed_helper.hpp
+    include/sardine/python/dtype.hpp
+    include/sardine/python/sardine_helper.hpp
+    include/sardine/memory_converter.hpp
+    include/sardine/cache.hpp
+    include/sardine/json.hpp
+    include/sardine/mapper/base.hpp
+    include/sardine/mapper/proxy.hpp
+    include/sardine/mapper.hpp
+    include/sardine/config.hpp
+    include/sardine/logger.hpp
+    include/sardine/region_register.hpp
+    include/sardine/sink.hpp
     include/sardine/utility/sync/spin_lock.hpp
+    include/sardine/utility/sync/sync.hpp
     include/sardine/utility/sync/barrier.hpp
+    include/sardine/buffer/base.hpp
+    include/sardine/buffer/ring.hpp
+    include/sardine/buffer/interface.hpp
+    include/sardine/buffer/utility.hpp
+    include/sardine/mapping.hpp
+    include/sardine/package/interface.hpp
+    include/sardine/package/registry.hpp
 )
 
 target_compile_features(sardine PUBLIC cxx_std_20)

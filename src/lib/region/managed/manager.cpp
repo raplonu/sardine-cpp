@@ -13,35 +13,37 @@ namespace sardine::region::managed
         return obj;
     }
 
-    managed_t manager::open(std::string name) {
-        return managed_t{&find_or_emplace(static_cast<base&>(*this), name, [name] {
-            return shared_memory(open_only, name.c_str());
-        })->second};
+    shared_memory& manager::open(std::string name) {
+        return find_or_emplace(static_cast<base&>(*this), name, [name] {
+            return shared_memory(bi::open_only, name.c_str());
+        })->second;
     }
 
-    managed_t manager::create(std::string name, size_t file_size) {
-        return managed_t{&emplace_or_throw(static_cast<base&>(*this), name, [name, file_size] {
-            return shared_memory(create_only, name.c_str(), file_size);
-        })->second};
+    shared_memory& manager::create(std::string name, size_t file_size) {
+        return emplace_or_throw(static_cast<base&>(*this), name, [name, file_size] {
+            return shared_memory(bi::create_only, name.c_str(), file_size);
+        })->second;
     }
 
-    managed_t manager::open_or_create(std::string name, size_t file_size) {
-        return managed_t{&find_or_emplace(static_cast<base&>(*this), name, [name, file_size] {
-            return shared_memory(sardine::open_or_create, name.c_str(), file_size);
-        })->second};
+    shared_memory& manager::open_or_create(std::string name, size_t file_size) {
+        return find_or_emplace(static_cast<base&>(*this), name, [name, file_size] {
+            return shared_memory(bi::open_or_create, name.c_str(), file_size);
+        })->second;
     }
 
-    managed_t manager::at(cstring_view name) {
-        if (auto it = base::find(name); it != base::end())
-            return managed_t{&it->second};
-        else
-            throw std::out_of_range(fmt::format("No shared memory with name '{}'", name));
+    shared_memory& manager::at(cstring_view name) {
+        auto it = base::find(name);
+
+        EMU_TRUE_OR_THROW_LOG(it != base::end(), errc::managed_unknown_region,
+            "No region named {} exists.", name);
+
+        return it->second;
     }
 
-    optional<shm_handle> manager::find_handle(const std::byte* ptr) {
+    optional<shm_handle> manager::find_handle(const byte* ptr) {
         for (auto& [name, shm] : *this) {
             if (shm.belongs_to_segment(ptr))
-                return shm_handle{emu::cstring_view(name), {&shm}, shm.get_handle_from_address(ptr)};
+                return shm_handle{cstring_view(name), &shm, shm.get_handle_from_address(ptr)};
         }
         return nullopt;
     }

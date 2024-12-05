@@ -19,7 +19,7 @@ namespace
 
         ASSERT_TRUE(maybe_url) << "Could not create url: " << maybe_url.error().message();
 
-        auto maybe_scalar2 = sardine::from_url<int>(*maybe_url);
+        auto maybe_scalar2 = sardine::from_url<int&>(*maybe_url);
 
         ASSERT_TRUE(maybe_scalar2) << "Could not open url: " << maybe_scalar2.error().message() << " url: " << maybe_url.value();
 

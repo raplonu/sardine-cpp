@@ -22,7 +22,7 @@ namespace sardine
         m.def("numpy_ndarray_from_url", [](url url) -> np_ndarray {
             auto view = EMU_UNWRAP_RES_OR_THROW(detail::bytes_from_url(url, emu::dlpack::device_type_t::kDLCPU));
 
-            auto mapping = EMU_UNWRAP_RES_OR_THROW(make_mapping_descriptor(url.params()));
+            auto mapping = EMU_UNWRAP_RES_OR_THROW(make_mapping(url.params()));
 
             auto map = EMU_UNWRAP_RES_OR_THROW(mapper< np_ndarray >::from_mapping_descriptor(mapping, emu::capsule()));
 

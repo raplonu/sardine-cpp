@@ -1,0 +1,17 @@
+
+configure:
+    @echo "Configuring..."
+    conan install . -b missing
+    cmake --preset=conan-release
+
+build:
+    @echo "Building..."
+    cmake --build --preset=conan-release
+
+run:
+    @echo "Running..."
+    ./build/Release/cpp-hello-world
+
+clean:
+    @echo "Cleaning..."
+    rm -rf build CMakeUserPresets.json

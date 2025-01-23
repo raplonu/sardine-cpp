@@ -4,7 +4,7 @@ from conan.tools.files import copy
 
 class sardineConan(ConanFile):
     name = 'sardine'
-    version = '1.0.0'
+    version = '0.1.1'
     license = ''
 
     settings = 'os', 'compiler', 'build_type', 'arch'
@@ -22,7 +22,7 @@ class sardineConan(ConanFile):
     def requirements(self):
 
         self.requires('emu/1.0.0', transitive_headers=True, transitive_libs=True, options={"python": self.options.python_module})
-        # self.requires('boost/1.84.0', transitive_headers=True)
+        self.requires('boost/1.86.0', transitive_headers=True, override=True)
         # self.requires('fmt/11.0.0', transitive_headers=True)
 
         self.test_requires('gtest/1.13.0')

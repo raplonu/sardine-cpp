@@ -1,9 +1,9 @@
-# SARDINE
+# Sardine
 
 Smells like fish, tastes like chicken.
 
-## Installation
+## Introduction
 
-```bash
-conan create .
-```
+Sardine is a C++ and python communication library that aims to provide a simple and easy-to-use interface for communication between different processes.
+
+## Installation

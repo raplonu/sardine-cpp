@@ -47,6 +47,9 @@ test build_type="release":
 cpp-test build_type="release":
     ctest --preset conan-{{build_type}}
 
+package:
+    cibuildwheel --platform linux --output-dir wheelhouse
+
 # Register sardine as editable in conan
 @register:
     conan editable add .

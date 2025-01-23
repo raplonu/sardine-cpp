@@ -1,6 +1,6 @@
 [project]
 name = "cosmic-sardine"
-version = "0.1.0"
+version = "0.1.1"
 description = "Shared memory for Sardine"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,7 +18,7 @@ classifiers = [
     "Operating System :: POSIX :: Linux"
 ]
 dependencies = [
-    "numpy>=2.2.1",
+    "numpy>=2.2.2",
 ]
 
 [project.optional-dependencies]
@@ -33,10 +33,10 @@ cosmic-sardine-cuda = { workspace = true }
 cosmic-sardine-milk = { workspace = true }
 
 [tool.uv.workspace]
-members = ["cuda", "milk", "project_name"]
+members = ["cuda", "milk", "project_name", "example/python-hello-world/python-hello-world"]
 
 [build-system]
-requires = ["scikit-build-core >=0.10.3", "pybind11 >= 2.13.1", "conan >= 2.8.0", "cmake >= 3.28"]
+requires = ["scikit-build-core >=0.10.3", "pybind11 >= 2.13.6", "conan >= 2.8.0", "cmake >= 3.28"]
 build-backend = "scikit_build_core.build"
 
 [tool.scikit-build]
@@ -61,6 +61,10 @@ CMAKE_PROJECT_TOP_LEVEL_INCLUDES = "cmake/conan_provider.cmake"
 # Necessary to see build output from the actual compilation
 build-verbosity = 1
 before-build = "bash install.sh && conan list \"*\""
+
+build-frontend = "build[uv]"
+manylinux-x86_64-image = "manylinux_2_28"
+skip = "pp310-manylinux_x86_64"
 
 # # Run pytest to ensure that the package was correctly built
 # test-command = "pytest {project}/tests"

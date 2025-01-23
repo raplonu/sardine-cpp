@@ -37,15 +37,23 @@ namespace registry
 
         {
             auto& buffer_registry_instance = registry::buffer_registry_instance();
+#ifdef __cpp_lib_generic_unordered_lookup
             auto it = buffer_registry_instance.find(scheme);
+#else
+            auto it = buffer_registry_instance.find(string(scheme));
+#endif
             if (it != buffer_registry_instance.end())
                 return it->second(u, requested_dt);
         }
         {
             // memory packages can be used as buffer packages.
             auto& memory_registry_instance = registry::memory_registry_instance();
+#ifdef __cpp_lib_generic_unordered_lookup
             auto it = memory_registry_instance.find(scheme);
-            if (it != memory_registry_instance.end())
+#else
+            auto it = memory_registry_instance.find(string(scheme));
+#endif
+     if (it != memory_registry_instance.end())
                 return it->second(u, requested_dt).map(s_buffer_cast);
         }
 
@@ -57,7 +65,11 @@ namespace registry
         string_view scheme = u.scheme();
 
         auto& memory_registry_instance = registry::memory_registry_instance();
+#ifdef __cpp_lib_generic_unordered_lookup
         auto it = memory_registry_instance.find(scheme);
+#else
+        auto it = memory_registry_instance.find(string(scheme));
+#endif
         if (it != memory_registry_instance.end())
             return it->second(u, requested_dt);
 

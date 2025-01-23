@@ -32,7 +32,12 @@ namespace sardine::region::managed
     }
 
     shared_memory& manager::at(cstring_view name) {
+// gcc 10 does not support generic unordered lookup, so we need to cast to string
+#ifdef __cpp_lib_generic_unordered_lookup
         auto it = base::find(name);
+#else
+        auto it = base::find(std::string(name));
+#endif
 
         EMU_TRUE_OR_THROW_LOG(it != base::end(), errc::managed_unknown_region,
             "No region named {} exists.", name);

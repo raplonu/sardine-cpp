@@ -12,18 +12,35 @@ namespace sardine::sync
     // using unique_locks = region::managed::unique_ptr<lock_state[]>;
     // using lock_iterator = lock_vector::iterator;
 
+    /**
+     * @brief A simple config struct to create a waiter.
+     *
+     */
     struct WaiterConfig
     {
+        /// If the waiter should sleep when waiting.
         bool sleep = false;
+        /// The offset of the lock in the barrier.
         std::ptrdiff_t offset = -1;
     };
 
+    /**
+     * @brief A simple config struct to create a notifier.
+     *
+     */
     struct NotifierConfig : WaiterConfig
     {
+        /// If the notifier should wait for the barrier to be released.
         bool and_wait = false;
     };
 
 
+    /**
+     * @brief A simple barrier implementation.
+     *
+     * This barrier is a simple implementation of a barrier that can be used to synchronize threads or processes.
+     *
+     */
     struct Barrier
     {
         region::managed::allocator<lock_state> alloc; size_t nb_waiters;
@@ -32,6 +49,13 @@ namespace sardine::sync
         boost::ipc_atomic<bool> sleeping_state = true;
         bool sleep = false;
 
+        /**
+         * @brief Construct a new Barrier object
+         *
+         * @param waiters list of waiters configuration
+         * @param notifiers list of notifiers configuration
+         * @param alloc the allocator to use
+         */
         Barrier(std::span<WaiterConfig> waiters, std::span<NotifierConfig> notifiers, region::managed::allocator<lock_state> alloc)
             : alloc(alloc), nb_waiters(waiters.size())
             , count(notifiers.size()), notifier_nb(notifiers.size())
@@ -59,17 +83,33 @@ namespace sardine::sync
             }
         }
 
+        /**
+         * @brief Move construct a new Barrier object
+         *
+         * @param other the barrier to move
+         */
         Barrier(Barrier&& other)
             : alloc(other.alloc), nb_waiters(other.nb_waiters)
             , locks(std::exchange(other.locks, nullptr)), count(other.count.load()), notifier_nb(other.notifier_nb.load())
             , sleeping_state(other.sleeping_state.load()), sleep(other.sleep)
         {}
 
+        /**
+         * @brief Destroy the Barrier object
+         *
+         */
         ~Barrier() {
             if (locks)
                 alloc.deallocate(locks, nb_waiters);
         }
 
+        /**
+         * @brief Release the barrier.
+         *
+         * This function releases the barrier and wakes up all the waiters.
+         *
+         * @return true if the barrier was released, false otherwise
+         */
         bool release() {
             if (count.sub(1, boost::memory_order_release) == 0) {
                 // first, unlock all the locks
@@ -100,6 +140,12 @@ namespace sardine::sync
         }
     };
 
+    /**
+     * @brief A simple waiter implementation.
+     *
+     * This waiter is a simple implementation of a waiter that can be used to synchronize threads or processes.
+     *
+     */
     struct Waiter
     {
         Barrier* barrier;
@@ -107,6 +153,13 @@ namespace sardine::sync
         lock_state* state = nullptr;
         bool sleep = false;
 
+        /**
+         * @brief Construct a new Waiter object
+         *
+         * @param barrier the barrier to wait on
+         * @param state the state of the lock
+         * @param sleep if the waiter should sleep
+         */
         Waiter(Barrier* barrier, lock_state* state, bool sleep)
             : barrier(barrier)
             , state(state)
@@ -114,15 +167,31 @@ namespace sardine::sync
         {}
 
 
+        /**
+         * @brief Construct a new Waiter object
+         *
+         * @param barrier the barrier to wait on
+         * @param config the configuration of the waiter
+         */
         Waiter(Barrier* barrier, const WaiterConfig& config)
             : Waiter(barrier, get_state(barrier, config), config.sleep)
         {}
 
+        /**
+         * @brief Try to acquire the lock.
+         *
+         * @return true if the lock was acquired
+         * @return false if the lock was not acquired
+         */
         bool try_acquire()
         {
             return state->exchange(LockState::Locked, boost::memory_order_acquire) != LockState::Locked;
         }
 
+        /**
+         * @brief Acquire the lock.
+         *
+         */
         void acquire()
         {
             if (not try_acquire()) {
@@ -169,7 +238,7 @@ namespace sardine::sync
     };
 
 
-    struct Notifier : private Waiter
+    struct Notifier : Waiter
     {
 
         Notifier(Waiter&& w)
@@ -211,6 +280,13 @@ namespace sardine::sync
 
     };
 
+    // void tag_invoke( const value_from_tag&, json::value& json, const Waiter& w);
+
+    // result_for<Waiter, json::value>::type tag_invoke( const try_value_to_tag< Waiter >&, const json::value& json);
+
+    // void tag_invoke( const value_from_tag&, json::value& json, const Notifier& n);
+
+    // result_for<Notifier, json::value>::type tag_invoke( const try_value_to_tag< Notifier >&, const json::value& json);
 
 } // namespace sardine::sync
 

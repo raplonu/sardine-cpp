@@ -17,19 +17,21 @@ namespace sardine
 
     template<typename T>
     auto mapper_from(T && value) -> type_mapper< emu::rm_ref<T> > {
+        //TODO: cannot work if type mapper is not default.
         return type_mapper< emu::rm_ref<T> >::from(EMU_FWD(value));
     }
 
     template<typename T>
     auto as_bytes(T && value) {
+        //TODO: also need to be fixed.
         return type_mapper< emu::rm_ref<T> >::as_bytes(EMU_FWD(value));
     }
 
     template<typename T>
     void update_url(url& u, const type_mapper<T>& mapper) {
-        auto descriptor = mapper.mapping();
+        auto m = mapper.mapping();
 
-        update_url(u, descriptor);
+        update_url(u, m);
     }
 
 } // namespace sardine

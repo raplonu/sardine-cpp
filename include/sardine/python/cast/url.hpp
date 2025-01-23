@@ -16,31 +16,16 @@ namespace sardine::cast::url
         return py::module_::import("urllib").attr("parse");
     }
 
-    inline py::handle to_handle(sardine::url_view u) {
-        auto buff = u.buffer();
-        return py::str(buff.data(), buff.size()).inc_ref();
-    }
+    // inline py::handle to_handle(sardine::url_view u) {
+    //     auto buff = u.buffer();
+    //     return py::str(buff.data(), buff.size()).inc_ref();
+    // }
 
-    inline emu::optional<sardine::url> from_handle(py::handle h) {
-        if (not h.is_none()) {
-            py::str s;
+    inline py::handle select_handle(py::handle h) {
+        if (py::isinstance(h, parse_module().attr("ParseResult")) )
+            return h.attr("geturl")();
 
-            if      (py::isinstance<py::str>(h))
-                s = py::str(h);
-            else if (py::isinstance(h, parse_module().attr("ParseResult")) )
-                s = py::str(h.attr("geturl")());
-            else
-                return emu::nullopt;
-
-            return sardine::url(s.cast<std::string_view>());
-
-            // auto result = boost::urls::parse_uri(static_cast<std::string>(s).c_str());
-
-            // if (result.has_value()) {
-                // return sardine::url(result.value());
-            // }
-        }
-        return emu::nullopt;
+        return h;
     }
 
 } // namespace sardine::cast::url
@@ -50,43 +35,151 @@ PYBIND11_NAMESPACE_BEGIN(PYBIND11_NAMESPACE)
 namespace detail
 {
 
-    template<>
-    struct type_caster< sardine::url >
-    {
-        PYBIND11_TYPE_CASTER(sardine::url, const_name("url"));
+    template <typename URLType, bool IsView = false>
+    struct url_caster {
+        using CharT = char;
+
+        // Simplify life by being able to assume standard char sizes (the standard only guarantees
+        // minimums, but Python requires exact sizes)
+        static_assert(!std::is_same<CharT, char>::value || sizeof(CharT) == 1,
+                    "Unsupported char size != 1");
+    #if defined(PYBIND11_HAS_U8STRING)
+        static_assert(!std::is_same<CharT, char8_t>::value || sizeof(CharT) == 1,
+                    "Unsupported char8_t size != 1");
+    #endif
+        static_assert(!std::is_same<CharT, char16_t>::value || sizeof(CharT) == 2,
+                    "Unsupported char16_t size != 2");
+        static_assert(!std::is_same<CharT, char32_t>::value || sizeof(CharT) == 4,
+                    "Unsupported char32_t size != 4");
+        // wchar_t can be either 16 bits (Windows) or 32 (everywhere else)
+        static_assert(!std::is_same<CharT, wchar_t>::value || sizeof(CharT) == 2 || sizeof(CharT) == 4,
+                    "Unsupported wchar_t size != 2/4");
+        static constexpr size_t UTF_N = 8 * sizeof(CharT);
 
         bool load(handle src, bool) {
-            if (auto maybe_url = sardine::cast::url::from_handle(src); maybe_url) {
-                value = std::move(*maybe_url);
-                return true;
-            } else
+            handle load_src = sardine::cast::url::select_handle(src);
+            if (!src) {
                 return false;
+            }
+            if (!PyUnicode_Check(load_src.ptr())) {
+                return load_raw(load_src);
+            }
+
+            // For UTF-8 we avoid the need for a temporary `bytes` object by using
+            // `PyUnicode_AsUTF8AndSize`.
+            if (UTF_N == 8) {
+                Py_ssize_t size = -1;
+                const auto *buffer
+                    = reinterpret_cast<const CharT *>(PyUnicode_AsUTF8AndSize(load_src.ptr(), &size));
+                if (!buffer) {
+                    PyErr_Clear();
+                    return false;
+                }
+                value = URLType(std::string_view(buffer, static_cast<size_t>(size)));
+                return true;
+            }
+
+            auto utfNbytes
+                = reinterpret_steal<object>(PyUnicode_AsEncodedString(load_src.ptr(),
+                                                                    UTF_N == 8    ? "utf-8"
+                                                                    : UTF_N == 16 ? "utf-16"
+                                                                                    : "utf-32",
+                                                                    nullptr));
+            if (!utfNbytes) {
+                PyErr_Clear();
+                return false;
+            }
+
+            const auto *buffer
+                = reinterpret_cast<const CharT *>(PYBIND11_BYTES_AS_STRING(utfNbytes.ptr()));
+            size_t length = (size_t) PYBIND11_BYTES_SIZE(utfNbytes.ptr()) / sizeof(CharT);
+            // Skip BOM for UTF-16/32
+            if (UTF_N > 8) {
+                buffer++;
+                length--;
+            }
+            value = URLType(std::string_view(buffer, length));
+
+            // If we're loading a string_view we need to keep the encoded Python object alive:
+            if constexpr (IsView) {
+                loader_life_support::add_patient(utfNbytes);
+            }
+
+            return true;
         }
 
-        static handle cast(sardine::url value, return_value_policy /* policy */, handle /* parent */) {
-            return sardine::cast::url::to_handle(value);
+        static handle
+        cast(const URLType &src, return_value_policy /* policy */, handle /* parent */) {
+            const char *buffer = reinterpret_cast<const char *>(src.data());
+            auto nbytes = ssize_t(src.size() * sizeof(CharT));
+            handle s = decode_utfN(buffer, nbytes);
+            if (!s) {
+                throw error_already_set();
+            }
+            return s;
+        }
+
+        PYBIND11_TYPE_CASTER(URLType, const_name(PYBIND11_STRING_NAME));
+
+    private:
+        static handle decode_utfN(const char *buffer, ssize_t nbytes) {
+    #if !defined(PYPY_VERSION)
+            return UTF_N == 8    ? PyUnicode_DecodeUTF8(buffer, nbytes, nullptr)
+                : UTF_N == 16 ? PyUnicode_DecodeUTF16(buffer, nbytes, nullptr, nullptr)
+                                : PyUnicode_DecodeUTF32(buffer, nbytes, nullptr, nullptr);
+    #else
+            // PyPy segfaults when on PyUnicode_DecodeUTF16 (and possibly on PyUnicode_DecodeUTF32 as
+            // well), so bypass the whole thing by just passing the encoding as a string value, which
+            // works properly:
+            return PyUnicode_Decode(buffer,
+                                    nbytes,
+                                    UTF_N == 8    ? "utf-8"
+                                    : UTF_N == 16 ? "utf-16"
+                                                : "utf-32",
+                                    nullptr);
+    #endif
+        }
+
+        // When loading into a std::string or char*, accept a bytes/bytearray object as-is (i.e.
+        // without any encoding/decoding attempt).  For other C++ char sizes this is a no-op.
+        // which supports loading a unicode from a str, doesn't take this path.
+        template <typename C = CharT>
+        bool load_raw(enable_if_t<std::is_same<C, char>::value, handle> src) {
+            if (PYBIND11_BYTES_CHECK(src.ptr())) {
+                // We were passed raw bytes; accept it into a std::string or char*
+                // without any encoding attempt.
+                const char *bytes = PYBIND11_BYTES_AS_STRING(src.ptr());
+                if (!bytes) {
+                    pybind11_fail("Unexpected PYBIND11_BYTES_AS_STRING() failure.");
+                }
+                value = URLType(std::string_view(bytes, (size_t) PYBIND11_BYTES_SIZE(src.ptr())));
+                return true;
+            }
+            if (PyByteArray_Check(src.ptr())) {
+                // We were passed a bytearray; accept it into a std::string or char*
+                // without any encoding attempt.
+                const char *bytearray = PyByteArray_AsString(src.ptr());
+                if (!bytearray) {
+                    pybind11_fail("Unexpected PyByteArray_AsString() failure.");
+                }
+                value = URLType(std::string_view(bytearray, (size_t) PyByteArray_Size(src.ptr())));
+                return true;
+            }
+
+            return false;
+        }
+
+        template <typename C = CharT>
+        bool load_raw(enable_if_t<!std::is_same<C, char>::value, handle>) {
+            return false;
         }
     };
 
     template<>
-    struct type_caster< sardine::url_view >
-    {
-        PYBIND11_TYPE_CASTER(sardine::url_view, const_name("url_view"));
+    struct type_caster< sardine::url > : url_caster<sardine::url, /* IsVIew = */ false> {};
 
-        bool load(handle src, bool) {
-            // return sardine::cast::url::from_handle(src)
-            //     .map([&](auto new_value) -> bool {
-            //         value = std::move(new_value);
-            //         return true;
-            //     })
-            //     .value_or(false);
-            return false; // cannot convert from handle to url_view
-        }
-
-        static handle cast(sardine::url_view value, return_value_policy /* policy */, handle /* parent */) {
-            return sardine::cast::url::to_handle(value);
-        }
-    };
+    template<>
+    struct type_caster< sardine::url_view > : url_caster<sardine::url_view, /* IsVIew = */ true> {};
 
 } // namespace detail
 

@@ -2,7 +2,7 @@
 #include <sardine/utility/sync/spin_lock.hpp>
 #include <sardine/utility/sync/barrier.hpp>
 #include <sardine/cache.hpp>
-#include <sardine/python/url_helper.hpp>
+#include <sardine/python/sardine_helper.hpp>
 #include <sardine/python/managed_helper.hpp>
 
 #include <emu/pybind11/cast/span.hpp>
@@ -42,7 +42,7 @@ namespace sardine
             }, py::arg("blocking") = 0) // should be false be that provoke a segfault. No idea why
         ;
 
-        register_url(semaphore);
+        sardine_register(semaphore);
         register_managed(semaphore)
             .add_init([](create_proxy proxy, int init_value) -> semaphore_t& {
                 return proxy.create<semaphore_t>(init_value);
@@ -68,7 +68,7 @@ namespace sardine
             }, py::arg("blocking") = true)
         ;
 
-        register_url(mutex);
+        sardine_register(mutex);
         register_managed(mutex)
             .add_default();
 
@@ -90,7 +90,7 @@ namespace sardine
             .def_property_readonly("value", &SpinLock::value)
         ;
 
-        register_url(spin_lock);
+        sardine_register(spin_lock);
         register_managed(spin_lock)
             .add_init([](create_proxy proxy, LockState init_value, bool sleep) -> SpinLock {
                 return SpinLock(&proxy.create<lock_state>(init_value), sleep);
@@ -123,7 +123,7 @@ namespace sardine
             // .def("notify_all", &Barrier::notify_all)
         ;
 
-        register_url(barrier);
+        sardine_register(barrier);
         register_managed(barrier)
             .add_init([](create_proxy proxy, py::list py_waiters, py::list py_notifiers) -> Barrier& {
                 auto waiters = py::cast<std::vector<WaiterConfig>>(py_waiters);
@@ -149,7 +149,7 @@ namespace sardine
             .def("try_acquire", &Waiter::try_acquire)
         ;
 
-        register_url(waiter);
+        sardine_register(waiter);
 
         py::class_<Notifier> notifier(m, "Notifier");
 
@@ -158,7 +158,7 @@ namespace sardine
             .def("release", &Notifier::release)
         ;
 
-        register_url(notifier);
+        sardine_register(notifier);
     }
 
 

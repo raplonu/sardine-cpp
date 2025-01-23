@@ -5,20 +5,74 @@ from sardine import _sardine
 
 from .utils import URLType
 
+import numpy as np
+
 T = TypeVar('T')
+
+# A function that takes a numpy array
+def url_of_numpy_ndarray(value: Any) -> str:
+    """
+    @brief Generates a URL for a numpy ndarray.
+
+    @param value The numpy ndarray for which to generate a URL.
+    @return The generated URL for the numpy ndarray.
+    """
+    # Get the memory view of the numpy array
+    memory_view = memoryview(value)
+    mapping = _sardine.DefaultMapping(value.shape, value.strides)
+    # Generate a URL from the memory view
+    url = _sardine.url_from_bytes(memory_view)
+    return _sardine.update_url(url, mapping)
+
+def numpy_ndarray_from_url(url: str) -> Any:
+    """
+    @brief Instantiates a numpy ndarray from a URL.
+
+    @param url The URL to use for instantiation.
+    @return A numpy ndarray instance.
+    """
+    # Retreive the memory package pointed by the URL
+    pkg = _sardine.MemoryPackage(url, _sardine.DeviceType.CPU)
+    # Get the mapping from the URL
+    mapping = pkg.mapping
+    # Create a numpy array from the memory package and the mapping
+    memory_view = pkg.bytes
+
+    # Extract properties from Mapping
+    shape = tuple(mapping.extents)
+    strides = tuple(mapping.strides)
+    dtype = mapping.dtype  # Assuming dlpack_type_to_numpy already provides correct numpy dtype
+    offset = mapping.offset
+    itemsize = mapping.item_size
+
+    # Validate the buffer size
+    expected_size = np.prod(shape) * itemsize
+    if memory_view.nbytes < expected_size + offset:
+        raise ValueError("Memoryview size is smaller than expected for the given Mapping.")
+
+    # Create the numpy array
+    buffer = memory_view.obj  # Access the buffer object
+    array = np.ndarray(
+        shape=shape,
+        strides=strides,
+        dtype=dtype,
+        buffer=buffer,
+        offset=offset
+    )
+    return array
 
 # Dictionary of supported types as (module, type_name): (from_url_function, url_of_function)
 # Lambdas are used to access `_sardine` functions only when needed, to avoid accessing non compiled functions
 _supported_types = {
-    ('numpy', 'ndarray'): (_sardine.numpy_ndarray_from_url, _sardine.url_of_numpy_ndarray),
+    ('numpy', 'ndarray'): (numpy_ndarray_from_url, url_of_numpy_ndarray),
 }
 
-# try import _sardinecuda and add it to supported types
-try:
-    from sardine import _sardinecuda
-    _supported_types[('cupy', 'ndarray')] = (_sardinecuda.cupy_ndarray_from_url, _sardinecuda.url_of_cupy_ndarray)
-except ImportError:
-    pass
+# # try import _sardinecuda and add it to supported types
+# try:
+#     from sardine import _sardinecuda
+#     _supported_types[('cupy', 'ndarray')] = (_sardinecuda.cupy_ndarray_from_url, _sardinecuda.url_of_cupy_ndarray)
+# except ImportError:
+#     pass
 
 
 def _check_supported_type(type):
@@ -58,9 +112,17 @@ def from_url(requested_type : Type[T], url : URLType) -> T:
     @return An instance of the requested type.
     @throws TypeError if the requested type is not supported by the module.
     """
-    # Check if the type has a custom __from_url__ method
     if hasattr(requested_type, '__from_url__'):
         return requested_type.__from_url__(url)
+
+    # Check if the type has a custom __from_url__ method
+    if hasattr(requested_type, 'SardineMapper'):
+        requested_dt = requested_type.SardineMapper.requested_device_type
+
+        pkg = _sardine.MemoryPackage(url, requested_dt)
+        requested_type.SardineMapper.check(pkg.mapping)
+        mapper = requested_type.SardineMapper(pkg.mapping, url)
+        return mapper.from_memoryview(pkg.bytes)
 
     # Verify if the type is supported, raise otherwise
     _check_supported_type(requested_type)
@@ -71,7 +133,7 @@ def from_url(requested_type : Type[T], url : URLType) -> T:
     return from_url_fn(url)
 
 
-def url_of(value : Any, allow_local: bool = False) -> ParseResult:
+def url_of(value : Any) -> ParseResult:
     """
     @brief Generates a URL for a given value.
 
@@ -82,6 +144,12 @@ def url_of(value : Any, allow_local: bool = False) -> ParseResult:
     # Check if the value has a custom __url_of__ method
     if hasattr(value, '__url_of__'):
         return value.__url_of__()
+
+    if hasattr(value, 'SardineMapper'):
+        mapper = value.SardineMapper(value)
+        mv = mapper.as_memoryview(value)
+        url = _sardine.url_from_bytes(mv)
+        return _sardine.update_url(url, mapper.mapping)
 
     # Determine the type of the value
     requested_type = type(value)

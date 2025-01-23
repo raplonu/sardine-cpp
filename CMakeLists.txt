@@ -62,7 +62,6 @@ target_sources(sardine PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
     include/sardine/python/mapper.hpp
     include/sardine/python/url_helper.hpp
     include/sardine/python/managed_helper.hpp
-    include/sardine/python/dtype.hpp
     include/sardine/python/sardine_helper.hpp
     include/sardine/memory_converter.hpp
     include/sardine/cache.hpp
@@ -111,11 +110,17 @@ else() # When building with scikit-build
 
     pybind11_add_module(_sardine
         src/python/_sardine.cpp
+        src/python/dlpack.cpp
         src/python/context.cpp
-        src/python/managed.cpp
-        src/python/utility/sync.cpp
-        src/python/region/host.cpp
+        src/python/mapping.cpp
         src/python/buffer.cpp
+        src/python/package.cpp
+
+        src/python/managed.cpp
+
+        src/python/region/host.cpp
+
+        src/python/utility/sync.cpp
     )
 
     set_target_properties(_sardine PROPERTIES POSITION_INDEPENDENT_CODE ON)

@@ -58,10 +58,11 @@ namespace detail
 
     template<typename T>
     auto from_url( const url_view& u ) {
-        if constexpr ( cpts::from_url_aware<T> )
+        if constexpr ( cpts::from_url_aware<T> ){
+            fmt::print("calling from_url of type {}\n", typeid(T).name());
             //TODO: be sure that it returns a result
             return T::from_url(u);
-        else
+        }else
             return detail::from_url<T>(u);
     }
 
@@ -78,9 +79,10 @@ namespace detail
 
     template<typename T>
     result<url> url_of(T&& value) {
-        if constexpr ( cpts::url_of_aware< emu::rm_cvref<T> > )
+        if constexpr ( cpts::url_of_aware< emu::rm_cvref<T> > ){
+            fmt::print("calling url_of of type {}\n", typeid(value).name());
             return value.url_of();
-        else
+        }else
             return detail::url_of(EMU_FWD(value));
     }
 

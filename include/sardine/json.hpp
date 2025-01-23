@@ -38,4 +38,7 @@ namespace sardine
 
     }
 
+    using boost::json::value_from;
+    using boost::json::value_to;
+
 } // namespace sardine

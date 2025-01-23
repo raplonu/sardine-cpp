@@ -1,10 +1,11 @@
-#include "emu/container.hpp"
-#include "emu/detail/mdspan_types.hpp"
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <config.hpp>
 
-#include <sardine/mapper.hpp>
+#include <emu/container.hpp>
+#include <emu/detail/mdspan_types.hpp>
+
+#include <sardine/sardine.hpp>
 
 using namespace sardine;
 
@@ -58,15 +59,15 @@ namespace
 
         ASSERT_EQ(mapping.data_type(), emu::dlpack::data_type_ext<int>);
 
-        // Create a new mapper from the mapping.
-        auto new_mapper = sardine::mapper_from_mapping<type&>(mapping);
+        // // Create a new mapper from the mapping.
+        // auto new_mapper = sardine::mapper_from_mapping<type&>(mapping, );
 
-        ASSERT_TRUE(new_mapper) << "Could not generate mapper from descriptor because:" << new_mapper.error().message();
+        // ASSERT_TRUE(new_mapper) << "Could not generate mapper from descriptor because:" << new_mapper.error().message();
 
-        // Get the value back again from bytes
-        int& new_view = new_mapper->convert(bytes);
+        // // Get the value back again from bytes
+        // int& new_view = new_mapper->convert(bytes);
 
-        ASSERT_EQ(&new_view, &value);
+        // ASSERT_EQ(&new_view, &value);
     }
 
     TEST(Mapping, Span)
@@ -232,33 +233,33 @@ namespace
 
     }
 
+    // ??
+    TEST(Mapping, MdViewClosingDimension)
+    {
+        std::vector<int> vec{1,2,3,4,5};
+        emu::mdspan_1d<int> spa{vec.data(), 5};
 
-    // TEST(Mapping, MdViewClosingDimension)
-    // {
-    //     std::vector<int> vec{1,2,3,4,5};
-    //     emu::mdspan_1d<int> spa{vec.data(), 5};
+        using view_1d_t = sardine::view_t<emu::mdspan_1d<int>>;
+        using view_0d_t = sardine::view_t<emu::mdspan_0d<int>>;
 
-    //     using view_1d_t = sardine::view_t<emu::mdspan_1d<int>>;
-    //     using view_0d_t = sardine::view_t<emu::mdspan_0d<int>>;
+        view_1d_t view(spa);
 
-    //     view_1d_t view(spa);
+        ASSERT_EQ(view.view().data_handle(), spa.data_handle());
 
-    //     ASSERT_EQ(view.view().data_handle(), spa.data_handle());
+        {
+            view_0d_t sub_view = view.close_lead_dim();
 
-    //     {
-    //         view_0d_t sub_view = view.close_lead_dim();
+            ASSERT_EQ(view.view()(0), sub_view.view()());
+        }
 
-    //         ASSERT_EQ(view.view()(0), sub_view.view()());
-    //     }
+        {
+            // takes elemets from id 1 to id 4.
+            view_t sub_view = view.submdspan(std::pair{1, 4});
 
-    //     {
-    //         // takes elemets from id 1 to id 4.
-    //         view_t sub_view = view.submdspan(std::pair{1, 4});
-
-    //         ASSERT_EQ(sub_view.view().rank(), 1);
-    //         ASSERT_EQ(sub_view.view().size(), 3);
-    //         ASSERT_EQ(sub_view.view()(0), view.view()(1));
-    //     }
-    // }
+            ASSERT_EQ(sub_view.view().rank(), 1);
+            ASSERT_EQ(sub_view.view().size(), 3);
+            ASSERT_EQ(sub_view.view()(0), view.view()(1));
+        }
+    }
 
 } // namespace

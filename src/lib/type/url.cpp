@@ -9,7 +9,15 @@ namespace EMU_BOOST_NAMESPACE::urls
         jv = url.buffer();
     }
 
-    json::result< url > tag_invoke( json::try_value_to_tag< url >, const json::value& jv ) {
+    boost::system::result< url > tag_invoke( json::try_value_to_tag< url >, const json::value& jv ) {
+        auto* str = jv.if_string();
+
+        if (! str) return json::make_error_code( json::error::not_string );
+
+        return sardine::urls::parse_uri_reference(*str);
+    }
+
+    boost::system::result< url_view > tag_invoke( json::try_value_to_tag< url_view >, const json::value& jv ) {
         auto* str = jv.if_string();
 
         if (! str) return json::make_error_code( json::error::not_string );

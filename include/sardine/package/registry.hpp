@@ -24,7 +24,15 @@ namespace registry
 
     result<s_buffer_package> url_to_buffer_package(const sardine::url_view& u, device_type_t requested_dt);
 
+    inline s_buffer_package url_to_buffer_package_or_throw(const sardine::url_view& u, device_type_t requested_dt) {
+        return EMU_UNWRAP_RES_OR_THROW(url_to_buffer_package(u, requested_dt));
+    }
+
     result<s_memory_package> url_to_memory_package(const sardine::url_view& u, device_type_t requested_dt);
+
+    inline s_memory_package url_to_memory_package_or_throw(const sardine::url_view& u, device_type_t requested_dt) {
+        return EMU_UNWRAP_RES_OR_THROW(url_to_memory_package(u, requested_dt));
+    }
 
 } // namespace sardine::package
 

@@ -81,6 +81,64 @@ namespace sardine::ring
         }
     }
 
+    // void tag_invoke( const value_from_tag&, json::value& json, const index& idx) {
+    //     json = json::object{
+    //         {"index", idx.global_index.url_of()},
+    //         {buffer_nb_key, idx.buffer_nb},
+    //         {policy_key, fmt::to_string(idx.policy)}
+    //     };
+    // }
+
+    // result_for<index, json::value>::type tag_invoke( const try_value_to_tag< index >&, const json::value& json) {
+    //     auto obj = json.as_object();
+    //     if (not obj)
+    //         return unexpected(errc::json_not_object);
+
+    //     auto global_index = EMU_UNWRAP(box<size_t&>::open(obj->at("index")));
+
+    //     auto buffer_nb = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_parse_at<size_t>(*obj, buffer_nb_key),
+    //                                                      errc::ring_url_missing_buffer_nb);
+
+    //     auto opt_policy = urls::try_get_at(*obj, policy_key);
+    //     EMU_TRUE_OR_RETURN_UN_EC(opt_policy, errc::ring_url_missing_policy);
+    //     auto policy = parse_policy(*move(opt_policy));
+    //     EMU_TRUE_OR_RETURN_ERROR(policy);
+
+    //     return index(*global_index, *buffer_nb, *policy);
+    // }
+
+
+    sardine::url index::url_of() const {
+        sardine::url u = global_index.url_of();
+
+        auto param_ref = u.params();
+
+        param_ref.set(buffer_nb_key, fmt::to_string(buffer_nb));
+        param_ref.set(policy_key, fmt::to_string(policy));
+
+        return u;
+    }
+
+    result<index> index::open(const url_view& url) {
+        auto params = url.params();
+
+        auto buffer_nb = urls::try_parse_at<size_t>(params, buffer_nb_key);
+        EMU_TRUE_OR_RETURN_UN_EC(buffer_nb, errc::ring_url_missing_buffer_nb);
+
+        auto opt_policy = urls::try_get_at(params, policy_key);
+        EMU_TRUE_OR_RETURN_UN_EC(opt_policy, errc::ring_url_missing_policy);
+        auto policy = parse_policy(*move(opt_policy));
+        EMU_TRUE_OR_RETURN_ERROR(policy);
+
+        auto global_index = EMU_UNWRAP(box<size_t&>::open(url));
+
+        return index(std::move(global_index), *buffer_nb, *policy);
+
+        // return box<size_t&>::open(url).map([&](auto global_index) -> index {
+        //     return index(std::move(global_index), *buffer_nb, *policy);
+        // });
+    }
+
     sardine::url view_t::url_of() const {
         sardine::url url(fmt::format("{}://", url_scheme));
 

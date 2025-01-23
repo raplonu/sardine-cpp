@@ -11,10 +11,15 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Operating System :: POSIX :: Linux"
 ]
-dependencies = ["numpy>=1.26"]
+dependencies = [
+    "numpy>=2.2.1",
+]
 
 [project.optional-dependencies]
 milk = ["cosmic-sardine-milk"]
@@ -55,6 +60,7 @@ CMAKE_PROJECT_TOP_LEVEL_INCLUDES = "cmake/conan_provider.cmake"
 [tool.cibuildwheel]
 # Necessary to see build output from the actual compilation
 build-verbosity = 1
+before-build = "bash install.sh && conan list \"*\""
 
 # # Run pytest to ensure that the package was correctly built
 # test-command = "pytest {project}/tests"

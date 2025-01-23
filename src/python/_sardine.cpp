@@ -1,7 +1,6 @@
 #include <sardine/url.hpp>
 #include <sardine/error.hpp>
 #include <sardine/mapper.hpp>
-#include <sardine/python/mapper.hpp>
 #include <sardine/python/cast/url.hpp>
 #include <sardine/sink.hpp>
 
@@ -18,12 +17,16 @@ namespace py = pybind11;
 
 namespace sardine
 {
+    void register_dlpack_types(py::module_ m);
     void register_context(py::module_ m);
+    void register_mapping(py::module_ m);
+    void register_buffer(py::module_ m);
+    void register_package(py::module_ m);
+
     void register_shm_managed(py::module_ m);
     void register_shm_sync(py::module_ m);
     void register_region_host(py::module_ m);
 
-    void register_buffer(py::module_ m);
 
 } // namespace sardine
 
@@ -36,24 +39,39 @@ PYBIND11_MODULE(_sardine, m) {
 
     m.doc() = "pybind11 _sardine plugin";
 
+    register_dlpack_types(m);
     register_context(m);
+    register_mapping(m);
+    register_buffer(m);
+    register_package(m);
+
+    auto region = m.def_submodule("region", "region submodule");
+    register_region_host(region.def_submodule("host", "host region submodule"));
 
     register_shm_managed(m.def_submodule("managed", "managed submodule"));
     register_shm_sync(m.def_submodule("sync", "sync submodule"));
 
-    auto region = m.def_submodule("region", "region submodule");
-    register_region_host(region.def_submodule("host", "host region submodule"));
-    // register_shm_region_device(region.def_submodule("device", "device region submodule"));
 
-    register_buffer(m);
+    m.def("set_url_view", [](const url_view& url) {
+        fmt::print("url: {}\n", url);
+    });
 
-    m.def("bytes_from_url", [](url url) -> py::memoryview {
-        auto [view, capsule] = EMU_UNWRAP_RES_OR_THROW(detail::bytes_from_url(url, emu::dlpack::device_type_t::kDLCPU)).as_pair();
+    m.def("set_url", [](const url& url) {
+        fmt::print("url: {}\n", url);
+    });
 
-        sardine::sink(std::move(capsule));
+    m.def("get_url", []() -> url {
+        return url("http://localhost:8080");
+    });
 
-        return py::memoryview::from_buffer( reinterpret_cast<void*>(view.data()), view.size());
-    }, py::arg("url"));
+
+    // m.def("bytes_from_url", [](url url) -> py::memoryview {
+    //     auto [view, capsule] = EMU_UNWRAP_RES_OR_THROW(detail::bytes_from_url(url, emu::dlpack::device_type_t::kDLCPU)).as_pair();
+
+    //     sardine::sink(std::move(capsule));
+
+    //     return py::memoryview::from_buffer( reinterpret_cast<void*>(view.data()), view.size());
+    // }, py::arg("url"));
 
     m.def("url_from_bytes", [](py::memoryview mv) -> url {
         Py_buffer* buffer = PyMemoryView_GET_BUFFER(mv.ptr());
@@ -65,24 +83,5 @@ PYBIND11_MODULE(_sardine, m) {
 
         return EMU_UNWRAP_RES_OR_THROW(detail::url_from_bytes(container));
     }, py::arg("mv"));
-
-
-    m.def("numpy_ndarray_from_url", [](url url) -> np_ndarray {
-        auto view = EMU_UNWRAP_RES_OR_THROW(detail::bytes_from_url(url, emu::dlpack::device_type_t::kDLCPU));
-
-        auto mapping = EMU_UNWRAP_RES_OR_THROW(make_mapping(url.params()));
-
-        using mapper = sardine::mapper< np_ndarray >;
-
-        EMU_CHECK_ERRC_OR_THROW_LOG(mapper::check(mapping), "mapping check failed");
-
-        return mapper< np_ndarray >::from_mapping_descriptor(mapping, emu::capsule()).convert(view);
-
-    }, py::arg("url"));
-
-    m.def("url_of_numpy_ndarray", [](np_ndarray obj, bool allow_local) -> url {
-        return EMU_UNWRAP_RES_OR_THROW(sardine::url_of(obj, allow_local));
-    }, py::arg("obj"), py::arg("allow_local") = false);
-
 
 }

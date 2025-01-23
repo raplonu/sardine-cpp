@@ -1,6 +1,6 @@
 #include <sardine/json.hpp>
 #include <sardine/python/managed_helper.hpp>
-#include <sardine/python/url_helper.hpp>
+// #include <sardine/python/url_helper.hpp>
 
 #include <pybind11/pybind11.h>
 

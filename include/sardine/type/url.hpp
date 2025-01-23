@@ -162,12 +162,13 @@ namespace EMU_BOOST_NAMESPACE::urls
 
     void tag_invoke( json::value_from_tag, json::value& jv, const url_view& url );
 
-    json::result< url > tag_invoke( json::try_value_to_tag< url >, const json::value& jv );
+    boost::system::result< url > tag_invoke( json::try_value_to_tag< url >, const json::value& jv );
+    boost::system::result< url_view > tag_invoke( json::try_value_to_tag< url_view >, const json::value& jv );
 
     void tag_invoke( json::value_from_tag, json::value& jv, const params_view& params );
 
     // We are only interested by converting to json.
-    json::result< params_ref > tag_invoke( json::try_value_to_tag< params_ref >, const json::value& jv ) = delete;
+    boost::system::result< params_ref > tag_invoke( json::try_value_to_tag< params_ref >, const json::value& jv ) = delete;
 
 } // namespace EMU_BOOST_NAMESPACE::urls
 

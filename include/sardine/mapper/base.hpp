@@ -12,6 +12,7 @@
 // #include <type_traits>
 
 
+#include <sardine/fwd.hpp>
 #include <sardine/type.hpp>
 #include <sardine/error.hpp>
 #include <sardine/mapping.hpp>
@@ -117,7 +118,7 @@ namespace cpts
         // Remove constness.
         using value_type = emu::rm_const<element_type>;
 
-        size_t offset_;
+        size_t offset_ = 0;
 
         type_mapper(size_t offset) : offset_(offset) {}
 
@@ -136,6 +137,15 @@ namespace cpts
             //TODO: consider capturing T in a capsule. NO !
             return type_mapper{0};
         }
+
+        // type_mapper() = default;
+        // type_mapper(type_mapper&&) = default;
+        // type_mapper(const type_mapper&) = default;
+
+        // type_mapper& operator=(const type_mapper&) = default;
+        // type_mapper& operator=(type_mapper&&) = default;
+
+        // ~type_mapper() = default;
 
         size_t size() const { return 1; }
         size_t offset() const { return offset_; }
@@ -177,8 +187,8 @@ namespace cpts
         using element_type = emu::rm_ref<std::ranges::range_reference_t<T>>;
         using value_type = emu::rm_const<element_type>;
 
-        size_t offset_;
-        size_t size_;
+        size_t offset_ = 0;
+        size_t size_ = 0;
 
         type_mapper(size_t offset, size_t size) : offset_(offset), size_(size) {}
 
@@ -206,6 +216,16 @@ namespace cpts
         static type_mapper from(const T& value) {
             return type_mapper{0, std::ranges::size(value)};
         }
+
+        type_mapper() = default;
+        type_mapper(type_mapper&&) = default;
+        type_mapper(const type_mapper&) = default;
+
+        type_mapper& operator=(const type_mapper&) = default;
+        type_mapper& operator=(type_mapper&&) = default;
+
+
+        ~type_mapper() = default;
 
         size_t size() const { return size_; }
         size_t offset() const { return offset_; }
@@ -276,8 +296,8 @@ namespace cpts
         using accessor_type    = typename T::accessor_type;
         using mapping_type = typename T::mapping_type;
 
-        size_t offset_;
-        mapping_type mapping_;
+        size_t offset_ = 0;
+        mapping_type mapping_ = {};
 
         type_mapper(size_t offset, const mapping_type& mapping)
             : offset_(offset)
@@ -309,6 +329,16 @@ namespace cpts
             return type_mapper{0, mdspan.mapping()};
         }
 
+        type_mapper() = default;
+        type_mapper(type_mapper&&) = default;
+        type_mapper(const type_mapper&) = default;
+
+        type_mapper& operator=(const type_mapper&) = default;
+        type_mapper& operator=(type_mapper&&) = default;
+
+
+        ~type_mapper() = default;
+
         size_t size() const { return mapping_.required_span_size(); }
         size_t offset() const { return offset_; }
         size_t lead_stride() const { return mapping_.stride(0); } // what about layout_f ?
@@ -323,7 +353,7 @@ namespace cpts
             EMU_ASSERT_MSG(view.size() >= mapping_.required_span_size(), "Buffer size is invalid.");
 
             if constexpr (mapper_cpts::capsule_container<T>)
-                return T(view.data(), mapping_);
+                return T(view.data(), mapping_, buffer.capsule());
             else
                 return T(view.data(), mapping_);
         }

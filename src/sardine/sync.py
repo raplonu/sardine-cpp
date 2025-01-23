@@ -12,7 +12,12 @@ def create_barrier(managed: Managed, name: str, waiters_config: List[WaiterConfi
 
     return barrier, waiters, notifiers
 
-def create_barrier_1_to_1(managed: Managed, name: str, waiter_config: WaiterConfig, notifier_config: NotifierConfig) -> Tuple[Barrier, Waiter, Notifier]:
+def create_barrier_1_to_1(managed: Managed, name: str, sleep = False) -> Tuple[Barrier, Waiter, Notifier]:
+    waiter_config = WaiterConfig(sleep = sleep)
+
+    # Since it is alone, no need to wait
+    notifier_config = NotifierConfig(sleep = False)
+
     res = create_barrier(managed, name, [waiter_config], [notifier_config])
 
     return res[0], res[1][0], res[2][0]

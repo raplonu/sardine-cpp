@@ -25,7 +25,9 @@ namespace sardine
 
     using emu::optional, emu::nullopt, emu::in_place, emu::unexpected;
 
-    using emu::dlpack::device_t, emu::dlpack::device_type_t, emu::dlpack::data_type_ext_t;
+    using emu::dlpack::data_type_code_t;
+    using emu::dlpack::device_t, emu::dlpack::device_type_t;
+    using emu::dlpack::data_type_t, emu::dlpack::data_type_ext_t;
 
     using span_b = std::span<std::byte>;
     using span_cb = std::span<const std::byte>;

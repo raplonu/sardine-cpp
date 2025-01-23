@@ -70,7 +70,7 @@ namespace
 
         auto url = maybe_url.value();
 
-        ASSERT_EQ(url.scheme(), ring::url_scheme);
+        ASSERT_EQ(url.scheme(), ring::url_scheme) << "Error with url: " << url;
 
         auto p_res = producer<int&>::open(url);
         auto c_res = consumer<int&>::open(url);

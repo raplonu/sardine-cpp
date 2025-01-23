@@ -4,10 +4,13 @@
 
 #include <emu/macro.hpp>
 #include <emu/utility.hpp>
+#include <emu/expected.hpp>
 
 #include <boost/json.hpp>
 #include <boost/callable_traits/args.hpp>
 #include <boost/callable_traits/return_type.hpp>
+
+#include <fmt/ostream.h>
 
 namespace sardine
 {
@@ -28,6 +31,7 @@ namespace json
 
     //TODO: use specific types instead
     namespace bj = boost::json;
+
     using bj::value;
     using bj::object;
     using bj::array;
@@ -40,7 +44,7 @@ namespace json
     using bj::value_from;
     using bj::try_value_to;
 
-    using bj::value_to_tag;
+    using boost::system::result;
 
     // template<typename Value>
     // optional<object> try_object(Value&& value) {
@@ -159,6 +163,32 @@ namespace json
         return opt_to< std::decay_t<T> >(j, key).value_or(EMU_FWD(def));
     }
 
+    template<typename T>
+    result<T> try_at(const object& obj, string_view key) {
+        if (auto it = obj.find(key); it != obj.end())
+            return try_value_to<T>(it->value());
+        else
+            return make_error_code( std::errc::result_out_of_range );
+    }
+
+    template<typename T>
+    result<T> try_at(const array& arr, size_t index) {
+        if (index < arr.size())
+            return try_value_to<T>(arr.at(index));
+        else
+            return make_error_code( std::errc::result_out_of_range );
+    }
+
+    template<typename T>
+    result<T> try_at(const value& val, string_view key) {
+        return try_at<T>(val.try_as_object(), key);
+    }
+
+    template<typename T>
+    result<T> try_at(const value& val, size_t index) {
+        return try_at<T>(val.try_as_array(), index);
+    }
+
     /**
      * @brief Try to convert a value to an object, access a key and convert it to T.
      * If any of the steps fail, return def.
@@ -178,7 +208,17 @@ namespace json
 
 } // namespace json
 
+    using json::bj::value_to_tag;
+    using json::bj::try_value_to_tag;
+    using json::bj::result_for;
+    using json::bj::value_from_tag;
+
 } // namespace sardine
+
+template <> struct fmt::formatter<EMU_BOOST_NAMESPACE::json::value > : ostream_formatter {};
+template <> struct fmt::formatter<EMU_BOOST_NAMESPACE::json::object > : ostream_formatter {};
+template <> struct fmt::formatter<EMU_BOOST_NAMESPACE::json::array > : ostream_formatter {};
+template <> struct fmt::formatter<EMU_BOOST_NAMESPACE::json::string > : ostream_formatter {};
 
 // namespace emu
 // {

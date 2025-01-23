@@ -1,49 +1,35 @@
-#include <sardine/buffer.hpp>
+#include <sardine/buffer/interface.hpp>
+
 #include <sardine/python/cast/url.hpp>
-#include <sardine/python/mapper.hpp>
 
-#include <sardine/python/url_helper.hpp>
+#include <emu/pybind11.hpp>
+#include <emu/pybind11/cast/span.hpp>
 
-namespace py = pybind11;
+#include <pybind11/pybind11.h>
 
 namespace sardine
 {
 
-    // using np_array = py::ndarray<py::numpy, py::device::cpu>;
+    void register_buffer(py::module_ m)
+    {
+        namespace py = pybind11;
 
-    using np_view_t = view_t<np_ndarray>;
-    using np_producer = producer<np_ndarray, host_context>;
-    using np_consumer = consumer<np_ndarray, host_context>;
-    using np_box = box<np_ndarray, host_context>;
+        using namespace sardine::buffer::interface;
 
-    void register_buffer(py::module_ m) {
+        py::class_<view_t>(m, "View")
+            .def_property_readonly("bytes", [](view_t& v) -> py::memoryview {
+                auto bytes = v.bytes();
+                return py::memoryview::from_memory( reinterpret_cast<void*>(bytes.data()), bytes.size());
+            })
+            .def_property_readonly("url_of", &view_t::url_of);
 
-        py::class_<sardine::np_view_t> view(m, "View");
-        view
-            .def(py::init<sardine::np_ndarray&>())
-            .def("__getitem__", &sardine::np_view_t::submdspan)
-            .def("view", &sardine::np_view_t::view) // TODO: returns a reference. check if still correct
-        ;
+        py::class_<producer, view_t>(m, "Producer")
+            .def("send", &producer::send)
+            .def("revert", &producer::revert);
 
-        py::class_<sardine::np_producer> producer(m, "Producer");
-        producer
-            .def(py::init<sardine::np_ndarray&>())
-            .def("__getitem__", &sardine::np_producer::submdspan)
-            .def("view", &sardine::np_producer::view) // TODO: returns a reference. check if still correct
-            .def("send", &sardine::np_producer::send);
-
-        py::class_<sardine::np_consumer> consumer(m, "Consumer");
-        consumer
-            .def(py::init<sardine::np_ndarray&>())
-            .def("__getitem__", &sardine::np_consumer::submdspan)
-            .def("view", &sardine::np_consumer::view) // TODO: returns a reference. check if still correct
-            .def("recv", &sardine::np_consumer::recv);
-
-        // py::class_<sardine::np_box>(m, "box")
-        //     .def(py::init<sardine::np_ndarray>());
-
-        // m.def("make_producer", &sardine::make_producer<host_context, np_ndarray>);
-        // m.def("make_consumer", &sardine::make_consumer<host_context, np_ndarray>);
-        // m.def("make_box", &sardine::make_box<host_context, np_ndarray>);
+        py::class_<consumer, view_t>(m, "Consumer")
+            .def("recv", &consumer::recv)
+            .def("revert", &consumer::revert);
     }
+
 } // namespace sardine

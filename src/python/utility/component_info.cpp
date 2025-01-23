@@ -1,6 +1,6 @@
 #include <sardine/utility/component_info.hpp>
 
-#include <sardine/python/url_helper.hpp>
+// #include <sardine/python/url_helper.hpp>
 #include <sardine/python/managed_helper.hpp>
 
 #include <emu/pybind11/cast/cstring_view.hpp>
@@ -56,7 +56,7 @@ void register_compoenet_info(py::module_ m) {
         .def("release", &ComponentInfo::release)
     ;
 
-    sardine::register_url(ci);
+    // sardine::register_url(ci);
 
     py::class_<ComponentInfoManager>(m, "ComponentInfoManager")
         .def_static("create", [] () -> ComponentInfoManager& {

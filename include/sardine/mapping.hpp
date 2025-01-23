@@ -31,8 +31,6 @@ namespace interface
         virtual bool is_strided() const { return false; }
         virtual span<const size_t> strides() const { return {}; }
 
-        // virtual device_t device() const = 0;
-
         virtual data_type_ext_t data_type() const = 0;
 
         virtual size_t offset() const = 0;

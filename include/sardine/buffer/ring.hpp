@@ -70,34 +70,15 @@ namespace sardine::ring
         void revert_send(host_context& ctx);
         void revert_recv(host_context& ctx);
 
-        sardine::url url_of() const {
-            sardine::url u = global_index.url_of();
+        sardine::url url_of() const;
 
-            auto param_ref = u.params();
-
-            param_ref.set(buffer_nb_key, fmt::to_string(buffer_nb));
-            param_ref.set(policy_key, fmt::to_string(policy));
-
-            return u;
-        }
-
-        static result<index> open(const url_view& url) {
-            auto params = url.params();
-
-            auto buffer_nb = urls::try_parse_at<size_t>(params, buffer_nb_key);
-            EMU_TRUE_OR_RETURN_UN_EC(buffer_nb, errc::ring_url_missing_buffer_nb);
-
-            auto opt_policy = urls::try_get_at(params, policy_key);
-            EMU_TRUE_OR_RETURN_UN_EC(opt_policy, errc::ring_url_missing_policy);
-            auto policy = parse_policy(*move(opt_policy));
-            EMU_TRUE_OR_RETURN_ERROR(policy);
-
-            return box<size_t&>::open(url).map([&](auto global_index) {
-                return index(std::move(global_index), *buffer_nb, *policy);
-            });
-        }
+        static result<index> open(const url_view& url);
 
     };
+
+    void tag_invoke( const value_from_tag&, json::value& json, const index& idx);
+
+    result_for<index, json::value>::type tag_invoke( const try_value_to_tag< index >&, const json::value& json);
 
     struct memory_package;
 
@@ -199,7 +180,7 @@ namespace sardine::ring
         )
             : shm_data(shm_data)
             , mapping_(&mapping)
-            , prod(view_t(this, this->shm_data, idx, size, offset, stride))
+            , prod(view_t(this, this->shm_data,           idx,  size, offset, stride))
             , cons(view_t(this, this->shm_data, std::move(idx), size, offset, stride))
             , data_url(std::move(data_url))
             , keep_alive(std::move(capsule))

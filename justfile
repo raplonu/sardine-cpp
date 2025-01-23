@@ -55,6 +55,9 @@ cpp-test build_type="release":
 @unregister:
     conan editable remove .
 
+@doc:
+    cd docs && make html
+
 @clean:
     just unregister
     rm -rf						        \

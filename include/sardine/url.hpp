@@ -56,6 +56,13 @@ namespace detail
 
 } // namespace detail
 
+    /**
+     * @brief
+     *
+     * @tparam T
+     * @param u
+     * @return auto
+     */
     template<typename T>
     auto from_url( const url_view& u ) {
         if constexpr ( cpts::from_url_aware<T> ){
@@ -77,6 +84,13 @@ namespace detail
             return res;
     }
 
+    /**
+     * @brief Takes a value and returns a url that can be used to open it elsewhere.
+     *
+     * @tparam T Type of the value
+     * @param value The value reference to be converted to a url
+     * @return result<url> The url that can be used to open the value
+     */
     template<typename T>
     result<url> url_of(T&& value) {
         if constexpr ( cpts::url_of_aware< emu::rm_cvref<T> > ){

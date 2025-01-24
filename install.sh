@@ -93,6 +93,7 @@ fi
 # CONAN CONFIGURE #
 ###################
 if [[ "${SKIP_CONFIGURE}" == "NO" ]]; then
+    echo "Configuring conan…"
     # Create the default conan profile
     conan profile show -pr default || conan profile detect
 

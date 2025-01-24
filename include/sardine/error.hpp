@@ -6,7 +6,14 @@
 
 namespace sardine
 {
-    using emu::result, emu::success;
+
+    /**
+     * @brief The core error type for sardine.
+     *
+     */
+    using emu::result;
+
+    using emu::success;
 
     struct error_category: public std::error_category
     {

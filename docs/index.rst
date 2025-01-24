@@ -3,21 +3,77 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to sardine's documentation!
-===================================
+Introduction
+============
+
+
+*sardine* is a C++ and python library for processes and devices communications. It allows to create and managed shared resources or reuse existing ones in python and C++.
+
+Dependencies
+   ------------
+
+.. only:: latex
+
+   .. rubric:: Dependencies
+
+*sardine* depends on
+
+- **Python 3.10+**.
+- **CMake 3.15+**.
+- **A C++20 compiler**: GCC 11+, and the CUDA NVCC compiler
+  are officially supported. Others (MinGW, Cygwin, Intel, ..) may work as well
+  but will not receive support.
+
+
+.. only:: not latex
+
+   Table of contents
+   -----------------
 
 .. toctree::
-    :maxdepth: 2
-    :caption: Contents
+    :maxdepth: 1
 
-    Home<self>
-    intro
-    installation
-    reference
+    changelog
+    why
+    benchmark
+    faq
 
-Indices and tables
-==================
+.. toctree::
+    :caption: Basics
+    :maxdepth: 1
 
-* :ref:`genindex`
-* :ref:`modindex`
-* :ref:`search`
+    installing
+    building
+    basics
+    bazel
+    meson
+
+.. toctree::
+    :caption: Intermediate
+    :maxdepth: 1
+
+    error_handling
+    ownership
+    functions
+    classes
+    exceptions
+    ndarray_index
+    packaging
+    typing
+    utilities
+
+.. toctree::
+    :caption: Advanced
+    :maxdepth: 1
+
+    free_threaded
+    ownership_adv
+    lowlevel
+    typeslots
+
+.. toctree::
+    :caption: API Reference
+    :maxdepth: 1
+
+    api_cpp
+    api_python

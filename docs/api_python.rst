@@ -1,27 +1,9 @@
-Reference
-=========
+.. _api:
 
-C++
-***
+.. cpp:namespace:: sardine
 
-.. doxygenstruct:: sardine::sync::Barrier
-    :members:
-
-.. doxygenstruct:: sardine::sync::Waiter
-    :members:
-
-.. doxygenstruct:: sardine::sync::Notifier
-    :members:
-
-.. doxygenstruct:: sardine::sync::SpinLock
-    :members:
-
-.. doxygentypedef:: sardine::sync::semaphore_t
-
-
-Python
-======
-
+Python API Reference
+====================
 
 .. automodule:: sardine.url
     :members:

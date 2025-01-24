@@ -58,13 +58,20 @@ wheel.packages = ["src/sardine", "src/sardine_cli"]
 CMAKE_PROJECT_TOP_LEVEL_INCLUDES = "cmake/conan_provider.cmake"
 
 [tool.cibuildwheel]
+# before-all = "uname -a"
+
 # Necessary to see build output from the actual compilation
 build-verbosity = 1
 before-build = "bash install.sh && conan list \"*\""
 
-build-frontend = "build[uv]"
+skip = "{pp*}"
+
 manylinux-x86_64-image = "manylinux_2_28"
-skip = "pp310-manylinux_x86_64"
+manylinux-i686-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"
+manylinux-ppc64le-image = "manylinux_2_28"
+manylinux-s390x-image = "manylinux_2_28"
+manylinux-armv7l-image = "manylinux_2_28"
 
 # # Run pytest to ensure that the package was correctly built
 # test-command = "pytest {project}/tests"

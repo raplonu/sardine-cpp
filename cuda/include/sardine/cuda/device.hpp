@@ -6,7 +6,7 @@
 namespace sardine::cuda::device
 {
 
-    constexpr auto url_scheme = "cudadevice";
+    constexpr auto manifest_scheme = "cudadevice";
 
     optional<result<url>> url_from_bytes(span_cb data);
 

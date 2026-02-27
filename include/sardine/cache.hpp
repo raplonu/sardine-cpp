@@ -26,6 +26,21 @@ namespace detail
         }
     }
 
+    template<typename T, typename... Args>
+    auto request_with_manifest(Args&&... args) {
+        size_t required_space = 1024;
+        while(true) {
+            try{
+                // No need to check. anonymous will always be created.
+                auto cache = detail::get_managed_cache(required_space);
+                decltype(auto) value = cache.create_unchecked<T>(region::managed::anonymous_instance, EMU_FWD(args)...);
+                return std::make_pair(std::move(value), cache.manifest_of(value));
+            } catch (const region::managed::bad_alloc&) {
+                required_space *= 2;
+            }
+        }
+    }
+
     void clear();
 
 } // namespace sardine::cache

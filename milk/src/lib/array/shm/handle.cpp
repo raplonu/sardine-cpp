@@ -524,7 +524,7 @@ namespace detail
 
 } // namespace sardine::milk::array
 
-// SARDINE_REGISTER_URL_CONVERTER(sardine_milk_url_converter, sardine::milk::array::url_scheme,
+// SARDINE_REGISTER_URL_CONVERTER(sardine_milk_url_converter, sardine::milk::array::manifest_scheme,
 //     sardine::milk::array::url_from_bytes,
 //     sardine::milk::array::bytes_from_url
 // )

@@ -16,7 +16,7 @@
 namespace sardine::milk::array
 {
 
-    constexpr auto url_scheme = "milk";
+    constexpr auto manifest_scheme = "milk";
 
     struct image_t;
 

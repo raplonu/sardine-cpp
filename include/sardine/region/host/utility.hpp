@@ -1,7 +1,8 @@
 #pragma once
 
-#include <sardine/type.hpp>
 #include <sardine/error.hpp>
+#include <sardine/type.hpp>
+#include <sardine/type/json_fwd.hpp>
 
 #include <emu/assert.hpp>
 
@@ -13,9 +14,15 @@ namespace sardine::region::host
 {
     using m_region = boost::interprocess::mapped_region;
 
-    constexpr auto shm_idenfier = "shm";
-    constexpr auto file_idenfier = "file";
-    constexpr auto local_idenfier = "local";
+    inline constexpr auto shm_idenfier = "shm";
+    inline constexpr auto file_idenfier = "file";
+    inline constexpr auto local_idenfier = "local";
+
+    inline constexpr auto kind_key = "kind";
+    inline constexpr auto path_key = "path";
+    inline constexpr auto pid_key = "pid";
+    inline constexpr auto offset_key = "offset";
+    inline constexpr auto size_key = "size";
 
     enum class ressource_kind {
         shm,
@@ -23,7 +30,7 @@ namespace sardine::region::host
         local
     };
 
-    inline auto format_as(ressource_kind r_kind) -> cstring_view {
+    inline auto format_as(ressource_kind r_kind) -> string_view {
         switch (r_kind) {
             case ressource_kind::shm  : return   shm_idenfier;
             case ressource_kind::file : return  file_idenfier;
@@ -32,7 +39,7 @@ namespace sardine::region::host
         EMU_UNREACHABLE;
     }
 
-    inline auto ressource_kind_from(cstring_view id) -> result<ressource_kind> {
+    inline auto ressource_kind_from(string_view id) -> result<ressource_kind> {
         if (id == shm_idenfier  ) return ressource_kind::shm;
         if (id == file_idenfier ) return ressource_kind::file;
         if (id == local_idenfier) return ressource_kind::local;
@@ -40,12 +47,6 @@ namespace sardine::region::host
         EMU_RETURN_UN_EC_LOG(errc::host_unknow_region_kind,
             "Unknow region kind: {}", id);
     }
-
-    // A handle to a shared memory region.
-    struct handle {
-        m_region region;
-        ressource_kind r_kind;
-    };
 
 
     // A pointer to a shared memory location.
@@ -55,8 +56,8 @@ namespace sardine::region::host
         ressource_kind r_kind;
     };
 
-    inline auto map(const handle &r) -> span_b {
-        return {static_cast<byte*>(r.region.get_address()), r.region.get_size()};
-    }
+    void tag_invoke( const json::value_from_tag&, json::value& jv, const ressource_kind& r_kind);
+
+    json::result< ressource_kind > tag_invoke( const json::try_value_to_tag< ressource_kind >&, const json::value& jv );
 
 } // namespace sardine::region::host

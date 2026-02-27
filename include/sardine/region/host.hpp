@@ -1,7 +1,12 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/type/url.hpp>
+#include <sardine/package/interface.hpp>
+#include <sardine/type/json.hpp>
+#include <sardine/region/host/utility.hpp>
+#include <sardine/mapping_descriptor/type_mapper.hpp>
+
+#include <emu/tensor_traits.hpp>
 
 #include <filesystem>
 
@@ -9,52 +14,123 @@ namespace sardine::region::host
 {
     namespace fs = std::filesystem;
 
-    constexpr auto url_scheme = "host";
+    inline constexpr auto manifest_scheme = "host";
 
-    span_b open_shm(string name, bool read_only = false);
+    container_b open_shm(string name, bool read_only = false);
 
-    span_b create_shm(string name, size_t size, bool read_only = false);
+    container_b create_shm(string name, size_t size, bool read_only = false);
 
-    span_b open_or_create_shm(string name, size_t size, bool read_only = false);
+    container_b open_or_create_shm(string name, size_t size, bool read_only = false);
 
     template<typename T>
-    span<T> open_shm(string name, bool read_only = false) {
+    container<T> open_shm(string name, bool read_only = false) {
         return emu::as_t<T>(open_shm(std::move(name), read_only));
     }
 
     template<typename T>
-    span<T> create_shm(string name, size_t size, bool read_only = false) {
+    container<T> create_shm(string name, size_t size, bool read_only = false) {
         return emu::as_t<T>(create_shm(std::move(name), size * sizeof(T), read_only));
     }
 
     template<typename T>
-    span<T> open_or_create_shm(string name, size_t size, bool read_only = false) {
+    container<T> open_or_create_shm(string name, size_t size, bool read_only = false) {
         return emu::as_t<T>(open_or_create_shm(std::move(name), size * sizeof(T), read_only));
     }
 
-    span_b open_file(fs::path path, bool read_only = false);
+    container_b open_file(fs::path path, bool read_only = false);
 
-    span_b create_file(fs::path path, size_t size, bool read_only = false);
+    container_b create_file(fs::path path, size_t size, bool read_only = false);
 
-    span_b open_or_create_file(fs::path path, size_t size, bool read_only = false);
+    container_b open_or_create_file(fs::path path, size_t size, bool read_only = false);
 
     template<typename T>
-    span<T> open_file(fs::path path, bool read_only = false) {
+    container<T> open_file(fs::path path, bool read_only = false) {
         return emu::as_t<T>(open_file(std::move(path), read_only));
     }
 
     template<typename T>
-    span<T> create_file(fs::path path, size_t size, bool read_only = false) {
+    container<T> create_file(fs::path path, size_t size, bool read_only = false) {
         return emu::as_t<T>(create_file(std::move(path), size * sizeof(T), read_only));
     }
 
     template<typename T>
-    span<T> open_or_create_file(fs::path path, size_t size, bool read_only = false) {
+    container<T> open_or_create_file(fs::path path, size_t size, bool read_only = false) {
         return emu::as_t<T>(open_or_create_file(std::move(path), size * sizeof(T), read_only));
     }
 
-    optional<result<url>> url_from_bytes(span_cb data);
+    result<container_b> bytes_from_manifest(const json::object& manifest, const request_info& info);
 
-    result<container_b> bytes_from_url(const url_view& u, device_type_t requested_dt);
+    template<typename T>
+    json::object shm_create_manifest_of_scalar(string_view shm_name, size_t total_size = sizeof(T)) {
+        return json::object{
+            {scheme_key, manifest_scheme},
+            {data_key, {
+                {path_key, shm_name},
+                {kind_key, json::bj::value_from(ressource_kind::shm)},
+                {offset_key, 0},
+                {size_key, total_size}
+            }},
+            {mapping_key, {
+                {extent_key, json::array{}},
+                {stride_key, json::array{}},
+                {data_type_key, json::bj::value_from(emu::dlpack::data_type_ext<T>)},
+                {offset_key, 0},
+                {is_const_key, false}
+            }}
+        };
+    }
+
+namespace manifest
+{
+    inline json::object create_shm_data_manifest(string_view shm_name, size_t total_size) {
+        return json::object{
+            {path_key, shm_name},
+            {kind_key, json::bj::value_from(ressource_kind::shm)},
+            {offset_key, 0},
+            {size_key, total_size}
+        };
+    }
+
+    inline json::object create_file_data_manifest(string_view file_path, size_t total_size) {
+        return json::object{
+            {path_key, file_path},
+            {kind_key, json::bj::value_from(ressource_kind::file)},
+            {offset_key, 0},
+            {size_key, total_size}
+        };
+    }
+
+    template<typename T>
+    inline json::object create_shm_manifest(
+        string_view shm_name,
+        span<const size_t> extents = {},
+        span<const size_t> strides = {},
+        size_t offset = 0,
+        bool is_const = false
+    ) {
+        return json::object{
+            {scheme_key, manifest_scheme},
+            {data_key, create_shm_data_manifest(shm_name, emu::required_span_size(extents, strides) * sizeof(T))},
+            {mapping_key, sardine::manifest::create_mapping_manifest<T>(extents, strides, offset, is_const)}
+        };
+    }
+
+    template<typename T>
+    inline json::object create_file_manifest(
+        string_view file_path,
+        span<const size_t> extents = {},
+        span<const size_t> strides = {},
+        size_t offset = 0,
+        bool is_const = false
+    ) {
+        return json::object{
+            {scheme_key, manifest_scheme},
+            {data_key, create_file_data_manifest(file_path, emu::required_span_size(extents, strides) * sizeof(T))},
+            {mapping_key, sardine::manifest::create_mapping_manifest<T>(extents, strides, offset, is_const)}
+        };
+    }
+
+
+} // namespace manifest
 
 } // namespace sardine::region::host

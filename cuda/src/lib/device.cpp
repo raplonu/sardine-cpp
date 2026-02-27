@@ -104,7 +104,7 @@ namespace detail
                 auto size = data.size();
 
                 return url()
-                    .set_scheme(url_scheme)
+                    .set_scheme(manifest_scheme)
                     .set_host(fmt::to_string(offset))
                     .set_path(fmt::to_string(size))
                     .set_params({{"handle", handle_url}});
@@ -160,7 +160,7 @@ namespace detail
 
 } // namespace sardine::cuda::device
 
-SARDINE_REGISTER_URL_CONVERTER(sardine_cuda_url_converter, sardine::cuda::device::url_scheme,
+SARDINE_REGISTER_URL_CONVERTER(sardine_cuda_url_converter, sardine::cuda::device::manifest_scheme,
     sardine::cuda::device::url_from_bytes,
     sardine::cuda::device::bytes_from_url
 )

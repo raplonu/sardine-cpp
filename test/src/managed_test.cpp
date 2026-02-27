@@ -1,15 +1,17 @@
 #include <gtest/gtest.h>
 #include <config.hpp>
 
-#include <sardine/managed.hpp>
+#include <sardine/region/managed.hpp>
 
 struct MyStruct {
     int* ptr;
 };
 
+namespace managed = sardine::region::managed;
+
 template<>
-struct sardine::managed::spe::managed_adaptor<MyStruct> : default_managed_adaptor<MyStruct> {
-    static auto create(managed_t shm, char_ptr_holder_t name, int init_value) -> MyStruct {
+struct managed::spe::managed_adaptor<MyStruct> : default_managed_adaptor<MyStruct> {
+    static auto create(sardine::region::managed_t shm, char_ptr_holder_t name, int init_value) -> MyStruct {
         auto& seg = shm.segment_manager();
 
         auto ptr = seg.construct<int>(name)(init_value);
@@ -17,19 +19,18 @@ struct sardine::managed::spe::managed_adaptor<MyStruct> : default_managed_adapto
         return {ptr};
     }
 
-    static auto exist(managed_t shm, char_ptr_holder_t name) -> bool {
+    static auto exist(sardine::region::managed_t shm, char_ptr_holder_t name) -> bool {
         auto& seg = shm.segment_manager();
         return seg.find<int>(name).first != 0;
     }
 
-    static auto destroy(managed_t shm, char_ptr_holder_t name) -> bool {
+    static auto destroy(sardine::region::managed_t shm, char_ptr_holder_t name) -> bool {
         auto& seg = shm.segment_manager();
 
         return seg.destroy<int>(name);
     }
 
-    static auto from_region(managed_t shm, span_b region) -> MyStruct {
-        auto& seg = shm.segment_manager();
+    static auto from_region(sardine::region::managed_t /* shm */, span_b region) -> MyStruct {
 
         auto ptr = reinterpret_cast<int*>(region.data());
 
@@ -48,17 +49,17 @@ namespace
 
     TEST(ManagedTest, CreateManaged)
     {
-        auto managed = sardine::managed::create(managed_filename, managed_filesize);
+        auto managed = managed::create(managed_filename, managed_filesize);
 
         ASSERT_EQ(managed.shm().get_size(), managed_filesize);
 
-        auto managed_2 = sardine::managed::open(managed_filename);
+        auto managed_2 = managed::open(managed_filename);
 
         ASSERT_EQ(&managed_2.shm(), &managed.shm());
     }
 
     TEST(ManagedTest, ScalarTest) {
-        auto managed = sardine::managed::open_or_create(managed_filename, managed_filesize);
+        auto managed = managed::open_or_create(managed_filename, managed_filesize);
 
         auto& scalar = managed.force_create<int>("scalar", 42);
 
@@ -75,7 +76,7 @@ namespace
     }
 
     TEST(ManagedTest, SpanTest) {
-        auto managed = sardine::managed::open_or_create(managed_filename, managed_filesize);
+        auto managed = managed::open_or_create(managed_filename, managed_filesize);
 
         auto span = managed.force_create<std::span<int>>("span", 10);
 
@@ -91,39 +92,8 @@ namespace
 
     }
 
-    TEST(ManagedTest, UrlTest) {
-        auto managed = sardine::managed::open_or_create(managed_filename, managed_filesize);
-
-        auto span = managed.force_create<std::span<int>>("span", 10);
-
-        auto url = sardine::managed::url_of(span).value();
-
-        ASSERT_EQ(url.scheme(), "managed");
-        ASSERT_EQ(url.path(), "/span/40");
-
-        auto span_2 = sardine::managed::from_url<std::span<int>>(url).value();
-
-        ASSERT_EQ(span_2.size(), 10);
-
-        span_2[0] = 42;
-
-        ASSERT_EQ(span[0], 42);
-
-        auto& scalar = span[0];
-
-        auto url_2 = sardine::managed::url_of(scalar).value();
-
-        ASSERT_EQ(url_2.scheme(), "managed");
-        ASSERT_EQ(url_2.path(), "/span/4");
-
-        int& scalar_2 = sardine::managed::from_url<int&>(url_2).value();
-
-        ASSERT_EQ(scalar_2, 42);
-
-    }
-
     TEST(ManagedTest, CustomTypeTest) {
-        auto managed = sardine::managed::open_or_create(managed_filename, managed_filesize);
+        auto managed = managed::open_or_create(managed_filename, managed_filesize);
 
         auto my_struct = managed.force_create<MyStruct>("my_struct", 42);
 
@@ -140,12 +110,12 @@ namespace
     }
 
     TEST(ManagedTest, SimpleMultiProcessTest) {
-        auto managed = sardine::managed::open_or_create(managed_filename, managed_filesize);
+        auto managed = managed::open_or_create(managed_filename, managed_filesize);
 
         int& value = managed.force_create<int>("value", 42);
 
         EXPECT_EXIT({
-            auto managed = sardine::managed::open(managed_filename);
+            auto managed = managed::open(managed_filename);
 
             int& value = managed.open<int>("value");
 
@@ -160,29 +130,23 @@ namespace
     }
 
     TEST(ManagedTest, CleanDestroyTest) {
-        auto managed = sardine::managed::create(managed_filename_2, managed_filesize);
+        auto managed = managed::open_or_create(managed_filename, managed_filesize);
 
         auto free_space = managed.shm().get_free_memory();
 
-        int& value = managed.force_create<int>("value", 42);
+        [[maybe_unused]] int& value = managed.force_create<int>("value_destroy", 42);
 
-        auto span = managed.force_create<std::span<int>>("span", 10);
+        [[maybe_unused]] auto span = managed.force_create<std::span<int>>("span_destroy", 10);
 
-        using vector_t = sardine::managed::vector<int>;
+        using vector_t = managed::vector<int>;
 
-        auto& vector = managed.force_create<vector_t>("vector", 10);
+        [[maybe_unused]] auto& vector = managed.force_create<vector_t>("vector_destroy", 10);
 
         ASSERT_EQ(vector.size(), 10);
 
-        auto handle = sardine::managed::find_handle(reinterpret_cast<const std::byte*>(vector.data()));
-
-        ASSERT_TRUE(handle);
-
-        EXPECT_EQ(handle->name, managed_filename_2);
-
-        managed.destroy<int>("value");
-        managed.destroy<std::span<int>>("span");
-        managed.destroy<vector_t>("vector");
+        managed.destroy<int>("value_destroy");
+        managed.destroy<std::span<int>>("span_destroy");
+        managed.destroy<vector_t>("vector_destroy");
 
         EXPECT_EQ(managed.shm().get_free_memory(), free_space);
 

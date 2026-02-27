@@ -19,70 +19,72 @@ if(SKBUILD)
 endif()
 
 # sardine compiles as shared to avoid singleton duplication.
-add_library(sardine SHARED
-    src/lib/url.cpp
-    src/lib/cache.cpp
-    src/lib/type/url.cpp
-    src/lib/error.cpp
-    src/lib/sink.cpp
-    src/lib/mapping.cpp
-    src/lib/region/host.cpp
-    src/lib/region/host/manager.cpp
-    src/lib/region/host/package.cpp
-    src/lib/region/managed.cpp
-    src/lib/region/managed/manager.cpp
-    src/lib/buffer/ring.cpp
-    src/lib/region_register.cpp
-    src/lib/memory_converter.cpp
-    src/lib/package/registry.cpp
-    src/lib/utility/sync/barrier.cpp
-    src/lib/utility/sync/spin_lock.cpp
-)
+add_library(sardine SHARED)
 
-target_sources(sardine PUBLIC FILE_SET HEADERS BASE_DIRS include FILES
-    include/sardine/sardine.hpp
-    include/sardine/type.hpp
-    include/sardine/fwd.hpp
-    include/sardine/type/url.hpp
-    include/sardine/type/json.hpp
-    include/sardine/concepts.hpp
-    include/sardine/url.hpp
-    include/sardine/error.hpp
-    include/sardine/utility.hpp
-    include/sardine/region/host.hpp
-    include/sardine/region/host/manager.hpp
-    include/sardine/region/host/utility.hpp
-    include/sardine/region/managed.hpp
-    include/sardine/region/managed/manager.hpp
-    include/sardine/region/managed/utility.hpp
-    include/sardine/context.hpp
-    include/sardine/buffer.hpp
-    include/sardine/python/cast/url.hpp
-    include/sardine/python/cast/json.hpp
-    include/sardine/python/mapper.hpp
-    include/sardine/python/url_helper.hpp
-    include/sardine/python/managed_helper.hpp
-    include/sardine/python/sardine_helper.hpp
-    include/sardine/memory_converter.hpp
-    include/sardine/cache.hpp
-    include/sardine/json.hpp
-    include/sardine/mapper/base.hpp
-    include/sardine/mapper/proxy.hpp
-    include/sardine/mapper.hpp
-    include/sardine/config.hpp
-    include/sardine/logger.hpp
-    include/sardine/region_register.hpp
-    include/sardine/sink.hpp
-    include/sardine/utility/sync/spin_lock.hpp
-    include/sardine/utility/sync/sync.hpp
-    include/sardine/utility/sync/barrier.hpp
-    include/sardine/buffer/base.hpp
-    include/sardine/buffer/ring.hpp
-    include/sardine/buffer/interface.hpp
-    include/sardine/buffer/utility.hpp
-    include/sardine/mapping.hpp
-    include/sardine/package/interface.hpp
-    include/sardine/package/registry.hpp
+target_sources(sardine
+    PRIVATE
+        src/lib/error.cpp
+        src/lib/type/dlpack.cpp
+        src/lib/mapping_descriptor/interface.cpp
+        src/lib/mapping_descriptor/default_mapping.cpp
+        src/lib/package/sequenced.cpp
+        src/lib/package/memory.cpp
+        src/lib/region/host.cpp
+        src/lib/region/host/package.cpp
+        src/lib/region/host/utility.cpp
+        src/lib/region/managed.cpp
+        src/lib/region/managed/manager.cpp
+        src/lib/memory_converter.cpp
+        src/lib/buffer/ring.cpp
+        src/lib/cache.cpp
+    PUBLIC
+        FILE_SET HEADERS
+        BASE_DIRS
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+        FILES
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sardine.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/fwd.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type/url.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type/json.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/concepts.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/url.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/error.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host/manager.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host/utility.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/manager.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/utility.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/context.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/cast/url.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/cast/json.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/mapper.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/url_helper.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/managed_helper.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/sardine_helper.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory_converter.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/cache.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/json.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapper/base.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapper/proxy.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapper.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/config.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/logger.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region_register.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sink.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility/sync/spin_lock.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility/sync/sync.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility/sync/barrier.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/base.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/ring.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/interface.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/utility.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapping.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/package/interface.hpp
+            # ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/package/registry.hpp
 )
 
 target_compile_features(sardine PUBLIC cxx_std_20)

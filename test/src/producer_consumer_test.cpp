@@ -2,7 +2,10 @@
 #include <gmock/gmock.h>
 #include <config.hpp>
 
-#include <sardine/sardine.hpp>
+#include <sardine/manifest.hpp>
+#include <sardine/sequenced.hpp>
+#include <sardine/region/host.hpp>
+#include <sardine/buffer/ring.hpp>
 
 using namespace sardine;
 
@@ -11,24 +14,21 @@ namespace
 
     TEST(ProducerConsumer, HostIntegerProCon)
     {
-        auto host = region::host::open_or_create_shm<int>(host_filename, 1024);
+        auto data = region::host::open_or_create_shm<int>("HostIntegerProConData", 1);
+        auto& scalar = data[0];
 
-        int& scalar = host.front();
+        auto m = region::host::manifest::create_shm_manifest<int>(
+            "HostIntegerProConData"
+        );
+
+        auto p_res = sequenced::producer<int&>::from_manifest(m);
+        auto c_res = sequenced::consumer<int&>::from_manifest(m);
+
+        ASSERT_TRUE(p_res) << "fail to open from " << m << "because " << p_res.error().message();
+        ASSERT_TRUE(c_res) << "fail to open from " << m << "because " << c_res.error().message();
 
         scalar = 42;
-
         ASSERT_EQ(scalar, 42);
-
-        auto url = url_of(scalar).value();
-
-        ASSERT_EQ(url.scheme(), region::host::url_scheme);
-        ASSERT_EQ(url.host(), region::host::shm_idenfier);
-
-        auto p_res = producer<int&>::open(url);
-        auto c_res = consumer<int&>::open(url);
-
-        ASSERT_TRUE(p_res) << "fail to open from " << url << "because " << p_res.error().message();
-        ASSERT_TRUE(c_res) << "fail to open from " << url << "because " << p_res.error().message();
 
         auto p = p_res.value();
         auto c = c_res.value();
@@ -52,31 +52,27 @@ namespace
     {
         const size_t ring_size = 4;
 
+        auto data_m = region::host::manifest::create_shm_manifest<int>(
+            "RingIntegerProConData",
+            {ring_size}
+        );
 
-        auto host = region::host::open_or_create_shm<int>(host_filename, 1024).subspan(0, ring_size);
-        auto& index_host = region::host::open_or_create_shm<size_t>("index_host", 1).front();
+        auto idx_m = ring::manifest::create_index_manifest(ring_size, ring::next_policy::check_next);
 
-        index_host = 0;
+        auto ring_m = ring::manifest::create_manifest(
+            data_m,
+            manifest::create_mapping_manifest<int>(),
+            idx_m,
+            ring_size, 0, sizeof(int)
+        );
 
-        ring::index idx(index_host, ring_size, ring::next_policy::check_next);
+        auto host = region::host::open_or_create_shm<int>("RingIntegerProConData", 1024).subcontainer(0, ring_size);
 
-        auto ring_view = ring::make_view(host, idx);
+        auto p_res = sequenced::producer<int&>::from_manifest(ring_m);
+        auto c_res = sequenced::consumer<int&>::from_manifest(ring_m);
 
-        ASSERT_TRUE(ring_view) << "fail to create view because " << ring_view.error().message();
-
-        auto maybe_url = sardine::url_of(*ring_view);
-
-        ASSERT_TRUE(maybe_url) << "fail to create url because " << maybe_url.error().message();
-
-        auto url = maybe_url.value();
-
-        ASSERT_EQ(url.scheme(), ring::url_scheme) << "Error with url: " << url;
-
-        auto p_res = producer<int&>::open(url);
-        auto c_res = consumer<int&>::open(url);
-
-        ASSERT_TRUE(p_res) << "fail to open from " << url << "because " << p_res.error().message();
-        ASSERT_TRUE(c_res) << "fail to open from " << url << "because " << p_res.error().message();
+        ASSERT_TRUE(p_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(p_res.error()));
+        ASSERT_TRUE(c_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(c_res.error()));
 
         auto p = p_res.value();
         auto c = c_res.value();
@@ -86,7 +82,7 @@ namespace
         host[2] = 2;
         host[3] = 3;
 
-        host_context ctx;
+        sequenced::context ctx;
 
         // Producer start pointing to idx 0 + 1, value 1
         ASSERT_EQ(p.view(), 1);
@@ -126,61 +122,6 @@ namespace
         ASSERT_EQ(p.view(), 42);
         ASSERT_EQ(c.view(), 41);
 
-
-
     }
-
-    // TEST(ProducerConsumer, ManagedIntegerBufferProCon)
-    // {
-    //     auto managed = managed::open_or_create(managed_filename, managed_filesize);
-
-    //     std::span<int> array = managed.force_create<std::span<int>>("span_buffer", 10);
-
-    //     ASSERT_EQ(array.size(), 10);
-
-    //     int i = 0;
-    //     for (auto& e : array) e = i++;
-
-    //     auto url = url_of(array).value();
-
-    //     ASSERT_EQ(url.scheme(), managed::url_scheme);
-    //     ASSERT_EQ(url.host(), managed_filename);
-    //     ASSERT_EQ(url.path(), "/span_buffer/40");
-
-    //     auto parameter = json_t::parse(R"(
-    //         {
-    //             "buffer": {
-    //                 "index" : 0,
-    //                 "size" : 2,
-    //                 "offset": 2,
-    //                 "nb" : 3,
-    //                 "policy" : "next"
-    //             }
-    //         }
-    //     )");
-
-    //     auto p_res = producer<std::span<int>, host_context>::open(url, parameter);
-    //     auto c_res = consumer<std::span<int>, host_context>::open(url, parameter);
-
-    //     ASSERT_TRUE(p_res);
-    //     ASSERT_TRUE(c_res);
-
-    //     auto p = p_res.value();
-    //     auto c = c_res.value();
-
-    //     host_context ctx;
-
-    //     {
-    //         auto pv = p.view();
-    //         auto cv = c.view();
-
-    //         // same as parameter["buffer"]["size"]
-    //         ASSERT_EQ(pv.size(), 2);
-    //         ASSERT_EQ(cv.size(), 2);
-    //         ASSERT_EQ(pv.data() - cv.data(), 2);
-
-    //     }
-
-    // }
 
 } // namespace

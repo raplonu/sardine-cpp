@@ -1,13 +1,11 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/type/url.hpp>
 #include <sardine/region/managed/utility.hpp>
+#include <sardine/region/host.hpp>
+#include <sardine/mapping_descriptor/type_mapper.hpp>
 
 #include <emu/utility.hpp>
-#include <emu/optional.hpp>
-#include <emu/span.hpp>
-#include <emu/cstring_view.hpp>
 
 #include <fmt/format.h>
 
@@ -31,9 +29,11 @@ namespace managed::spe
         using char_ptr_holder_t = managed::char_ptr_holder_t;
 
         managed::shared_memory* shm_;
+        std::string name_;
 
-        managed_t(managed::shared_memory* shm)
+        managed_t(managed::shared_memory* shm, std::string name)
             : shm_{shm}
+            , name_(std::move(name))
         {}
 
         template<typename T, typename... Args>
@@ -101,20 +101,6 @@ namespace managed::spe
             return managed::spe::managed_adaptor<T>::destroy(*this, name);
         }
 
-        template<typename T>
-            requires (not emu::is_ref<T>)
-        auto offset_of(const T& value) const -> decltype(auto) {
-            auto addr = managed::spe::managed_adaptor<T>::address_of(*this, value);
-            return shm().get_handle_from_address(addr);
-        }
-
-        template<typename T>
-            requires (not emu::is_ref<T>)
-        auto from_offset(managed::handle_t offset) const -> decltype(auto) {
-            std::byte* address = reinterpret_cast<std::byte*>(shm_->get_address_from_handle(offset));
-            return managed::spe::managed_adaptor<T>::from_region(*this, span_b{address, 1});
-        }
-
         template<typename T, typename... Args>
         auto create_unchecked(char_ptr_holder_t name, Args&&... args) -> decltype(auto) {
             return managed::spe::managed_adaptor<T>::create(*this, name, EMU_FWD(args)...);
@@ -127,11 +113,34 @@ namespace managed::spe
             return managed::spe::managed_adaptor<T>::from_region(*this, span_b{reinterpret_cast<std::byte*>(address), count});
         }
 
+        template<typename T>
+        json::object manifest_of(T&& value) const {
+            auto region = managed::spe::managed_adaptor<T>::region_of(value);
+            auto offset = shm().get_handle_from_address(region.data());
+
+            //TODO: check belongs_to_segment
+
+            return json::object{
+                {scheme_key, region::host::manifest_scheme},
+                {data_key, {
+                    {region::host::path_key, name_},
+                    {region::host::kind_key, json::bj::value_from(region::host::ressource_kind::shm)},
+                    {region::host::offset_key, offset},
+                    {region::host::size_key, region.size()}
+                }},
+                {mapping_key, json::bj::value_from((type_mapper_from(value).mapping()))}
+            };
+        }
+
         managed::shared_memory& shm() const;
 
         managed::segment_manager& segment_manager() const;
 
         managed::named_range named() const;
+
+        cstring_view name() const {
+            return name_;
+        }
 
     private:
 
@@ -195,8 +204,7 @@ namespace spe
 
     };
 
-    template< typename Span >
-        requires (emu::cpts::span<Span> or emu::host::cpts::span<Span> )
+    template< emu::cpts::span Span >
     struct default_managed_adaptor< Span >
     {
         // T may be const, span::value_type is not.

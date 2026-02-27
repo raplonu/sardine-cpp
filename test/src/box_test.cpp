@@ -2,7 +2,9 @@
 #include <gmock/gmock.h>
 #include <config.hpp>
 
-#include <sardine/sardine.hpp>
+#include <sardine/sequenced.hpp>
+#include <sardine/region/host.hpp>
+#include <sardine/manifest.hpp>
 
 using namespace sardine;
 
@@ -11,28 +13,24 @@ namespace
 
     TEST(Box, ManagedIntegerBox)
     {
-        auto managed = region::managed::open_or_create(managed_filename, managed_filesize);
+        auto data = region::host::open_or_create_shm<int>("box_test_shm", 1);
+        auto& scalar = data[0];
 
-        host_context ctx;
+        auto m = region::host::manifest::create_shm_manifest<int>(
+            "box_test_shm"
+        );
 
-        int& scalar = managed.force_create<int>("integer_box", 42);
+        auto maybe_box = sequenced::box<int&>::from_manifest(m);
 
-        ASSERT_EQ(scalar, 42);
-
-        auto maybe_url = sardine::url_of(scalar);
-
-        ASSERT_TRUE(maybe_url) << "Could not create url: " << maybe_url.error().message();
-
-        auto url = maybe_url.value();
-
-        ASSERT_EQ(url.scheme(), region::host::url_scheme);
-        ASSERT_EQ(url.host(), region::host::shm_idenfier);
-
-        auto maybe_box = box<int&>::open(url);
-
-        ASSERT_TRUE(maybe_box) << "Could not open url: " << maybe_box.error().message() << " with url: " << url;
+        ASSERT_TRUE(maybe_box) << "Could not open manifest: " << maybe_box.error().message() << " with manifest: " << m;
 
         auto b = maybe_box.value();
+
+        sequenced::context ctx;
+
+        scalar = 42;
+
+        b.recv(ctx);
 
         ASSERT_EQ(b.value, 42);
 

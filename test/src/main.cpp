@@ -4,7 +4,7 @@
 #include <config.hpp>
 
 #include <boost/interprocess/shared_memory_object.hpp>
-#include <sardine/sardine.hpp>
+#include <sardine/cache.hpp>
 
 struct Environment : ::testing::Environment
 {

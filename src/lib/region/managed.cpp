@@ -25,15 +25,15 @@ namespace managed
 {
 
     managed_t open(std::string name) {
-        return {&manager::instance().open(name.c_str())};
+        return {&manager::instance().open(name.c_str()), std::move(name)};
     }
 
     managed_t create(std::string name, std::size_t file_size) {
-        return {&manager::instance().create(name.c_str(), file_size)};
+        return {&manager::instance().create(name.c_str(), file_size), std::move(name)};
     }
 
     managed_t open_or_create(std::string name, std::size_t file_size) {
-        return {&manager::instance().open_or_create(name.c_str(), file_size)};
+        return {&manager::instance().open_or_create(name.c_str(), file_size), std::move(name)};
     }
 
 } // namespace managed

@@ -2,10 +2,6 @@
 
 #include <sardine/type.hpp>
 
-#include <emu/span.hpp>
-#include <emu/capsule.hpp>
-#include <emu/cstring_view.hpp>
-
 #include <fmt/format.h>
 
 #include <boost/interprocess/shared_memory_object.hpp>
@@ -14,10 +10,6 @@
 #include <type_traits>
 #include <stdexcept>
 #include <ranges>
-
-// namespace nanobind {
-//     template <typename... Args> class ndarray;
-// }
 
 namespace sardine
 {
@@ -47,6 +39,14 @@ namespace sardine
             return std::ref(t);
         else
             return t;
+    }
+
+    template<typename T>
+    auto unwrap_ref(T&& value) -> decltype(auto){
+        if constexpr (emu::cpts::specialization_of<decltype(value), std::reference_wrapper>)
+            return EMU_FWD(value).get();
+        else
+            return EMU_FWD(value);
     }
 
     inline bool is_contained(span_cb region, span_cb data) {

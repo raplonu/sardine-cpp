@@ -11,7 +11,6 @@
 #include <emu/cstring_view.hpp>
 #include <emu/span.hpp>
 #include <emu/container.hpp>
-#include <emu/detail/dlpack_types.hpp>
 
 #include <cstddef>
 #include <string>
@@ -19,26 +18,20 @@
 
 namespace sardine
 {
+    inline constexpr auto scheme_key = "scheme";
+    inline constexpr auto mapping_key = "mapping";
+    inline constexpr auto data_key = "data";
+
     using std::size_t, std::byte, std::string, std::string_view, std::dynamic_extent;
 
-    using emu::span, emu::cstring_view;
+    using emu::span, emu::container, emu::cstring_view, emu::capsule;
 
     using emu::optional, emu::nullopt, emu::in_place, emu::unexpected;
 
-    using emu::dlpack::data_type_code_t;
-    using emu::dlpack::device_t, emu::dlpack::device_type_t;
-    using emu::dlpack::data_type_t, emu::dlpack::data_type_ext_t;
-
-    using span_b = std::span<std::byte>;
-    using span_cb = std::span<const std::byte>;
+    using span_b = std::span<byte>;
+    using span_cb = std::span<const byte>;
 
     using container_b = emu::container<byte>;
     using container_cb = emu::container<const byte>;
-
-    struct bytes_and_device {
-        container_b region;
-        span_b data;
-        emu::dlpack::device_t device;
-    };
 
 } // namespace sardine

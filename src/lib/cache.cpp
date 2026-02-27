@@ -70,7 +70,7 @@ namespace detail
         {
             if (entry.is_regular_file() && entry.path().filename().string().starts_with(prefix))
             {
-                fmt::print("Removing {}\n", entry.path().string());
+                EMU_DEBUG_LOGGER("Removing {}\n", entry.path().string());
                 std::filesystem::remove(entry.path());
             }
         }

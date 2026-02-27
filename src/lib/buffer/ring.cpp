@@ -1,32 +1,29 @@
 #include <sardine/buffer/ring.hpp>
+#include <sardine/type/json.hpp>
 
-#include <sardine/buffer.hpp>
+#include <sardine/package/sequenced.hpp>
+#include <sardine/package/memory.hpp>
 
 namespace sardine::ring
 {
 
-    index::index(box<size_t&> global_index, size_t buffer_nb, next_policy policy)
+    void tag_invoke( const json::value_from_tag&, json::value& jv, const next_policy& policy) {
+        jv = format_as(policy);
+    }
+
+    json::result< next_policy > tag_invoke( const json::try_value_to_tag< next_policy >&, const json::value& jv ) {
+        const auto& str = EMU_UNWRAP(jv.try_as_string());
+
+        return EMU_UNWRAP_OR_RETURN_ERROR(parse_policy(str));
+    }
+
+
+    index::index(sequenced::box<size_t&> global_index, size_t buffer_nb, next_policy policy)
         : global_index(std::move(global_index))
         , idx(this->global_index.value)
         , buffer_nb(buffer_nb)
         , policy(policy)
     {}
-
-    index::index(size_t& global_index, size_t buffer_nb, next_policy policy)
-        : global_index(global_index)
-        , idx(global_index)
-        , buffer_nb(buffer_nb)
-        , policy(policy)
-    {}
-
-    // result<index> open(sardine::url url, size_t buffer_nb, next_policy policy) {
-    //     auto global_index = box<size_t, host_context>::open(url);
-    //     if (not global_index)
-    //         return unexpected(global_index.error());
-
-    //     return index(*global_index, buffer_nb, policy);
-    // }
-
 
     void index::incr_local() {
         idx = (idx + 1) % buffer_nb;
@@ -36,12 +33,12 @@ namespace sardine::ring
         idx = (idx == 0 ? buffer_nb : idx) - 1;
     }
 
-    bool index::has_next(host_context& ctx) {
+    bool index::has_next(sequenced::context& ctx) {
         global_index.recv(ctx);
         return global_index.value != idx;
     }
 
-    void index::send(host_context& ctx) {
+    void index::send(sequenced::context& ctx) {
         save_index = global_index.value;
         global_index.value = idx;
         global_index.send(ctx);
@@ -49,7 +46,7 @@ namespace sardine::ring
         incr_local();
     }
 
-    void index::recv(host_context& ctx) {
+    void index::recv(sequenced::context& ctx) {
         // Always recv just in case.
         save_index = global_index.value;
         global_index.recv(ctx);
@@ -65,7 +62,7 @@ namespace sardine::ring
 
     }
 
-    void index::revert_send(host_context& ctx) {
+    void index::revert_send(sequenced::context& ctx) {
         global_index.value = save_index;
         global_index.send(ctx);
 
@@ -73,7 +70,7 @@ namespace sardine::ring
         decr_local();
     }
 
-    void index::revert_recv(host_context& ctx) {
+    void index::revert_recv(sequenced::context& ) {
         if (policy == next_policy::next) {
             decr_local();
         } else { // policy == next_policy::last
@@ -97,10 +94,10 @@ namespace sardine::ring
     //     auto global_index = EMU_UNWRAP(box<size_t&>::open(obj->at("index")));
 
     //     auto buffer_nb = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_parse_at<size_t>(*obj, buffer_nb_key),
-    //                                                      errc::ring_url_missing_buffer_nb);
+    //                                                      errc::ring_manifest_missing_buffer_nb);
 
     //     auto opt_policy = urls::try_get_at(*obj, policy_key);
-    //     EMU_TRUE_OR_RETURN_UN_EC(opt_policy, errc::ring_url_missing_policy);
+    //     EMU_TRUE_OR_RETURN_UN_EC(opt_policy, errc::ring_manifest_missing_policy);
     //     auto policy = parse_policy(*move(opt_policy));
     //     EMU_TRUE_OR_RETURN_ERROR(policy);
 
@@ -108,83 +105,62 @@ namespace sardine::ring
     // }
 
 
-    sardine::url index::url_of() const {
-        sardine::url u = global_index.url_of();
+    result<index> index::from_manifest(const json::object& manifest) {
+        auto buffer_nb = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, buffer_nb_key, size_t,
+            errc::ring_manifest_missing_buffer_nb,
+            "Ring buffer manifest is missing 'buffer_nb' field or it is not a number in manifest: {}", manifest);
 
-        auto param_ref = u.params();
+        auto policy = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, policy_key, next_policy,
+            errc::ring_manifest_missing_policy,
+            "Ring buffer manifest is missing 'policy' field or it is not a string in manifest: {}", manifest);
 
-        param_ref.set(buffer_nb_key, fmt::to_string(buffer_nb));
-        param_ref.set(policy_key, fmt::to_string(policy));
+        auto idx_manifest = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, index_box_key, json::object,
+            errc::ring_manifest_missing_index,
+            "Ring buffer manifest is missing 'index' field or it is not an object in manifest: {}", manifest);
 
-        return u;
+        auto global_index = EMU_UNWRAP(sequenced::box<size_t&>::from_manifest(idx_manifest));
+
+        return index(std::move(global_index), buffer_nb, policy);
     }
 
-    result<index> index::open(const url_view& url) {
-        auto params = url.params();
-
-        auto buffer_nb = urls::try_parse_at<size_t>(params, buffer_nb_key);
-        EMU_TRUE_OR_RETURN_UN_EC(buffer_nb, errc::ring_url_missing_buffer_nb);
-
-        auto opt_policy = urls::try_get_at(params, policy_key);
-        EMU_TRUE_OR_RETURN_UN_EC(opt_policy, errc::ring_url_missing_policy);
-        auto policy = parse_policy(*move(opt_policy));
-        EMU_TRUE_OR_RETURN_ERROR(policy);
-
-        auto global_index = EMU_UNWRAP(box<size_t&>::open(url));
-
-        return index(std::move(global_index), *buffer_nb, *policy);
-
-        // return box<size_t&>::open(url).map([&](auto global_index) -> index {
-        //     return index(std::move(global_index), *buffer_nb, *policy);
-        // });
-    }
-
-    sardine::url view_t::url_of() const {
-        sardine::url url(fmt::format("{}://", url_scheme));
-
-        {
-            auto param_ref = url.params();
-
-            param_ref.set(data_key  , pkg->data_url.c_str());
-            param_ref.set(index_key , idx.url_of().c_str());
-            param_ref.set(size_key  , fmt::to_string(size));
-            param_ref.set(offset_key, fmt::to_string(offset));
-            param_ref.set(stride_key, fmt::to_string(stride));
-        }
-
-        return url;
-    }
+    result<sequenced::s_package> make_package( const json::object& manifest, const request_info& info) {
 
 
-    result< sardine::package::s_memory_package > make_package( const url_view& u, device_type_t requested_dt) {
-        auto params = u.params();
+        auto ring_manifest = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, data_key, json::object);
 
-        auto size = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_parse_at<size_t>(params, size_key),
-                                                    errc::ring_url_missing_size);
+        auto size = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( ring_manifest, size_key, size_t,
+            errc::ring_manifest_missing_size,
+            "Ring buffer manifest is missing 'size' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto offset = urls::try_parse_at<size_t>(params, offset_key).value_or(0);
-        auto stride = urls::try_parse_at<size_t>(params, stride_key).value_or(std::dynamic_extent);
+        auto offset = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( ring_manifest, offset_key, size_t,
+            errc::ring_manifest_missing_offset,
+            "Ring buffer manifest is missing 'offset' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto data_url = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_get_at(params, data_key).map(make<url>),
-                                                        errc::ring_url_missing_data);
+        auto stride = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( ring_manifest, stride_key, size_t,
+            errc::ring_manifest_missing_stride,
+            "Ring buffer manifest is missing 'stride' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto idx_url = EMU_UNWRAP_OR_RETURN_UNEXPECTED(urls::try_get_at(params, index_key),
-                                                        errc::ring_url_missing_index);
+        auto data_manifest = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, data_manifest_key, json::object,
+            errc::ring_manifest_missing_data,
+            "Ring buffer manifest is missing 'data' field or it is not an object in manifest: {}", manifest);
 
-        auto pkg = EMU_UNWRAP(sardine::package::url_to_memory_package(data_url, requested_dt));
+        auto idx_manifest = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, index_manifest_key, json::object,
+            errc::ring_manifest_missing_index,
+            "Ring buffer manifest is missing 'index' field or it is not an object in manifest: {}", manifest);
 
-        auto bytes = pkg->bytes();
-        const auto& mapping = pkg->mapping();
+        auto s_pkg = EMU_UNWRAP(memory::manifest_to_memory_package(data_manifest, info));
+        auto mapping = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
+        auto idx = EMU_UNWRAP(index::from_manifest(idx_manifest));
 
-        auto idx = EMU_UNWRAP(index::open(url_view(idx_url)));
+        auto bytes = s_pkg->bytes();
 
-        return std::make_shared<memory_package>(bytes, mapping, std::move(idx), size, offset, stride, std::move(data_url), emu::capsule(std::move(pkg)));
+        return std::make_shared<sequenced_package>(bytes, std::move(mapping), std::move(idx), size, offset, stride, emu::capsule(std::move(s_pkg)));
     }
 
 } // namespace sardine::ring
 
-SARDINE_REGISTER_MEMORY_PACKAGE_FACTORY(
+SARDINE_REGISTER_SEQUENCED_PACKAGE_FACTORY(
     ring_memory_package,
-    sardine::ring::url_scheme,
+    sardine::ring::manifest_scheme,
     sardine::ring::make_package
 );

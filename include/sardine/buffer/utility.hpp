@@ -1,7 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/context.hpp>
+#include <sardine/sequenced.hpp>
 
 #include <vector>
 
@@ -45,37 +45,25 @@ namespace sardine::buffer
         {}
     };
 
-    template<typename Span>
-        requires emu::cpts::span<Span> or emu::host::cpts::span<Span>
-    struct storage< Span >
+    template<emu::cpts::tensor Tensor>
+    struct storage< Tensor >
     {
-        using value_type = typename Span::element_type;
-        //TODO: use unique_ptr instead of vector.
+        using tensor_traits = emu::tensor_traits<Tensor>;
+        using value_type = typename tensor_traits::element_type;
+
+        //TODO: Need to know where the data should be based on the package manifest. For now, we just copy it in a local vector.
+        // Unless the Tensor specifies a accessor that can tell where the data is, a default_accessor will leave the decision to the manifest.
         std::vector< value_type > local_data;
 
-        Span value;
+        Tensor value;
 
-        storage(Span shm_data)
-            : local_data(shm_data.begin(), shm_data.end())
+        storage(Tensor shm_data)
+            : local_data(
+                tensor_traits::data_handle(shm_data),
+                tensor_traits::data_handle(shm_data) + tensor_traits::required_span_size(shm_data)
+            )
             , value(local_data)
         {}
-    };
-
-    template<typename MdSpan>
-        requires emu::cpts::mdspan<MdSpan> or emu::host::cpts::mdspan<MdSpan>
-    struct storage< MdSpan >
-    {
-        using value_type = typename MdSpan::element_type;
-
-        //TODO: use unique_ptr instead of vector.
-        std::vector< value_type > local_data;
-        MdSpan value;
-
-        storage(MdSpan shm_data)
-            : local_data(shm_data.data_handle(), shm_data.required_span_size())
-            , value(local_data.data(), shm_data.mapping)
-        {}
-
     };
 
 namespace detail
@@ -92,9 +80,9 @@ namespace detail
      * @tparam Ctx
      */
     template<typename Src, typename Dst>
-    struct copy_impl<Src, Dst, host_context>
+    struct copy_impl<Src, Dst, sequenced::context>
     {
-        static void copy(const Src& src, Dst& dst, host_context& ) {
+        static void copy(const Src& src, Dst& dst, sequenced::context& ) {
             dst = src;
         }
     };

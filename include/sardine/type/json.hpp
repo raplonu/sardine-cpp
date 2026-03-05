@@ -23,6 +23,9 @@ namespace cpts
     template<typename T>
     concept has_json_from = boost::json::has_value_from< T >::value;
 
+    template<typename T>
+    concept any_json_type = std::same_as<T, json::object> || std::same_as<T, json::array> || std::same_as<T, json::string> || std::same_as<T, json::value>;
+
 } // namespace cpts
 
 namespace json
@@ -121,6 +124,11 @@ namespace internal
     }
 
     template<typename T>
+    sardine::result<T> try_value_to(const value& jv) {
+        return as_sardine_result( bj::try_value_to<T>(jv) );
+    }
+
+    template<typename T>
     T value_or(const object& obj, string_view key, T&& default_value) {
         auto res = try_access_value_to<T>(obj, key);
 
@@ -160,6 +168,16 @@ namespace internal
             return EMU_FWD(default_value);
     }
 
+    template<typename T>
+    T value_or(const value& jv, T&& default_value) {
+        auto res = try_value_to<T>(jv);
+
+        if (res)
+            return std::move(res).value();
+        else
+            return EMU_FWD(default_value);
+    }
+
 } // namespace sardine::json
 
 template <> struct fmt::formatter<sardine::json::value > : ostream_formatter {};
@@ -167,11 +185,17 @@ template <> struct fmt::formatter<sardine::json::object > : ostream_formatter {}
 template <> struct fmt::formatter<sardine::json::array > : ostream_formatter {};
 template <> struct fmt::formatter<sardine::json::string > : ostream_formatter {};
 
-#define SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(JSON_VALUE, IDX, TYPE) \
+#define SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(JSON_VALUE, IDX, TYPE) \
     EMU_UNWRAP( ::sardine::json::internal::try_access_value_to<TYPE>(JSON_VALUE, IDX) )
 
-#define SARDINE_JSON_UNWRAP_VALUE_TO(JSON_VALUE, IDX, TYPE) \
+#define SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(JSON_VALUE, IDX, TYPE) \
     EMU_UNWRAP( ::sardine::json::try_access_value_to<TYPE>(JSON_VALUE, IDX) )
 
-#define SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG(JSON_VALUE, IDX, TYPE, EC, ...) \
+#define SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG(JSON_VALUE, IDX, TYPE, EC, ...) \
     EMU_UNWRAP_OR_RETURN_UN_EC_LOG( ::sardine::json::try_access_value_to<TYPE>(JSON_VALUE, IDX), EC, __VA_ARGS__ )
+
+#define SARDINE_JSON_UNWRAP_TRY_VALUE_TO(JSON_VALUE, TYPE) \
+    EMU_UNWRAP( ::sardine::json::try_value_to<TYPE>(JSON_VALUE) )
+
+#define SARDINE_JSON_UNWRAP_TRY_VALUE_TO_OR_LOG(JSON_VALUE, TYPE, EC, ...) \
+    EMU_UNWRAP_OR_RETURN_UN_EC_LOG( ::sardine::json::try_value_to<TYPE>(JSON_VALUE), EC, __VA_ARGS__ )

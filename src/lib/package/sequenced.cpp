@@ -73,7 +73,7 @@ namespace detail
 
     template<>
     result<s_package<sequenced::context>> manifest_to_package<sequenced::context>(const json::object& manifest, const request_info& info) {
-        json::string scheme = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, scheme_key, json::string);
+        json::string scheme = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, scheme_key, json::string);
 
         {
             const auto& bri = sequenced::buffer_registry_instance();
@@ -84,7 +84,7 @@ namespace detail
         }
         {
             auto s_pkg = EMU_UNWRAP(sardine::memory::manifest_to_memory_package(manifest, info));
-            auto mapping = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
+            auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
 
             return make_shared<detail::memory_to_buffer_package>(std::move(s_pkg), std::move(mapping));
         }

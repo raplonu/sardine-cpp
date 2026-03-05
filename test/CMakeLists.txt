@@ -15,6 +15,7 @@ add_executable(sardinetest
     src/box_test.cpp
     # src/view_test.cpp
     src/producer_consumer_test.cpp
+    src/custom_type_test.cpp
 )
 
 target_include_directories(sardinetest PRIVATE include)

@@ -44,8 +44,8 @@ namespace boost::json
     system::result< sardine::dlpack::device_t > tag_invoke(const try_value_to_tag< sardine::dlpack::device_t >&, const value& jv ) {
         const auto& obj = EMU_UNWRAP(jv.try_as_object());
 
-        auto device_type = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::device_type_id, sardine::dlpack::device_type_t);
-        auto device_id   = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::device_id_id  , int32_t                       );
+        auto device_type = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::device_type_id, sardine::dlpack::device_type_t);
+        auto device_id   = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::device_id_id  , int32_t                       );
 
         return sardine::dlpack::device_t{device_type, device_id};
     }
@@ -59,9 +59,9 @@ namespace boost::json
     system::result< sardine::dlpack::data_type_t > tag_invoke(const try_value_to_tag< sardine::dlpack::data_type_t >&, const value& jv ) {
         const auto& obj = EMU_UNWRAP(jv.try_as_object());
 
-        auto code  = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_code_id , uint8_t );
-        auto bits  = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_bits_id , uint8_t );
-        auto lanes = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_lanes_id, uint16_t);
+        auto code  = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_code_id , uint8_t );
+        auto bits  = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_bits_id , uint8_t );
+        auto lanes = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_lanes_id, uint16_t);
 
         return sardine::dlpack::data_type_t{code, bits, lanes};
     }
@@ -69,9 +69,9 @@ namespace boost::json
     system::result< sardine::dlpack::data_type_ext_t > tag_invoke(const try_value_to_tag< sardine::dlpack::data_type_ext_t >&, const value& jv ) {
         const auto& obj = EMU_UNWRAP(jv.try_as_object());
 
-        auto code  = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_code_id , uint8_t );
-        auto bits  = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_bits_id , uint8_t );
-        auto lanes = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_lanes_id, uint16_t);
+        auto code  = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_code_id , uint8_t );
+        auto bits  = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_bits_id , uint8_t );
+        auto lanes = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_lanes_id, uint16_t);
 
         return sardine::dlpack::data_type_ext_t{code, bits, lanes};
     }

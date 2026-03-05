@@ -33,18 +33,18 @@ namespace sardine::region::host
     };
 
     result<memory::s_package> make_package(const json::object& manifest) {
-        auto r_kind = SARDINE_JSON_UNWRAP_VALUE_TO( manifest, kind_key, ressource_kind);
+        auto r_kind = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO( manifest, kind_key, ressource_kind);
             // errc::host_manifest_invalid_kind,
             // "Host region manifest is missing 'kind' field or it is not a string in manifest: {}", manifest);
 
         auto offset = json::value_or<size_t>(manifest, offset_key, 0);
-        auto size = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, size_key, size_t);
+        auto size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, size_key, size_t);
 
         container_b region;
 
         // first check if the memory is already open.
         if (r_kind == ressource_kind::shm or r_kind == ressource_kind::file) {
-            fs::path path = SARDINE_JSON_UNWRAP_VALUE_TO( manifest, path_key, string);
+            fs::path path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO( manifest, path_key, string);
                 // errc::host_manifest_invalid_path,
                 // "Host region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
 

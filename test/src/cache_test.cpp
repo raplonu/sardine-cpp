@@ -22,4 +22,16 @@ namespace
 
     }
 
+    // TEST(Cache, VectorTest)
+    // {
+    //     try {
+    //         auto vec = cache::request<sardine::region::managed::vector<int>>(512, 0);
+
+    //         ASSERT_EQ(vec.size(), 512);
+
+    //     } catch (const std::exception& e) {
+    //         fmt::print(stderr, "Cache allocation failed: {}\n", e.what());
+    //     }
+    // }
+
 } // namespace

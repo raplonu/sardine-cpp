@@ -79,6 +79,10 @@ namespace sardine
                 return "host unknown region kind";
             case errc::host_non_local_region:
                 return "host non local region";
+            case errc::host_size_mismatch:
+                return "host region size mismatch";
+
+
 
             // case errc::managed_invalid_url_segment_count:
             //     return "managed invalid url segment count, expected 2";
@@ -123,6 +127,8 @@ namespace sardine
             case errc::ring_manifest_missing_stride:
                 return "ring manifest missing stride";
 
+            case errc::cache_max_attempts_exceeded:
+                return "cache maximum attempts exceeded";
 
             // case errc::location_cuda_unsupported_source_memory:
             //     return "location cuda unsupported source memory";

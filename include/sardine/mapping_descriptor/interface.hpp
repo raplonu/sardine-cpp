@@ -44,6 +44,10 @@ namespace interface
             return dt.bits * dt.lanes / CHAR_BIT;
         }
 
+        size_t required_span_size() const {
+            return emu::required_span_size(strides(), extents());
+        }
+
     };
 
     void tag_invoke( const json::value_from_tag&, json::value& jv, const mapping_descriptor & desc );
@@ -86,5 +90,12 @@ namespace interface
         } else // TODO: Use specialization pattern to allow custom layouts without modifying this function.
             static_assert(emu::dependent_false<Mapping>, "Layout is not supported.");
     }
+
+namespace manifest
+{
+
+    json::object create_mapping_manifest(const interface::mapping_descriptor& md);
+
+} // namespace manifest
 
 } // namespace sardine

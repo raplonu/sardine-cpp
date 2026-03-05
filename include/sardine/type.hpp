@@ -21,6 +21,7 @@ namespace sardine
     inline constexpr auto scheme_key = "scheme";
     inline constexpr auto mapping_key = "mapping";
     inline constexpr auto data_key = "data";
+    inline constexpr auto payload_key = "payload";
 
     using std::size_t, std::byte, std::string, std::string_view, std::dynamic_extent;
 

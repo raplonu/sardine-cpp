@@ -1,9 +1,11 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/manifest.hpp>
 #include <sardine/package/interface.hpp>
 #include <sardine/type/json.hpp>
 #include <sardine/region/host/utility.hpp>
+#include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/type_mapper.hpp>
 
 #include <emu/tensor_traits.hpp>
@@ -58,6 +60,27 @@ namespace sardine::region::host
         return emu::as_t<T>(open_or_create_file(std::move(path), size * sizeof(T), read_only));
     }
 
+    container_b open_local(uuid tag);
+
+    container_b create_local(uuid tag, size_t size);
+
+    container_b open_or_create_local(uuid tag, size_t size);
+
+     template<typename T>
+    container<T> open_local(uuid tag) {
+        return emu::as_t<T>(open_local(tag));
+    }
+
+    template<typename T>
+    container<T> create_local(uuid tag, size_t size) {
+        return emu::as_t<T>(create_local(tag, size * sizeof(T)));
+    }
+
+    template<typename T>
+    container<T> open_or_create_local(uuid tag, size_t size) {
+        return emu::as_t<T>(open_or_create_local(tag, size * sizeof(T)));
+    }
+
     result<container_b> bytes_from_manifest(const json::object& manifest, const request_info& info);
 
     template<typename T>
@@ -103,34 +126,60 @@ namespace manifest
     template<typename T>
     inline json::object create_shm_manifest(
         string_view shm_name,
-        span<const size_t> extents = {},
-        span<const size_t> strides = {},
+        std::vector<size_t> extents = {},
+        std::vector<size_t> strides = {},
         size_t offset = 0,
         bool is_const = false
     ) {
         return json::object{
             {scheme_key, manifest_scheme},
             {data_key, create_shm_data_manifest(shm_name, emu::required_span_size(extents, strides) * sizeof(T))},
-            {mapping_key, sardine::manifest::create_mapping_manifest<T>(extents, strides, offset, is_const)}
+            {mapping_key, sardine::manifest::create_mapping_manifest(make_mapping_descriptor<T>(extents, strides, offset, is_const))}
         };
     }
 
     template<typename T>
     inline json::object create_file_manifest(
         string_view file_path,
-        span<const size_t> extents = {},
-        span<const size_t> strides = {},
+        std::vector<size_t> extents = {},
+        std::vector<size_t> strides = {},
         size_t offset = 0,
         bool is_const = false
     ) {
         return json::object{
             {scheme_key, manifest_scheme},
             {data_key, create_file_data_manifest(file_path, emu::required_span_size(extents, strides) * sizeof(T))},
-            {mapping_key, sardine::manifest::create_mapping_manifest<T>(extents, strides, offset, is_const)}
+            {mapping_key, sardine::manifest::create_mapping_manifest(make_mapping_descriptor<T>(extents, strides, offset, is_const))}
         };
     }
 
+    inline json::object make_shm_manifest(
+        const manifest_request_ref& manifest_request,
+        string_view shm_name
+    ) {
+        const auto& mapping = manifest_request.mapping();
+
+        return json::object{
+            {scheme_key, manifest_scheme},
+            {data_key, create_shm_data_manifest(shm_name, mapping.required_span_size() * mapping.item_size())},
+            {payload_key, manifest_request.value_manifest()},
+            {mapping_key, sardine::manifest::create_mapping_manifest(mapping)}
+        };
+    }
 
 } // namespace manifest
+
+    struct shm_factory
+    {
+        std::string name;
+        size_t offset = 0;
+
+        jso::object operator()(const interface::mapping_descriptor& mapping) const {
+            return json::object{
+                {scheme_key, manifest_scheme},
+                {data_key, manifest::create_shm_data_manifest(name, mapping.required_span_size() * mapping.item_size())}
+            };
+        }
+    };
 
 } // namespace sardine::region::host

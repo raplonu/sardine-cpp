@@ -106,15 +106,15 @@ namespace sardine::ring
 
 
     result<index> index::from_manifest(const json::object& manifest) {
-        auto buffer_nb = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, buffer_nb_key, size_t,
+        auto buffer_nb = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, buffer_nb_key, size_t,
             errc::ring_manifest_missing_buffer_nb,
             "Ring buffer manifest is missing 'buffer_nb' field or it is not a number in manifest: {}", manifest);
 
-        auto policy = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, policy_key, next_policy,
+        auto policy = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, policy_key, next_policy,
             errc::ring_manifest_missing_policy,
             "Ring buffer manifest is missing 'policy' field or it is not a string in manifest: {}", manifest);
 
-        auto idx_manifest = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, index_box_key, json::object,
+        auto idx_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, index_box_key, json::object,
             errc::ring_manifest_missing_index,
             "Ring buffer manifest is missing 'index' field or it is not an object in manifest: {}", manifest);
 
@@ -126,30 +126,30 @@ namespace sardine::ring
     result<sequenced::s_package> make_package( const json::object& manifest, const request_info& info) {
 
 
-        auto ring_manifest = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, data_key, json::object);
+        auto ring_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
 
-        auto size = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( ring_manifest, size_key, size_t,
+        auto size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( ring_manifest, size_key, size_t,
             errc::ring_manifest_missing_size,
             "Ring buffer manifest is missing 'size' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto offset = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( ring_manifest, offset_key, size_t,
+        auto offset = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( ring_manifest, offset_key, size_t,
             errc::ring_manifest_missing_offset,
             "Ring buffer manifest is missing 'offset' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto stride = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( ring_manifest, stride_key, size_t,
+        auto stride = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( ring_manifest, stride_key, size_t,
             errc::ring_manifest_missing_stride,
             "Ring buffer manifest is missing 'stride' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto data_manifest = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, data_manifest_key, json::object,
+        auto data_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, data_manifest_key, json::object,
             errc::ring_manifest_missing_data,
             "Ring buffer manifest is missing 'data' field or it is not an object in manifest: {}", manifest);
 
-        auto idx_manifest = SARDINE_JSON_UNWRAP_VALUE_TO_OR_LOG( manifest, index_manifest_key, json::object,
+        auto idx_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, index_manifest_key, json::object,
             errc::ring_manifest_missing_index,
             "Ring buffer manifest is missing 'index' field or it is not an object in manifest: {}", manifest);
 
         auto s_pkg = EMU_UNWRAP(memory::manifest_to_memory_package(data_manifest, info));
-        auto mapping = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
+        auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
         auto idx = EMU_UNWRAP(index::from_manifest(idx_manifest));
 
         auto bytes = s_pkg->bytes();

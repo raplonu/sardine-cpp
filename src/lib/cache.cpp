@@ -14,14 +14,12 @@ namespace detail
 
     using region::managed_t;
 
-    constexpr size_t default_cache_size = 1024 * 1024;
 
     managed_t get_next_managed_cache(size_t required_space) {
         static size_t current_idx = 0;
-        if (required_space > 1024 * 1024 * 1024) {
-            throw std::runtime_error("Cache size too large");
-        }
-        return region::managed::open_or_create(fmt::format("sardine_cache_{}", current_idx++), std::max(required_space, default_cache_size));
+        const auto cache_name = fmt::format("sardine_cache_{}", current_idx++);
+        EMU_DEBUG_LOGGER("Creating new cache {} and size {} bytes\n", cache_name, required_space);
+        return region::managed::open_or_create(cache_name, required_space);
     }
 
     struct cache_manager {
@@ -44,12 +42,7 @@ namespace detail
                     return cache;
             }
             // Creating a new cache until we find one with enough space
-            while(true) {
-                //
-                auto cache = caches.emplace_back(get_next_managed_cache(required_space));
-                if (cache.shm().get_free_memory() >= required_space)
-                    return cache;
-            }
+            return caches.emplace_back(get_next_managed_cache(required_space * 2));
         }
     };
 

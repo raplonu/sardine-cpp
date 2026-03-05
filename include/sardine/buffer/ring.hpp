@@ -232,4 +232,45 @@ namespace manifest
 
 } // namespace manifest
 
+    template<typename MemoryFactory>
+    struct ring_factory
+    {
+        MemoryFactory memory_factory;
+        size_t buffer_nb;
+        next_policy policy;
+        optional<size_t> offset;
+        optional<size_t> stride;
+
+        ring_factory(MemoryFactory memory_factory, size_t buffer_nb, next_policy policy = next_policy::next, size_t offset = 0, size_t stride = std::dynamic_extent)
+            : memory_factory(std::move(memory_factory))
+            , buffer_nb(buffer_nb)
+            , policy(policy)
+            , offset(offset)
+            , stride(stride)
+        {}
+
+        ring_factory(MemoryFactory memory_factory, size_t buffer_nb, next_policy policy = next_policy::next)
+            : memory_factory(std::move(memory_factory))
+            , buffer_nb(buffer_nb)
+            , policy(policy)
+            , offset(offset)
+            , stride(stride)
+        {}
+
+        json::object operator()(const buffer::interface::mapping_descriptor& mapping) const {
+            auto data_manifest = memory_factory(mapping);
+
+            return json::object{
+                {scheme_key, manifest_scheme},
+                {data_manifest_key, std::move(data_manifest)},
+                {buffer_nb_key, buffer_nb},
+                {policy_key, json::bj::value_from(policy)},
+
+            };
+        }
+    };
+
+    template<typename MemoryFactory>
+    ring_factory(MemoryFactory memory_factory, size_t buffer_nb, next_policy policy, size_t offset, size_t stride) -> ring_factory<MemoryFactory>;
+
 } // namespace sardine::ring

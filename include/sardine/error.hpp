@@ -55,6 +55,7 @@ namespace sardine
         host_unknown_region,
         host_unknow_region_kind,
         host_non_local_region,
+        host_size_mismatch,
 
         // cuda_module_not_build,
         // cuda_invalid_memory_type,
@@ -77,6 +78,8 @@ namespace sardine
         ring_manifest_missing_offset,
         ring_manifest_invalid_policy,
         ring_manifest_missing_stride,
+
+        cache_max_attempts_exceeded,
 
         // location_cuda_unsupported_source_memory,
         // location_cuda_device_region_not_registered,

@@ -19,13 +19,13 @@ namespace sardine::memory
     }
 
     result<s_package> manifest_to_memory_package(const json::object& manifest, const request_info& info) {
-        json::string scheme = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, scheme_key, json::string);
+        json::string scheme = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, scheme_key, json::string);
 
         const auto& mri = memory_registry_instance();
         auto it = mri.find(string_view(scheme));
 
         if (it != mri.end()) {
-            auto data = SARDINE_JSON_UNWRAP_VALUE_TO(manifest, data_key, json::object);
+            auto data = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
 
             auto res = EMU_UNWRAP(it->second(data));
 

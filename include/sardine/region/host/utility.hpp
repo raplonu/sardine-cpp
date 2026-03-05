@@ -10,9 +10,13 @@
 #include <boost/interprocess/file_mapping.hpp>
 #include <boost/interprocess/shared_memory_object.hpp>
 
+#include <boost/uuid/uuid.hpp>
+
 namespace sardine::region::host
 {
     using m_region = boost::interprocess::mapped_region;
+
+    using boost::uuids::uuid;
 
     inline constexpr auto shm_idenfier = "shm";
     inline constexpr auto file_idenfier = "file";

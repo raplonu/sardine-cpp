@@ -5,6 +5,9 @@
 #include <sardine/type/dlpack.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 
+#include <emu/dlpack.hpp>
+#include <emu/detail/mdspan_types.hpp>
+
 #include <vector>
 
 namespace sardine
@@ -24,7 +27,10 @@ namespace sardine
         default_mapping_descriptor() = default;
 
         default_mapping_descriptor(
-            std::vector<size_t> extents, std::vector<size_t> strides, dlpack::data_type_ext_t data_type, size_t offset, bool is_const
+            std::vector<size_t> extents,
+            std::vector<size_t> strides,
+            dlpack::data_type_ext_t data_type,
+            size_t offset, bool is_const
         );
 
         default_mapping_descriptor(const default_mapping_descriptor&) = default;
@@ -44,8 +50,50 @@ namespace sardine
         bool is_const() const override { return is_const_; }
     };
 
+    template<emu::cpts::mapping Mapping>
+    default_mapping_descriptor from_mapping(const Mapping& mapping, size_t offset) {
+        std::vector<size_t> extents; extents.resize(extents_type::rank());
+        for (size_t i = 0; i < extents_type::rank(); ++i)
+            extents[i] = mapping.extents().extent(i);
+
+        std::vector<size_t> strides;
+        if (not mapping_type::is_always_exhaustive() and not mapping.is_exhaustive()) {
+            strides.resize(extents_type::rank());
+            for (size_t i = 0; i < extents_type::rank(); ++i)
+                strides[i] = mapping.stride(i);
+        }
+
+        return default_mapping_descriptor(
+                /* extents   = */ std::move(extents),
+                /* strides   = */ std::move(strides),
+                /* data_type = */ emu::dlpack::data_type_ext<value_type>,
+                /* offset    = */ offset_,
+                /* is_const  = */ emu::is_const<element_type>
+        );
+    }
+
     void tag_invoke( const json::value_from_tag&, json::value& jv, const default_mapping_descriptor & desc );
 
     json::result<default_mapping_descriptor> tag_invoke( const json::try_value_to_tag< default_mapping_descriptor >&, const json::value& jv);
+
+    template<typename T>
+    default_mapping_descriptor make_mapping_descriptor(
+        std::vector<size_t> extents = {},
+        std::vector<size_t> strides = {},
+        size_t offset = 0,
+        bool is_const = false
+    ) {
+        return default_mapping_descriptor(extents, strides, emu::dlpack::data_type_ext<T>, offset, is_const);
+    }
+
+    template<typename T>
+    std::shared_ptr<interface::mapping_descriptor> make_shared_mapping_descriptor(
+        std::vector<size_t> extents = {},
+        std::vector<size_t> strides = {},
+        size_t offset = 0,
+        bool is_const = false
+    ) {
+        return std::make_shared<default_mapping_descriptor>(extents, strides, emu::dlpack::data_type_ext<T>, offset, is_const);
+    }
 
 } // namespace sardine

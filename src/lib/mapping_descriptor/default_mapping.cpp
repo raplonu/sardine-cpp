@@ -17,8 +17,8 @@ namespace sardine
     json::result<default_mapping_descriptor> tag_invoke( const json::try_value_to_tag< default_mapping_descriptor >&, const json::value& jv) {
         const auto& obj = EMU_UNWRAP(jv.try_as_object());
 
-        auto data_type = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, data_type_key, dlpack::data_type_ext_t);
-        auto extents = SARDINE_JSON_UNWRAP_VALUE_TO_INTERNAL(obj, extent_key, std::vector<size_t>    );
+        auto data_type = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, data_type_key, dlpack::data_type_ext_t);
+        auto extents = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, extent_key, std::vector<size_t>    );
 
         auto strides  = json::value_or(obj, stride_key  , std::vector<size_t>{} );
         auto offset   = json::value_or(obj, offset_key  , size_t{0}             );

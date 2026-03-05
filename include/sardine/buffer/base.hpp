@@ -60,33 +60,35 @@ namespace sardine
 
             return box{ type_mapper, std::move(pkg) };
         }
+
+        
     };
 
-    template<typename T, typename Ctx>
-    struct view_t : type_mapper < T >
-    {
-        using mapper_t = type_mapper< T >;
+    // template<typename T, typename Ctx>
+    // struct view_t : type_mapper < T >
+    // {
+    //     using mapper_t = type_mapper< T >;
 
-        buffer::s_package<Ctx> pkg;
-        buffer::interface::view_t* view_;
+    //     buffer::s_package<Ctx> pkg;
+    //     buffer::interface::view_t* view_;
 
-        view_t(mapper_t t_mapper, buffer::s_package<Ctx> && pkg)
-            : mapper_t(std::move(t_mapper))
-            , pkg(std::move(pkg))
-            , view_(&this->pkg->consumer()) // cast consumer into view_t.
-        {}
+    //     view_t(mapper_t t_mapper, buffer::s_package<Ctx> && pkg)
+    //         : mapper_t(std::move(t_mapper))
+    //         , pkg(std::move(pkg))
+    //         , view_(&this->pkg->consumer()) // cast consumer into view_t.
+    //     {}
 
-        auto view() const -> T {
-            return this->convert(view_->bytes());
-        }
+    //     auto view() const -> T {
+    //         return this->convert(view_->bytes());
+    //     }
 
-        static auto from_manifest(const json::object& manigest) -> result<view_t>  {
-            auto pkg = EMU_UNWRAP(buffer::manifest_to_package<Ctx>(manigest, make_request_info<T>()));
-            auto type_mapper = EMU_UNWRAP(sardine::mapper_from_mapping<T>(pkg->mapping()));
+    //     static auto from_manifest(const json::object& manigest) -> result<view_t>  {
+    //         auto pkg = EMU_UNWRAP(buffer::manifest_to_package<Ctx>(manigest, make_request_info<T>()));
+    //         auto type_mapper = EMU_UNWRAP(sardine::mapper_from_mapping<T>(pkg->mapping()));
 
-            return view_t{ type_mapper, std::move(pkg) };
-        }
-    };
+    //         return view_t{ type_mapper, std::move(pkg) };
+    //     }
+    // };
 
     template <typename T, typename Ctx>
     struct producer : type_mapper< T >

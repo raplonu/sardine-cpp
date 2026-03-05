@@ -21,7 +21,7 @@ class sardineConan(ConanFile):
 
     def requirements(self):
 
-        self.requires('emu/1.0.0', transitive_headers=True, transitive_libs=True, options={"python": self.options.python_module})
+        self.requires('emu/0.1.0-rc.4', transitive_headers=True, transitive_libs=True, options={"python": self.options.python_module})
         self.requires('boost/1.86.0', transitive_headers=True, override=True)
         # self.requires('fmt/11.0.0', transitive_headers=True)
 

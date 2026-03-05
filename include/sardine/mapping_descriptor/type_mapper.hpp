@@ -10,6 +10,7 @@
 #include <emu/concepts.hpp>
 #include <emu/cstring_view.hpp>
 #include <emu/capsule.hpp>
+#include <emu/owned_ref.hpp>
 #include <emu/numeric_type.hpp>
 #include <emu/type_name.hpp>
 
@@ -139,6 +140,45 @@ namespace detail
             );
         }
 
+        template<typename ManifestFactory>
+        static json::array make_manifest(ManifestFactory&& factory) {
+            return json::array{};
+        };
+
+    };
+
+    template<typename T>
+    struct type_mapper< emu::owned_ref<T> > : type_mapper<T>
+    {
+        using base_t = type_mapper<T>;
+        using type = typename base_t::type;
+        using element_type = typename base_t::element_type;
+        using value_type = typename base_t::value_type;
+
+        using base_t::base_t;
+
+    private:
+
+        type_mapper(base_t base): base_t(base) {}
+
+    public:
+
+        static type_mapper from_mapping(const interface::mapping_descriptor& md) {
+            return type_mapper{base_t::from_mapping(md)};
+        }
+
+        static type_mapper from(const type& t) {
+            return type_mapper{base_t::from(t)};
+        }
+
+        auto convert(const container_b& buffer) const -> decltype(auto) {
+            return emu::owned_ref<T>{base_t::convert(buffer), emu::capsule(buffer.capsule())};
+        }
+
+        template<typename TT>
+        static auto as_bytes(TT&& value) {
+            return base_t::as_bytes(EMU_FWD(value).get());
+        }
     };
 
     template<typename Range>
@@ -231,6 +271,11 @@ namespace detail
                   /* is_const = */ emu::is_const<element_type>
             );
         }
+
+        template<typename ManifestFactory>
+        static json::array make_manifest(size_t n, ManifestFactory&& factory) {
+            return json::array{};
+        };
 
     };
 
@@ -343,6 +388,11 @@ namespace detail
             );
         }
 
+        template<typename ManifestFactory>
+        static json::array make_manifest(mapping_type mapping, ManifestFactory&& factory) {
+            return json::array{};
+        };
+
 
     };
 
@@ -359,26 +409,5 @@ namespace detail
     {
         return type_mapper<T>::from(value);
     }
-
-namespace manifest
-{
-
-    template<typename T>
-    json::object create_mapping_manifest(
-        span<const size_t> extents = {},
-        span<const size_t> strides = {},
-        size_t offset = 0,
-        bool is_const = false
-    ) {
-        return json::object{
-            {extent_key, json::array(extents.begin(), extents.end())},
-            {stride_key, json::array(strides.begin(), strides.end())},
-            {data_type_key, json::bj::value_from(emu::dlpack::data_type_ext<T>)},
-            {offset_key, offset},
-            {is_const_key, is_const}
-        };
-    }
-
-} // namespace manifest
 
 } // namespace sardine

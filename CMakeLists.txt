@@ -37,6 +37,8 @@ target_sources(sardine
         src/lib/memory_converter.cpp
         src/lib/buffer/ring.cpp
         src/lib/cache.cpp
+        # src/lib/utility/sync/barrier.cpp
+        # src/lib/utility/sync/spin_lock.cpp
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS

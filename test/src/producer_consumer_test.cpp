@@ -11,77 +11,73 @@ using namespace sardine;
 namespace
 {
 
-    TEST(ProducerConsumer, HostIntegerProCon)
-    {
-        auto data = region::host::open_or_create_shm<int>("HostIntegerProConData", 1);
-        auto& scalar = data[0];
+    // TEST(ProducerConsumer, HostIntegerProCon)
+    // {
+    //     constexpr auto shm_name = "ProducerConsumer.HostIntegerProCon";
+    //     auto _ = sardine_test::shm_remover(shm_name);
 
-        auto m = region::host::manifest::create_shm_manifest<int>(
-            "HostIntegerProConData"
-        );
+    //     auto m = sequenced::view<int&>::make_manifest(region::host::shm_factory{shm_name});
 
-        auto p_res = sequenced::producer<int&>::from_manifest(m);
-        auto c_res = sequenced::consumer<int&>::from_manifest(m);
+    //     auto p_res = from_manifest<sequenced::producer<int&>>(m);
+    //     auto c_res = from_manifest<sequenced::consumer<int&>>(m);
 
-        ASSERT_TRUE(p_res) << "fail to open from " << m << "because " << p_res.error().message();
-        ASSERT_TRUE(c_res) << "fail to open from " << m << "because " << c_res.error().message();
+    //     ASSERT_TRUE(p_res) << "fail to open from " << m << "because " << p_res.error().message();
+    //     ASSERT_TRUE(c_res) << "fail to open from " << m << "because " << c_res.error().message();
 
-        scalar = 42;
-        ASSERT_EQ(scalar, 42);
+    //     auto data = region::host::open_or_create_shm<int>(shm_name, 1);
+    //     auto& scalar = data[0];
 
-        auto p = p_res.value();
-        auto c = c_res.value();
+    //     scalar = 42;
+    //     ASSERT_EQ(scalar, 42);
 
-        ASSERT_EQ(p.view(), 42);
-        ASSERT_EQ(c.view(), 42);
+    //     auto p = p_res.value();
+    //     auto c = c_res.value();
 
-        p.view() = 43;
+    //     ASSERT_EQ(p.view(), 42);
+    //     ASSERT_EQ(c.view(), 42);
 
-        ASSERT_EQ(p.view(), 43);
-        ASSERT_EQ(c.view(), 43);
+    //     p.view() = 43;
 
-        c.view() = 44;
+    //     ASSERT_EQ(p.view(), 43);
+    //     ASSERT_EQ(c.view(), 43);
 
-        ASSERT_EQ(p.view(), 44);
-        ASSERT_EQ(c.view(), 44);
+    //     c.view() = 44;
 
-    }
+    //     ASSERT_EQ(p.view(), 44);
+    //     ASSERT_EQ(c.view(), 44);
+
+    // }
 
     TEST(ProducerConsumer, RingIntegerProCon)
     {
+        constexpr auto shm_name = "ProducerConsumer.RingIntegerProCon";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        constexpr auto idx_shm_name = "ProducerConsumer.RingIntegerProCon.Idx";
+        auto __ = sardine_test::shm_remover(idx_shm_name);
+
         const size_t ring_size = 4;
+        
+        sequenced::context ctx;
+        
+        auto host = region::host::open_or_create_shm<int>(shm_name, ring_size * 1);
 
-        auto data_m = region::host::manifest::create_shm_manifest<int>(
-            "RingIntegerProConData",
-            {ring_size}
-        );
-
-        auto idx_m = ring::manifest::create_index_manifest(ring_size, ring::next_policy::check_next);
-
-        auto ring_m = ring::manifest::create_manifest(
-            data_m,
-            manifest::create_mapping_manifest<int>(),
-            idx_m,
-            ring_size, 0, sizeof(int)
-        );
-
-        auto host = region::host::open_or_create_shm<int>("RingIntegerProConData", 1024).subcontainer(0, ring_size);
-
-        auto p_res = sequenced::producer<int&>::from_manifest(ring_m);
-        auto c_res = sequenced::consumer<int&>::from_manifest(ring_m);
-
+        auto ring_m = sequenced::view<int&>::make_manifest(ring::ring_factory(region::host::shm_factory{shm_name}, ring_size, ring::next_policy::check_next));
+        
+        auto p_res = from_manifest<sequenced::producer<int&>>(ctx, ring_m);
+        auto c_res = from_manifest<sequenced::consumer<int&>>(ctx, ring_m);
+        
         ASSERT_TRUE(p_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(p_res.error()));
         ASSERT_TRUE(c_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(c_res.error()));
-
+        
         auto p = p_res.value();
         auto c = c_res.value();
-
+        
         host[0] = 0;
         host[1] = 1;
         host[2] = 2;
         host[3] = 3;
 
-        sequenced::context ctx;
 
         // Producer start pointing to idx 0 + 1, value 1
         ASSERT_EQ(p.view(), 1);

@@ -3,7 +3,6 @@
 #include <sardine/config.hpp>
 #include <config.hpp>
 
-#include <boost/interprocess/shared_memory_object.hpp>
 #include <sardine/cache.hpp>
 
 struct Environment : ::testing::Environment
@@ -14,11 +13,6 @@ struct Environment : ::testing::Environment
         using namespace sardine;
 
         cache::clear();
-
-        boost::interprocess::shared_memory_object::remove(host_filename);
-        boost::interprocess::shared_memory_object::remove(host_filename_2);
-        boost::interprocess::shared_memory_object::remove(shm_filename);
-        boost::interprocess::shared_memory_object::remove(managed_filename);
     }
 
     // Override this to define how to tear down the environment.
@@ -27,11 +21,6 @@ struct Environment : ::testing::Environment
         using namespace sardine;
 
         cache::clear();
-
-        boost::interprocess::shared_memory_object::remove(host_filename);
-        boost::interprocess::shared_memory_object::remove(host_filename_2);
-        boost::interprocess::shared_memory_object::remove(shm_filename);
-        boost::interprocess::shared_memory_object::remove(managed_filename);
     }
 };
 

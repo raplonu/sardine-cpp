@@ -1,4 +1,5 @@
-#include <sardine/package/memory.hpp>
+#include <sardine/memory/package.hpp>
+
 #include <sardine/memory_converter.hpp>
 #include <sardine/type/json.hpp>
 
@@ -25,9 +26,9 @@ namespace sardine::memory
         auto it = mri.find(string_view(scheme));
 
         if (it != mri.end()) {
-            auto data = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
+            auto data_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
 
-            auto res = EMU_UNWRAP(it->second(data));
+            auto res = EMU_UNWRAP(it->second(data_manifest));
 
             return convert_bytes(res, info);
         }

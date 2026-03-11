@@ -22,7 +22,7 @@ namespace sardine::milk
         if (type == dtype::complex64)  return _DATATYPE_COMPLEX_FLOAT;
         if (type == dtype::complex128) return _DATATYPE_COMPLEX_DOUBLE;
 
-        EMU_COLD_LOGGER("Data type not handled: {}", type);
+        EMU_ERROR_LOGGER("Data type not handled: {}", type);
         return make_unexpected(errc::array_data_type_not_handled);
 
     }

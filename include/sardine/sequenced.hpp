@@ -1,7 +1,8 @@
 #pragma once
 
-#include <sardine/package/sequenced.hpp>
 #include <sardine/buffer/base.hpp>
+#include <sardine/sequenced/package.hpp>
+#include <sardine/sequenced/factory.hpp>
 
 namespace sardine::sequenced
 {
@@ -9,8 +10,8 @@ namespace sardine::sequenced
     template<typename T>
     using box = box<T, sequenced::context>;
 
-    // template<typename T>
-    // using view_t = view_t<T, sequenced::context>;
+    template<typename T>
+    using view = view<T>;
 
     template<typename T>
     using producer = producer<T, sequenced::context>;

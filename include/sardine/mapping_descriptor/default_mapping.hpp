@@ -50,8 +50,14 @@ namespace sardine
         bool is_const() const override { return is_const_; }
     };
 
-    template<emu::cpts::mapping Mapping>
-    default_mapping_descriptor from_mapping(const Mapping& mapping, size_t offset) {
+    template<typename MdSpanType>
+    default_mapping_descriptor from_mapping(const typename MdSpanType::mapping_type& mapping, size_t offset) {
+        using element_type  = typename MdSpanType::element_type;
+        using value_type    = typename MdSpanType::value_type;
+
+        using extents_type  = typename MdSpanType::extents_type;
+        using mapping_type  = typename MdSpanType::mapping_type;
+
         std::vector<size_t> extents; extents.resize(extents_type::rank());
         for (size_t i = 0; i < extents_type::rank(); ++i)
             extents[i] = mapping.extents().extent(i);
@@ -67,7 +73,7 @@ namespace sardine
                 /* extents   = */ std::move(extents),
                 /* strides   = */ std::move(strides),
                 /* data_type = */ emu::dlpack::data_type_ext<value_type>,
-                /* offset    = */ offset_,
+                /* offset    = */ offset,
                 /* is_const  = */ emu::is_const<element_type>
         );
     }

@@ -49,17 +49,23 @@ namespace
 
     TEST(ManagedTest, CreateManaged)
     {
-        auto managed = managed::create(managed_filename, managed_filesize);
+        constexpr auto shm_name = "ManagedTest.CreateManaged";
+        auto _ = sardine_test::shm_remover(shm_name);
 
-        ASSERT_EQ(managed.shm().get_size(), managed_filesize);
+        auto managed = managed::create(shm_name, 1024*1024);
 
-        auto managed_2 = managed::open(managed_filename);
+        ASSERT_EQ(managed.shm().get_size(), 1024*1024);
+
+        auto managed_2 = managed::open(shm_name);
 
         ASSERT_EQ(&managed_2.shm(), &managed.shm());
     }
 
     TEST(ManagedTest, ScalarTest) {
-        auto managed = managed::open_or_create(managed_filename, managed_filesize);
+        constexpr auto shm_name = "ManagedTest.ScalarTest";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto managed = managed::open_or_create(shm_name, 1024*1024);
 
         auto& scalar = managed.force_create<int>("scalar", 42);
 
@@ -76,7 +82,10 @@ namespace
     }
 
     TEST(ManagedTest, SpanTest) {
-        auto managed = managed::open_or_create(managed_filename, managed_filesize);
+        constexpr auto shm_name = "ManagedTest.SpanTest";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto managed = managed::open_or_create(shm_name, 1024*1024);
 
         auto span = managed.force_create<std::span<int>>("span", 10);
 
@@ -93,7 +102,10 @@ namespace
     }
 
     TEST(ManagedTest, CustomTypeTest) {
-        auto managed = managed::open_or_create(managed_filename, managed_filesize);
+        constexpr auto shm_name = "ManagedTest.CustomTypeTest";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto managed = managed::open_or_create(shm_name, 1024*1024);
 
         auto my_struct = managed.force_create<MyStruct>("my_struct", 42);
 
@@ -110,12 +122,15 @@ namespace
     }
 
     TEST(ManagedTest, SimpleMultiProcessTest) {
-        auto managed = managed::open_or_create(managed_filename, managed_filesize);
+        constexpr auto shm_name = "ManagedTest.SimpleMultiProcessTest";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto managed = managed::open_or_create(shm_name, 1024*1024);
 
         int& value = managed.force_create<int>("value", 42);
 
         EXPECT_EXIT({
-            auto managed = managed::open(managed_filename);
+            auto managed = managed::open(shm_name);
 
             int& value = managed.open<int>("value");
 
@@ -130,7 +145,10 @@ namespace
     }
 
     TEST(ManagedTest, CleanDestroyTest) {
-        auto managed = managed::open_or_create(managed_filename, managed_filesize);
+        constexpr auto shm_name = "ManagedTest.CleanDestroyTest";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto managed = managed::open_or_create(shm_name, 1024*1024);
 
         auto free_space = managed.shm().get_free_memory();
 

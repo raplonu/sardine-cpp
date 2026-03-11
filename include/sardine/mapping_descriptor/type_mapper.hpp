@@ -4,7 +4,7 @@
 #include <sardine/error.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
-// #include <sardine/sink.hpp>
+#include <sardine/buffer/factory.hpp>
 
 #include <emu/type_traits.hpp>
 #include <emu/concepts.hpp>
@@ -55,17 +55,16 @@ namespace sardine
 namespace detail
 {
 
-    template<typename ValueType, typename ElementType>
+    template<typename ElementType>
     static std::error_code default_check(const interface::mapping_descriptor& md) {
 
-        using value_type = ValueType;
         using element_type = ElementType;
 
-        EMU_TRUE_OR_RETURN_EC_LOG(md.item_size() == sizeof(value_type), errc::mapper_item_size_mismatch,
-            "incompatible item size between mapping : {} and requested type {} : {}", md.item_size(), emu::type_name<value_type>, sizeof(value_type));
+        EMU_TRUE_OR_RETURN_EC_LOG(md.item_size() == sizeof(element_type), errc::mapper_item_size_mismatch,
+            "incompatible item size between mapping : {} and requested type {} : {}", md.item_size(), emu::type_name<element_type>, sizeof(element_type));
 
         EMU_TRUE_OR_RETURN_EC_LOG(emu::is_const<element_type> or (not md.is_const()), errc::mapper_const,
-            "Mapping constness ({}) is incompatible with requested type {}", md.is_const(), emu::type_name<value_type>);
+            "Mapping constness ({}) is incompatible with requested type {}", md.is_const(), emu::type_name<element_type>);
 
         return errc::success;
     }
@@ -78,15 +77,15 @@ namespace detail
         using type = T;
         // Remove reference and pointer.
         using element_type = emu::rm_ptr<emu::rm_ref<type>>;
-        // Remove constness.
-        using value_type = emu::rm_const<element_type>;
+        
+        using access_type = std::conditional_t<emu::is_ptr<type>, element_type*, element_type&>;
 
         size_t offset_ = 0;
 
         type_mapper(size_t offset) : offset_(offset) {}
 
         static std::error_code check(const interface::mapping_descriptor& md) {
-            EMU_CHECK_OR_RETURN_EC(detail::default_check<value_type EMU_COMMA element_type>(md));
+            EMU_CHECK_OR_RETURN_EC(detail::default_check<element_type>(md));
 
             EMU_TRUE_OR_RETURN_EC_LOG(md.extents().size() == 0, errc::mapper_not_scalar,
                 "mapping is not scalar, extents are {}", md.extents());
@@ -102,23 +101,10 @@ namespace detail
             return type_mapper{0};
         }
 
-        // type_mapper() = default;
-        // type_mapper(type_mapper&&) = default;
-        // type_mapper(const type_mapper&) = default;
-
-        // type_mapper& operator=(const type_mapper&) = default;
-        // type_mapper& operator=(type_mapper&&) = default;
-
-        // ~type_mapper() = default;
-
-        // size_t size() const { return 1; }
-        // size_t offset() const { return offset_; }
-        // size_t lead_stride() const { return 1; }
-
-        auto convert(const container_b& buffer) const -> decltype(auto) {
+        auto convert(span_b buffer) const -> access_type {
             //Note: We do nothing with the capsule here, since we don't have "scalar" types that takes it.
-            EMU_ASSERT_MSG(buffer.size() >= sizeof(value_type), "Buffer size is invalid.");
-            auto addr = reinterpret_cast<value_type*>(buffer.data()) + offset_;
+            EMU_ASSERT_MSG(buffer.size() >= sizeof(element_type), "Buffer size is invalid.");
+            auto addr = reinterpret_cast<element_type*>(buffer.data()) + offset_;
             if constexpr (emu::is_ptr<T>)
                 return addr;
             else
@@ -140,45 +126,11 @@ namespace detail
             );
         }
 
-        template<typename ManifestFactory>
-        static json::array make_manifest(ManifestFactory&& factory) {
-            return json::array{};
+        static json::array make_manifest(const buffer::factory& factory, size_t offset = 0) {
+            auto t_mapper = type_mapper(offset);
+            return {factory.make_manifest(t_mapper.mapping())};
         };
 
-    };
-
-    template<typename T>
-    struct type_mapper< emu::owned_ref<T> > : type_mapper<T>
-    {
-        using base_t = type_mapper<T>;
-        using type = typename base_t::type;
-        using element_type = typename base_t::element_type;
-        using value_type = typename base_t::value_type;
-
-        using base_t::base_t;
-
-    private:
-
-        type_mapper(base_t base): base_t(base) {}
-
-    public:
-
-        static type_mapper from_mapping(const interface::mapping_descriptor& md) {
-            return type_mapper{base_t::from_mapping(md)};
-        }
-
-        static type_mapper from(const type& t) {
-            return type_mapper{base_t::from(t)};
-        }
-
-        auto convert(const container_b& buffer) const -> decltype(auto) {
-            return emu::owned_ref<T>{base_t::convert(buffer), emu::capsule(buffer.capsule())};
-        }
-
-        template<typename TT>
-        static auto as_bytes(TT&& value) {
-            return base_t::as_bytes(EMU_FWD(value).get());
-        }
     };
 
     template<typename Range>
@@ -192,14 +144,17 @@ namespace detail
         using element_type = emu::rm_ref<std::ranges::range_reference_t<Range>>;
         using value_type = emu::rm_const<element_type>;
 
-        size_t offset_ = 0;
         size_t size_ = 0;
+        size_t offset_ = 0;
 
-        type_mapper(size_t offset, size_t size) : offset_(offset), size_(size) {}
+        type_mapper(size_t size, size_t offset)
+            : size_(size)
+            , offset_(offset)
+        {}
 
     public:
         static std::error_code check(const interface::mapping_descriptor& md) {
-            EMU_CHECK_OR_RETURN_EC(detail::default_check<value_type EMU_COMMA element_type>(md));
+            EMU_CHECK_OR_RETURN_EC(detail::default_check<element_type>(md));
 
             EMU_TRUE_OR_RETURN_EC_LOG(md.item_size() == sizeof(value_type), errc::mapper_item_size_mismatch,
                 "incompatible item size between mapping : {} and requested type {} : {}", md.item_size(), emu::type_name<value_type>, sizeof(value_type));
@@ -213,11 +168,9 @@ namespace detail
             return errc::success;
         }
 
-        static type_mapper from_mapping(const interface::mapping_descriptor& md) {
-            // We accept n dimension mapping as long as it is contiguous.
-            size_t size = 1; for (auto e : md.extents()) size *= e;
-
-            return type_mapper{md.offset(), size};
+        static type_mapper from_mapping(const interface::mapping_descriptor& md) {            
+            // We accept n dimension mapping as long as it is contiguous. Test is performed in the check method.
+            return type_mapper{md.required_span_size(), md.offset()};
         }
 
         static type_mapper from(const Range& value) {
@@ -234,27 +187,13 @@ namespace detail
 
         ~type_mapper() = default;
 
-        size_t size() const { return size_; }
-        // size_t offset() const { return offset_; }
-        // size_t lead_stride() const { return 1; }
+        // size_t size() const { return size_; }
 
-        Range convert(const container_b& buffer) const {
-            EMU_ASSERT_MSG(buffer.size() >= size() * sizeof(value_type), "Buffer size is invalid.");
-
+        Range convert(span_b buffer) const {
+            EMU_ASSERT_MSG(buffer.size() >= size_ * sizeof(value_type), "Buffer size is invalid.");
             auto view = emu::as_t<element_type>(buffer).subspan(offset_, size_);
 
-            if constexpr (emu::cpts::capsule_owner<Range>)
-                return Range(view.begin(), view.end(), buffer.capsule());
-            else
-                return Range(view.begin(), view.end());
-        }
-
-        Range convert(container_b&& buffer) const {
-            // Mapper will be destroyed after this call, so we need to keep the capsule alive.
-            // if constexpr (not emu::cpts::capsule_owner<Range>)
-            //     sink(emu::capsule(buffer.capsule()));
-
-            return static_cast<const type_mapper*>(this)->convert(buffer);
+            return Range(view.begin(), view.end());        
         }
 
         template<typename TT>
@@ -272,9 +211,9 @@ namespace detail
             );
         }
 
-        template<typename ManifestFactory>
-        static json::array make_manifest(size_t n, ManifestFactory&& factory) {
-            return json::array{};
+        static json::array make_manifest(const buffer::factory& factory, size_t size, size_t offset = 0) {
+            auto t_mapper = type_mapper(size, offset);
+            return {factory.make_manifest(t_mapper.mapping())};
         };
 
     };
@@ -293,16 +232,16 @@ namespace detail
         using accessor_type = typename T::accessor_type;
         using mapping_type  = typename T::mapping_type;
 
-        size_t offset_ = 0;
         mapping_type mapping_ = {};
+        size_t offset_ = 0;
 
-        type_mapper(size_t offset, const mapping_type& mapping)
-            : offset_(offset)
-            , mapping_(mapping)
+        type_mapper(const mapping_type& mapping, size_t offset)
+            : mapping_(mapping)
+            , offset_(offset)
         {}
 
         static std::error_code check(const interface::mapping_descriptor& md) {
-            EMU_CHECK_OR_RETURN_EC(detail::default_check<value_type EMU_COMMA element_type>(md));
+            EMU_CHECK_OR_RETURN_EC(detail::default_check<element_type>(md));
 
             EMU_TRUE_OR_RETURN_EC_LOG(md.item_size() == sizeof(value_type), errc::mapper_item_size_mismatch,
                 "incompatible item size between mapping : {} and requested type {} : {}", md.item_size(), emu::type_name<value_type>, sizeof(value_type));
@@ -321,11 +260,11 @@ namespace detail
         }
 
         static type_mapper from_mapping(const interface::mapping_descriptor& md) {
-            return type_mapper{md.offset(), create_mapping<mapping_type>(md)};
+            return type_mapper{create_mapping<mapping_type>(md), md.offset()};
         }
 
         static type_mapper from(const T& mdspan) {
-            return type_mapper{0, mdspan.mapping()};
+            return type_mapper{mdspan.mapping(), 0};
         }
 
         type_mapper() = default;
@@ -342,23 +281,13 @@ namespace detail
         // size_t offset() const { return offset_; }
         // size_t lead_stride() const { return mapping_.stride(0); } // what about layout_f ?
 
-        T convert(const container_b& buffer) const {
+        type convert(const span_b& buffer) const {
             auto view = emu::as_t<element_type>(buffer).subspan(offset_);
 
             EMU_ASSERT_MSG(view.size() >= mapping_.required_span_size(), "Buffer size is invalid.");
 
-            if constexpr (emu::cpts::capsule_owner<T>)
-                return T(view.data(), mapping_, buffer.capsule());
-            else
-                return T(view.data(), mapping_);
-        }
+            return T(view.data(), mapping_);
 
-        T convert(container_b&& buffer) {
-            // Mapper will be destroyed after this call, so we need to keep the capsule alive.
-            // if constexpr (not emu::cpts::capsule_owner<T>)
-            //     sink(emu::capsule(buffer.capsule()));
-
-            return static_cast<const type_mapper*>(this)->convert(buffer);
         }
 
         template<typename TT>
@@ -367,33 +296,13 @@ namespace detail
         }
 
         default_mapping_descriptor mapping() const {
-            std::vector<size_t> extents; extents.resize(extents_type::rank());
-            for (size_t i = 0; i < extents_type::rank(); ++i)
-                extents[i] = mapping_.extents().extent(i);
-
-            std::vector<size_t> strides;
-            if constexpr (not mapping_type::is_always_exhaustive())
-                if (not mapping_.is_exhaustive()) {
-                    strides.resize(extents_type::rank());
-                    for (size_t i = 0; i < extents_type::rank(); ++i)
-                        strides[i] = mapping_.stride(i);
-                }
-
-            return default_mapping_descriptor(
-                  /* extents   = */ std::move(extents),
-                  /* strides   = */ std::move(strides),
-                  /* data_type = */ emu::dlpack::data_type_ext<value_type>,
-                  /* offset    = */ offset_,
-                  /* is_const  = */ emu::is_const<element_type>
-            );
+            return sardine::from_mapping<type>(mapping, offset_);
         }
 
-        template<typename ManifestFactory>
-        static json::array make_manifest(mapping_type mapping, ManifestFactory&& factory) {
-            return json::array{};
+        static json::array make_manifest(const buffer::factory& factory, const mapping_type& mapping, size_t offset = 0) {
+            auto t_mapper = type_mapper(mapping, offset);
+            return json::array{factory.make_manifest(t_mapper.mapping())};
         };
-
-
     };
 
     template<typename T>
@@ -409,5 +318,8 @@ namespace detail
     {
         return type_mapper<T>::from(value);
     }
+
+    template<typename T>
+    using access_type_of = typename type_mapper<T>::access_type;
 
 } // namespace sardine

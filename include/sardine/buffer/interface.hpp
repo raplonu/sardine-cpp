@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/mapping_descriptor/interface.hpp>
 
 #include <memory>
 
@@ -10,16 +11,15 @@ namespace sardine::buffer
 namespace interface
 {
 
-    struct view_t
+    struct view
     {
-        virtual ~view_t() = default;
+        virtual ~view() = default;
 
         virtual span_b bytes() = 0;
     };
 
-
     template <typename Ctx>
-    struct producer : view_t
+    struct producer : view
     {
         virtual ~producer() = default;
 
@@ -28,7 +28,7 @@ namespace interface
     };
 
     template <typename Ctx>
-    struct consumer : view_t
+    struct consumer : view
     {
         virtual ~consumer() = default;
 
@@ -36,6 +36,21 @@ namespace interface
         virtual void   revert(Ctx&) = 0;
     };
 
+    template<typename Ctx>
+    struct package
+    {
+
+        virtual ~package() = default;
+
+        virtual buffer::interface::producer<Ctx>& producer() = 0;
+        virtual buffer::interface::consumer<Ctx>& consumer() = 0;
+
+        virtual const sardine::interface::mapping_descriptor& mapping() const = 0;
+    };
+    
 } // namespace interface
+
+    template<typename Ctx>
+    using s_package = std::shared_ptr< interface::package<Ctx> >;
 
 } // namespace sardine::buffer

@@ -130,44 +130,46 @@ namespace detail
     template<typename T, typename ...Args>
     constexpr bool is_constructible_from_tuple_args_v = detail::is_constructible_from_tuple_args<T, Args...>::value;
 
-    template<typename Map, typename Key, typename Fn>
-    auto auto_emplace(Map & map, const Key & key, Fn && fn) {
+    uuid generate_uuid();
 
-        using result_type = std::invoke_result_t<Fn>;
+    // template<typename Map, typename Key, typename Fn>
+    // auto auto_emplace(Map & map, const Key & key, Fn && fn) {
 
-        if constexpr (std::is_constructible_v<typename Map::mapped_type, result_type>)
-            return map.emplace(key, fn());
-        else
-        {
-            static_assert(
-                is_constructible_from_tuple_args_v<typename Map::mapped_type, result_type>,
-                "Mapped type is not constructible from the result of the function"
-            );
+    //     using result_type = std::invoke_result_t<Fn>;
 
-            return map.emplace(
-                std::piecewise_construct,
-                std::forward_as_tuple(key),
-                fn());
-        }
-    }
+    //     if constexpr (std::is_constructible_v<typename Map::mapped_type, result_type>)
+    //         return map.emplace(key, fn());
+    //     else
+    //     {
+    //         static_assert(
+    //             is_constructible_from_tuple_args_v<typename Map::mapped_type, result_type>,
+    //             "Mapped type is not constructible from the result of the function"
+    //         );
 
-    template<typename Map, typename Key, typename Fn>
-    auto find_or_emplace(Map & map, const Key & key, Fn && fn)
-    {
-        auto it = map.find(key);
-        if (it == map.end())
-            it = auto_emplace(map, key, fn).first;
-        return it;
-    }
+    //         return map.emplace(
+    //             std::piecewise_construct,
+    //             std::forward_as_tuple(key),
+    //             fn());
+    //     }
+    // }
 
-    template<typename Map, typename Key, typename Fn>
-    auto emplace_or_throw(Map & map, const Key & key, Fn && fn)
-    {
-        auto it = map.find(key);
-        if (it != map.end())
-            throw std::runtime_error("Key already exists");
-        return auto_emplace(map, key, fn).first;
-    }
+    // template<typename Map, typename Key, typename Fn>
+    // auto find_or_emplace(Map & map, const Key & key, Fn && fn)
+    // {
+    //     auto it = map.find(key);
+    //     if (it == map.end())
+    //         it = auto_emplace(map, key, fn).first;
+    //     return it;
+    // }
+
+    // template<typename Map, typename Key, typename Fn>
+    // auto emplace_or_throw(Map & map, const Key & key, Fn && fn)
+    // {
+    //     auto it = map.find(key);
+    //     if (it != map.end())
+    //         throw std::runtime_error("Key already exists");
+    //     return auto_emplace(map, key, fn).first;
+    // }
 
     using boost::hana::make;
 

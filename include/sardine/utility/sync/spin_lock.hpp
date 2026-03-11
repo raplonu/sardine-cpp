@@ -1,8 +1,8 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/manifest.hpp>
 #include <sardine/type/json.hpp>
-#include <sardine/region/managed.hpp>
 
 #include <boost/atomic/ipc_atomic.hpp>
 
@@ -116,21 +116,20 @@ namespace sardine::sync
         {
             return state->load(boost::memory_order_acquire) == LockState::Locked;
         }
+    };
 
-        /**
-         * @brief Get the url of the lock.
-         *
-         * @return result<url> the url of the lock
-         */
-        result<url> url_of() const;
+    struct ManagedSpinLock : SpinLock
+    {
+        ManagedSpinLock(SpinLock sl, emu::capsule state_holder)
+            : SpinLock(sl)
+            , state_holder(std::move(state_holder))
+        {}
 
-        /**
-         * @brief Create a new SpinLock object from a url.
-         *
-         * @param u the url of the lock
-         * @return result<SpinLock> the new SpinLock object
-         */
-        static result<SpinLock> from_url(const sardine::url_view& u);
+        emu::capsule state_holder;
+
+        static json::array make_manifest(const memory_factory_base& factory, bool sleep);
+
+        static result<ManagedSpinLock> from_manifest(const json::object& value_manifest, bool sleep);
     };
 
     // void tag_invoke( const value_from_tag&, json::value& json, const SpinLock& sl);

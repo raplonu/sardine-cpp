@@ -1,8 +1,8 @@
 #include <sardine/manifest.hpp>
 #include <sardine/error.hpp>
-#include <sardine/mapper.hpp>
-#include <sardine/python/cast/url.hpp>
-#include <sardine/sink.hpp>
+// #include <sardine/mapper.hpp>
+// #include <sardine/python/cast/url.hpp>
+// #include <sardine/sink.hpp>
 
 #include <emu/pybind11.hpp>
 
@@ -39,30 +39,17 @@ PYBIND11_MODULE(_sardine, m) {
 
     m.doc() = "pybind11 _sardine plugin";
 
-    register_dlpack_types(m);
-    register_context(m);
-    register_mapping(m);
-    register_buffer(m);
-    register_package(m);
+    // register_dlpack_types(m);
+    // register_context(m);
+    // register_mapping(m);
+    // register_buffer(m);
+    // register_package(m);
 
-    auto region = m.def_submodule("region", "region submodule");
-    register_region_host(region.def_submodule("host", "host region submodule"));
+    // auto region = m.def_submodule("region", "region submodule");
+    // register_region_host(region.def_submodule("host", "host region submodule"));
 
-    register_shm_managed(m.def_submodule("managed", "managed submodule"));
-    register_shm_sync(m.def_submodule("sync", "sync submodule"));
-
-
-    m.def("set_url_view", [](const url_view& url) {
-        fmt::print("url: {}\n", url);
-    });
-
-    m.def("set_url", [](const url& url) {
-        fmt::print("url: {}\n", url);
-    });
-
-    m.def("get_url", []() -> url {
-        return url("http://localhost:8080");
-    });
+    // register_shm_managed(m.def_submodule("managed", "managed submodule"));
+    // register_shm_sync(m.def_submodule("sync", "sync submodule"));
 
 
     // m.def("bytes_from_url", [](url url) -> py::memoryview {
@@ -73,15 +60,15 @@ PYBIND11_MODULE(_sardine, m) {
     //     return py::memoryview::from_buffer( reinterpret_cast<void*>(view.data()), view.size());
     // }, py::arg("url"));
 
-    m.def("url_from_bytes", [](py::memoryview mv) -> url {
-        Py_buffer* buffer = PyMemoryView_GET_BUFFER(mv.ptr());
+    // m.def("url_from_bytes", [](py::memoryview mv) -> url {
+    //     Py_buffer* buffer = PyMemoryView_GET_BUFFER(mv.ptr());
 
-        if (buffer == nullptr)
-            throw std::runtime_error("memoryview is not valid");
+    //     if (buffer == nullptr)
+    //         throw std::runtime_error("memoryview is not valid");
 
-        container_b container = {static_cast<byte*>(buffer->buf), static_cast<size_t>(buffer->len), emu::capsule(std::move(mv))};
+    //     container_b container = {static_cast<byte*>(buffer->buf), static_cast<size_t>(buffer->len), emu::capsule(std::move(mv))};
 
-        return EMU_UNWRAP_RES_OR_THROW(detail::url_from_bytes(container));
-    }, py::arg("mv"));
+    //     return EMU_UNWRAP_RES_OR_THROW(detail::url_from_bytes(container));
+    // }, py::arg("mv"));
 
 }

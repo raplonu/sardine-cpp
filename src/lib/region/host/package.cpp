@@ -1,9 +1,8 @@
 #include <sardine/region/host.hpp>
 #include <sardine/type/json.hpp>
-#include <sardine/package/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
 
-#include <sardine/package/memory.hpp>
+#include <sardine/memory/package.hpp>
 
 namespace sardine::region::host
 {
@@ -33,12 +32,12 @@ namespace sardine::region::host
     };
 
     result<memory::s_package> make_package(const json::object& manifest) {
-        auto r_kind = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO( manifest, kind_key, ressource_kind);
-            // errc::host_manifest_invalid_kind,
-            // "Host region manifest is missing 'kind' field or it is not a string in manifest: {}", manifest);
+        auto r_kind = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, kind_key, ressource_kind,
+            errc::host_manifest_invalid_kind,
+            "Host region manifest is missing 'kind' field or it is not a valid value in manifest: {}", manifest);
 
-        auto offset = json::value_or<size_t>(manifest, offset_key, 0);
-        auto size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, size_key, size_t);
+        const auto offset = json::value_or<size_t>(manifest, offset_key, 0);
+        const auto size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, size_key, size_t);
 
         container_b region;
 
@@ -48,7 +47,7 @@ namespace sardine::region::host
                 // errc::host_manifest_invalid_path,
                 // "Host region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
 
-            auto total_size = offset + size;
+            const auto total_size = offset + size;
 
             switch (r_kind) {
                 case ressource_kind::shm:

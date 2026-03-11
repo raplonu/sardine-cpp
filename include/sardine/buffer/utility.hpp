@@ -1,7 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/sequenced.hpp>
+#include <sardine/sequenced/package.hpp>
 
 #include <vector>
 

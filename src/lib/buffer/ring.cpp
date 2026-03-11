@@ -1,8 +1,9 @@
 #include <sardine/buffer/ring.hpp>
 #include <sardine/type/json.hpp>
 
-#include <sardine/package/sequenced.hpp>
-#include <sardine/package/memory.hpp>
+#include <sardine/manifest.hpp>
+#include <sardine/sequenced/factory.hpp>
+#include <sardine/memory/package.hpp>
 
 namespace sardine::ring
 {
@@ -18,9 +19,9 @@ namespace sardine::ring
     }
 
 
-    index::index(sequenced::box<size_t&> global_index, size_t buffer_nb, next_policy policy)
+    index::index(emu::owned_ref<size_t> global_index, size_t buffer_nb, next_policy policy)
         : global_index(std::move(global_index))
-        , idx(this->global_index.value)
+        , idx(this->global_index.get())
         , buffer_nb(buffer_nb)
         , policy(policy)
     {}
@@ -33,48 +34,48 @@ namespace sardine::ring
         idx = (idx == 0 ? buffer_nb : idx) - 1;
     }
 
-    bool index::has_next(sequenced::context& ctx) {
-        global_index.recv(ctx);
-        return global_index.value != idx;
+    bool index::has_next() {
+        return global_index.get() != idx;
     }
 
-    void index::send(sequenced::context& ctx) {
-        save_index = global_index.value;
-        global_index.value = idx;
-        global_index.send(ctx);
+    void index::send() {
+        save_index_old = std::exchange(save_index_recent, global_index.get());
+
+        global_index.get() = idx;
 
         incr_local();
     }
 
-    void index::recv(sequenced::context& ctx) {
+    void index::recv() {
         // Always recv just in case.
-        save_index = global_index.value;
-        global_index.recv(ctx);
+        save_index_old = std::exchange(save_index_recent, global_index.get());
+
         if (policy == next_policy::next) { // should we check if has_next ?
             incr_local();
         } else if (policy == next_policy::last){
-                idx = global_index.value;
+                idx = global_index.get();
         } else { // policy == next_policy::check_next
-            if (global_index.value != idx) {
+            if ( has_next() ) {
                 incr_local();
+            } else {
+                EMU_DEBUG_LOGGER("No new data to recv, idx = {}, global_index = {}", idx, global_index.get());
             }
         }
 
     }
 
-    void index::revert_send(sequenced::context& ctx) {
-        global_index.value = save_index;
-        global_index.send(ctx);
+    void index::revert_send() {
+        global_index.get() = save_index_old;
 
         //TODO: check correctness
         decr_local();
     }
 
-    void index::revert_recv(sequenced::context& ) {
+    void index::revert_recv() {
         if (policy == next_policy::next) {
             decr_local();
         } else { // policy == next_policy::last
-            idx = save_index;
+            idx = save_index_old;
         }
     }
 
@@ -105,25 +106,13 @@ namespace sardine::ring
     // }
 
 
-    result<index> index::from_manifest(const json::object& manifest) {
-        auto buffer_nb = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, buffer_nb_key, size_t,
-            errc::ring_manifest_missing_buffer_nb,
-            "Ring buffer manifest is missing 'buffer_nb' field or it is not a number in manifest: {}", manifest);
+    result<index> index::from_manifest(memory::request<size_t> request, size_t buffer_nb, next_policy policy) {
+        auto [ref, pkg] = std::move(request);
 
-        auto policy = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, policy_key, next_policy,
-            errc::ring_manifest_missing_policy,
-            "Ring buffer manifest is missing 'policy' field or it is not a string in manifest: {}", manifest);
-
-        auto idx_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, index_box_key, json::object,
-            errc::ring_manifest_missing_index,
-            "Ring buffer manifest is missing 'index' field or it is not an object in manifest: {}", manifest);
-
-        auto global_index = EMU_UNWRAP(sequenced::box<size_t&>::from_manifest(idx_manifest));
-
-        return index(std::move(global_index), buffer_nb, policy);
+        return index(emu::owned_ref<size_t>(ref, emu::capsule(std::move(pkg))), buffer_nb, policy);
     }
 
-    result<sequenced::s_package> make_package( const json::object& manifest, const request_info& info) {
+    result<sequenced::s_package> make_package( sequenced::context& /* ctx */, const json::object& manifest, const request_info& info) {
 
 
         auto ring_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
@@ -140,17 +129,17 @@ namespace sardine::ring
             errc::ring_manifest_missing_stride,
             "Ring buffer manifest is missing 'stride' field or it is not a number in manifest: {}", ring_manifest);
 
-        auto data_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, data_manifest_key, json::object,
+        auto payload_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, payload_key, json::object,
             errc::ring_manifest_missing_data,
             "Ring buffer manifest is missing 'data' field or it is not an object in manifest: {}", manifest);
 
-        auto idx_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, index_manifest_key, json::object,
+        auto idx_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, index_manifest_key, json::array,
             errc::ring_manifest_missing_index,
-            "Ring buffer manifest is missing 'index' field or it is not an object in manifest: {}", manifest);
+            "Ring buffer manifest is missing 'index' field or it is not an array in manifest: {}", manifest);
 
-        auto s_pkg = EMU_UNWRAP(memory::manifest_to_memory_package(data_manifest, info));
+        auto s_pkg = EMU_UNWRAP(memory::manifest_to_memory_package(payload_manifest, info));
         auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
-        auto idx = EMU_UNWRAP(index::from_manifest(idx_manifest));
+        auto idx = EMU_UNWRAP(from_manifest<index>(idx_manifest));
 
         auto bytes = s_pkg->bytes();
 

@@ -6,10 +6,10 @@
 
 #ifndef EMU_LOGGER
 
-#define EMU_LOGGER(...)                                                                \
-    ::fmt::print(stderr, ::fmt::fg(::fmt::color::red), "{}:{}: ", __FILE__, __LINE__); \
-    ::fmt::print(stderr, ::fmt::fg(::fmt::color::red), __VA_ARGS__);                   \
-    ::fmt::print(stderr, "\n");
+#define EMU_LOGGER(COLOR, ...)                                    \
+    ::fmt::print(stderr, ::fmt::fg(COLOR), "{}:{}: ", __FILE__, __LINE__); \
+    ::fmt::print(stderr, ::fmt::fg(COLOR), __VA_ARGS__);          \
+    ::fmt::print(stderr, "\n")
 
 #endif // EMU_LOGGER
 

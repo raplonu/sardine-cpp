@@ -2,7 +2,8 @@
 
 #include <sardine/type.hpp>
 #include <sardine/error.hpp>
-#include <sardine/package/memory.hpp>
+#include <sardine/memory/interface.hpp>
+#include <sardine/request_info.hpp>
 
 #include <functional>
 
@@ -21,8 +22,8 @@ namespace registry
 
 } // namespace sardine
 
-#define SARDINE_REGISTER_DEVICE_FINDER(NAME, CONVERTER)     \
+#define SARDINE_REGISTER_MEMORY_CONVERTER(NAME, CONVERTER)     \
     extern "C" __attribute__ ((constructor)) void NAME() {                    \
-        EMU_DEBUG_LOGGER("Registering device finder: " #NAME "\n");           \
+        EMU_DEBUG_LOGGER("Registering memory converter: " #NAME "\n");           \
         ::sardine::registry::register_converter(CONVERTER); \
     }

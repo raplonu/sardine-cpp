@@ -12,6 +12,8 @@
 #include <emu/span.hpp>
 #include <emu/container.hpp>
 
+#include <boost/uuid/uuid.hpp>
+
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -21,7 +23,6 @@ namespace sardine
     inline constexpr auto scheme_key = "scheme";
     inline constexpr auto mapping_key = "mapping";
     inline constexpr auto data_key = "data";
-    inline constexpr auto payload_key = "payload";
 
     using std::size_t, std::byte, std::string, std::string_view, std::dynamic_extent;
 
@@ -34,5 +35,7 @@ namespace sardine
 
     using container_b = emu::container<byte>;
     using container_cb = emu::container<const byte>;
+
+    using boost::uuids::uuid;
 
 } // namespace sardine

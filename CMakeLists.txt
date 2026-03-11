@@ -23,22 +23,28 @@ add_library(sardine SHARED)
 
 target_sources(sardine
     PRIVATE
+        src/lib/region/host/package.cpp
+        src/lib/region/host/utility.cpp
+        src/lib/region/host.cpp
+        src/lib/region/managed/package.cpp
+        src/lib/region/managed/utility.cpp
+        src/lib/region/managed.cpp
+        src/lib/buffer/ring.cpp
+        src/lib/buffer/base.cpp
+        src/lib/buffer/factory.cpp
+        src/lib/manifest.cpp
+        src/lib/memory_converter.cpp
         src/lib/error.cpp
         src/lib/type/dlpack.cpp
         src/lib/mapping_descriptor/interface.cpp
         src/lib/mapping_descriptor/default_mapping.cpp
-        src/lib/package/sequenced.cpp
-        src/lib/package/memory.cpp
-        src/lib/region/host.cpp
-        src/lib/region/host/package.cpp
-        src/lib/region/host/utility.cpp
-        src/lib/region/managed.cpp
-        src/lib/region/managed/manager.cpp
-        src/lib/memory_converter.cpp
-        src/lib/buffer/ring.cpp
         src/lib/cache.cpp
         # src/lib/utility/sync/barrier.cpp
         # src/lib/utility/sync/spin_lock.cpp
+        src/lib/utility.cpp
+        src/lib/memory/package.cpp
+        src/lib/memory/factory.cpp
+        src/lib/sequenced/package.cpp
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS
@@ -114,15 +120,15 @@ else() # When building with scikit-build
 
     pybind11_add_module(_sardine
         src/python/_sardine.cpp
-        src/python/dlpack.cpp
-        src/python/context.cpp
-        src/python/mapping.cpp
-        src/python/buffer.cpp
-        src/python/package.cpp
+        # src/python/dlpack.cpp
+        # src/python/context.cpp
+        # src/python/mapping.cpp
+        # src/python/buffer.cpp
+        # src/python/package.cpp
 
-        src/python/managed.cpp
+        # src/python/managed.cpp
 
-        src/python/region/host.cpp
+        # src/python/region/host.cpp
 
         src/python/utility/sync.cpp
     )

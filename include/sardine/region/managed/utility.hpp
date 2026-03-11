@@ -1,6 +1,8 @@
 #pragma once
 
 #include <sardine/config.hpp>
+#include <sardine/type.hpp>
+#include <sardine/type/json_fwd.hpp>
 
 #include <boost/interprocess/managed_shared_memory.hpp>
 #include <boost/interprocess/containers/vector.hpp>
@@ -18,6 +20,15 @@
 namespace sardine::region::managed
 {
 
+
+    inline constexpr auto path_key = "path";
+    inline constexpr auto offset_key = "of fset";
+    inline constexpr auto shm_size_key = "size";
+    inline constexpr auto entity_key = "entity";
+    inline constexpr auto entity_size_key = "entity_size";
+
+    inline constexpr size_t default_shm_size = 1024 * 1024; // 1MB
+
     namespace bi = boost::interprocess;
 
     using shared_memory = bi::managed_shared_memory;
@@ -25,21 +36,74 @@ namespace sardine::region::managed
 
     using handle_t = shared_memory::handle_t;
 
-    struct shm_handle {
-        cstring_view name;
-        shared_memory* shm;
-        handle_t offset;
-    };
-
     using bi::offset_ptr;
 
     template<typename T>
     using unique_ptr = bi::managed_unique_ptr<T, shared_memory>;
 
-    using char_ptr_holder_t = segment_manager::char_ptr_holder_t;
-
     using bi::anonymous_instance;
     using bi::unique_instance;
+
+    using char_ptr_holder_t = segment_manager::char_ptr_holder_t;
+
+    struct char_ptr_owner : public char_ptr_holder_t
+    {
+        using char_ptr_holder_t::char_ptr_holder_t;
+
+        std::string buffer;
+        
+        char_ptr_owner(std::string name)
+            : char_ptr_holder_t(anonymous_instance) // temporary initialization.
+            , buffer(std::move(name))
+        {
+            // Because of short string optimization, we must assign the pointer after the move,
+            // otherwise we might end up with a dangling pointer if the string is small enough
+            // to be stored in the small buffer of std::string.
+            char_ptr_holder_t::operator=(buffer.c_str());
+        }
+
+        char_ptr_owner(const char *name)
+            : char_ptr_owner(std::string(name))
+        {}
+
+        char_ptr_owner(const char_ptr_owner& other)
+            : char_ptr_holder_t(other.get())
+            , buffer(other.buffer)
+        {
+            if (buffer.size() != 0)
+                char_ptr_holder_t::operator=(buffer.c_str());
+        }
+
+        char_ptr_owner(char_ptr_owner&& other)
+            : char_ptr_holder_t(other)
+            , buffer(std::move(other.buffer))
+        {
+            if (buffer.size() != 0)
+                char_ptr_holder_t::operator=(buffer.c_str());
+        }
+
+        char_ptr_owner& operator=(const char_ptr_owner& other) 
+        {
+            char_ptr_holder_t::operator=(other);
+            buffer = other.buffer;
+            if (buffer.size() != 0)
+                char_ptr_holder_t::operator=(buffer.c_str());
+            return *this;
+        }
+        
+        char_ptr_owner& operator=(char_ptr_owner&& other) 
+        {
+            char_ptr_holder_t::operator=(other);
+            buffer = std::move(other.buffer);
+            if (buffer.size() != 0)
+                char_ptr_holder_t::operator=(buffer.c_str());
+            return *this;
+        }
+    };
+
+    void tag_invoke( const json::value_from_tag&, json::value& jv, const char_ptr_owner& char_ptr);
+
+    json::result< char_ptr_owner > tag_invoke( const json::try_value_to_tag< char_ptr_owner >&, const json::value& jv );
 
     using bi::bad_alloc;
 
@@ -97,9 +161,9 @@ namespace EMU_BOOST_NAMESPACE::interprocess::ipcdetail
     template<typename CharT>
     const CharT* format_as(char_ptr_holder<CharT> name) {
         if (name.is_unique())
-            return "unique";
+            return "<unique>";
         else if (name.is_anonymous())
-            return "anonymous";
+            return "<anonymous>";
         else
             return name.get();
     }

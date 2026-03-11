@@ -1,6 +1,5 @@
 #include <sardine/utility/sync/spin_lock.hpp>
-#include <sardine/url.hpp>
-// #include <sardine/type/json.hpp>
+#include <sardine/type/json.hpp>
 
 namespace sardine::sync
 {
@@ -42,11 +41,17 @@ namespace sardine::sync
     //     return SpinLock{&state, *maybe_sleep};
     // }
 
-    result<SpinLock> SpinLock::from_manifest(const json::object& manifest) {
-        return sardine::from_manifest<lock_state&>(manifest).map([&](auto&& state) -> result<SpinLock> {
-            bool sleep = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, "sleep", bool);
-            return SpinLock(&(state.get()), sleep);
-        });
+    json::array ManagedSpinLock::make_manifest(const memory_factory_base& factory, bool sleep) {
+        return {factory.make_manifest(make_mapping_descriptor<lock_state>()), json::bj::value_from(sleep)};
+    }
+
+    result<ManagedSpinLock> ManagedSpinLock::from_manifest(const json::object& value_manifest, bool sleep) {
+        auto [ref, pkg] = EMU_UNWRAP(detail::from_manifest<lock_state&>(value_manifest));
+
+        return ManagedSpinLock(
+            SpinLock{&ref, sleep},
+            emu::capsule(std::move(pkg))
+        );
     }
 
 } // namespace sardine::sync

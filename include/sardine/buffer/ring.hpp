@@ -3,8 +3,12 @@
 #include <sardine/type.hpp>
 #include <sardine/type/json_fwd.hpp>
 #include <sardine/sequenced.hpp>
+#include <sardine/memory/factory.hpp>
+#include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
 #include <sardine/cache.hpp>
+#include <sardine/region/managed.hpp>
+
 
 // #include <sardine/concepts.hpp>
 // #include <sardine/context.hpp>
@@ -20,13 +24,14 @@ namespace sardine::ring
 
     inline constexpr auto manifest_scheme = "ring";
 
-    inline constexpr auto data_key       = "data";
+    inline constexpr auto payload_key = "payload";
+
+
     inline constexpr auto index_key      = "index";
     inline constexpr auto offset_key     = "offset";
     inline constexpr auto size_key       = "size";
     inline constexpr auto stride_key     = "stride";
 
-    inline constexpr auto data_manifest_key = "data_manifest";
     inline constexpr auto index_manifest_key = "index_manifest";
 
     inline constexpr auto index_box_key  = "index_box";
@@ -63,32 +68,41 @@ namespace sardine::ring
     struct index
     {
 
-        sequenced::box<size_t&> global_index; // move to 2 values to be able to detect full vs empty.
+        emu::owned_ref<size_t> global_index; // move to 2 values to be able to detect full vs empty.
         size_t idx;
         size_t buffer_nb;
         next_policy policy;
 
-        size_t save_index = {};
+        size_t save_index_recent = {};
+        size_t save_index_old    = {};
 
-        index(sequenced::box<size_t&> global_index, size_t buffer_nb, next_policy policy);
+        index(emu::owned_ref<size_t> global_index, size_t buffer_nb, next_policy policy = next_policy::next);
 
         void incr_local();
         void decr_local();
 
         // check if the next index is available
-        bool has_next(sequenced::context& ctx);
+        bool has_next();
 
-        void send(sequenced::context& ctx);
-        void recv(sequenced::context& ctx);
+        void send();
+        void recv();
 
-        void revert_send(sequenced::context& ctx);
-        void revert_recv(sequenced::context& ctx);
+        void revert_send();
+        void revert_recv();
 
-        static result<index> from_manifest(const json::object& manifest);
+        static result<index> from_manifest(memory::request<size_t> request, size_t buffer_nb, next_policy policy);
+
+        static json::array make_manifest(const memory::factory& factory, size_t buffer_nb, next_policy policy = next_policy::next) {
+            return {
+                factory.make_manifest(make_mapping_descriptor<size_t>()),
+                buffer_nb,
+                json::bj::value_from(policy)
+            };
+        }
 
     };
 
-    struct view_t
+    struct view
     {
 
         span_b shm_data;
@@ -99,7 +113,7 @@ namespace sardine::ring
         size_t stride; // distance between buffers
 
 
-        view_t(span_b shm_data, index idx, size_t size, size_t offset, size_t stride)
+        view(span_b shm_data, index idx, size_t size, size_t offset, size_t stride)
             : shm_data(shm_data)
             , idx(std::move(idx))
             , size(size)
@@ -107,17 +121,17 @@ namespace sardine::ring
             , stride((stride == std::dynamic_extent) ? size : stride)
         {}
 
-        view_t(const view_t&) = default;
+        view(const view&) = default;
 
         span_b bytes() {
             return shm_data.subspan(idx.idx * stride + offset, size);
         }
     };
 
-    struct producer : view_t, sequenced::interface::producer
+    struct producer : view, sequenced::interface::producer
     {
 
-        using base_t = ring::view_t;
+        using base_t = ring::view;
 
         producer(base_t view)
             : base_t(std::move(view))
@@ -126,32 +140,32 @@ namespace sardine::ring
             this->idx.incr_local();
         }
 
-        void send(sequenced::context& ctx) override {
-            idx.send(ctx);
+        void send(sequenced::context& /* ctx */) override {
+            idx.send();
         }
 
-        void revert(sequenced::context& ctx) override {
-            idx.revert_send(ctx);
+        void revert(sequenced::context& /* ctx */) override {
+            idx.revert_send();
         }
 
         span_b bytes() override { return base_t::bytes(); }
 
     };
 
-    struct consumer : view_t, sequenced::interface::consumer
+    struct consumer : view, sequenced::interface::consumer
     {
-        using base_t = ring::view_t;
+        using base_t = ring::view;
 
         consumer(base_t view)
             : base_t(std::move(view))
         {}
 
-        void recv(sequenced::context& ctx) override {
-            idx.recv(ctx);
+        void recv(sequenced::context& /* ctx */) override {
+            idx.recv();
         }
 
-        void revert(sequenced::context& ctx) override {
-            idx.revert_recv(ctx);
+        void revert(sequenced::context& /* ctx */) override {
+            idx.revert_recv();
         }
 
         span_b bytes() override { return base_t::bytes(); }
@@ -177,8 +191,8 @@ namespace sardine::ring
         )
             : shm_data(shm_data)
             , mapping_(std::move(mapping))
-            , prod(view_t(this->shm_data,           idx,  size, offset, stride))
-            , cons(view_t(this->shm_data, std::move(idx), size, offset, stride))
+            , prod(view(this->shm_data,           idx,  size, offset, stride))
+            , cons(view(this->shm_data, std::move(idx), size, offset, stride))
             , keep_alive(std::move(capsule))
         {}
 
@@ -189,88 +203,69 @@ namespace sardine::ring
 
     };
 
-namespace manifest
-{
-
-    inline json::object create_index_manifest(json::object data, size_t buffer_nb, next_policy policy) {
-        return json::object{
-            {buffer_nb_key, buffer_nb},
-            {policy_key, json::bj::value_from(policy)},
-            {index_box_key, std::move(data)}
-        };
-    }
-
-
-    inline json::object create_index_manifest(size_t buffer_nb, next_policy policy) {
-        auto [_, data_manifest] = cache::request_with_manifest<size_t>(0);
-
-        return json::object{
-            {buffer_nb_key, buffer_nb},
-            {policy_key, json::bj::value_from(policy)},
-            {index_box_key, std::move(data_manifest)}
-        };
-    }
-
-    inline json::object create_manifest(
-        json::object data,
-        json::object mapping,
-        json::object index,
-        size_t size, size_t offset, size_t stride
-    ) {
-        return json::object{
-            {scheme_key, manifest_scheme},
-            {data_manifest_key, std::move(data)},
-            {mapping_key, std::move(mapping)},
-            {index_manifest_key, std::move(index)},
-            {data_key, json::object{
-                {size_key, size},
-                {offset_key, offset},
-                {stride_key, stride}
-            }}
-        };
-    }
-
-} // namespace manifest
-
-    template<typename MemoryFactory>
-    struct ring_factory
+    struct ring_factory : sequenced::factory
     {
-        MemoryFactory memory_factory;
+        emu::owned_ref<memory::factory> payload_factory;
+        json::array idx_manifest;
         size_t buffer_nb;
-        next_policy policy;
-        optional<size_t> offset;
-        optional<size_t> stride;
-
-        ring_factory(MemoryFactory memory_factory, size_t buffer_nb, next_policy policy = next_policy::next, size_t offset = 0, size_t stride = std::dynamic_extent)
-            : memory_factory(std::move(memory_factory))
+        size_t offset;
+        size_t stride;
+        
+        template<typename MemoryFactory>
+        ring_factory(
+            MemoryFactory payload_factory, 
+            json::array idx_manifest,
+            size_t buffer_nb,
+            size_t offset = 0,
+            size_t stride = std::dynamic_extent
+        )
+            : payload_factory(emu::owned_ref<MemoryFactory>::emplace(std::move(payload_factory)))
+            , idx_manifest(std::move(idx_manifest))
             , buffer_nb(buffer_nb)
-            , policy(policy)
             , offset(offset)
             , stride(stride)
         {}
 
-        ring_factory(MemoryFactory memory_factory, size_t buffer_nb, next_policy policy = next_policy::next)
-            : memory_factory(std::move(memory_factory))
+        template<typename MemoryFactory>
+        ring_factory(
+            MemoryFactory payload_factory,
+            size_t buffer_nb,
+            next_policy policy = next_policy::check_next,
+            size_t offset = 0,
+            size_t stride = std::dynamic_extent
+        )
+            : payload_factory(emu::owned_ref<MemoryFactory>::emplace(std::move(payload_factory)))
+            , idx_manifest(ring::index::make_manifest(region::managed::cache_factory(), buffer_nb, policy))
             , buffer_nb(buffer_nb)
-            , policy(policy)
             , offset(offset)
             , stride(stride)
         {}
 
-        json::object operator()(const buffer::interface::mapping_descriptor& mapping) const {
-            auto data_manifest = memory_factory(mapping);
+        json::object make_data_manifest(const interface::mapping_descriptor& mapping) const override {
+            auto byte_size = mapping.required_span_size() * mapping.item_size();
+            auto total_byte_size = byte_size * buffer_nb;
+
+            auto& payload_f = payload_factory.get();
 
             return json::object{
-                {scheme_key, manifest_scheme},
-                {data_manifest_key, std::move(data_manifest)},
-                {buffer_nb_key, buffer_nb},
-                {policy_key, json::bj::value_from(policy)},
-
+                {payload_key, {
+                    {scheme_key, payload_f.scheme()},
+                    {data_key, payload_f.make_data_manifest(total_byte_size)}
+                }},
+                {mapping_key, sardine::manifest::create_mapping_manifest(mapping)},
+                {index_manifest_key, std::move(idx_manifest)},
+                {data_key, json::object{
+                    {size_key, byte_size},
+                    {offset_key, offset},
+                    {stride_key, stride}
+                }}
             };
         }
-    };
 
-    template<typename MemoryFactory>
-    ring_factory(MemoryFactory memory_factory, size_t buffer_nb, next_policy policy, size_t offset, size_t stride) -> ring_factory<MemoryFactory>;
+        string_view scheme() const override {
+            return ring::manifest_scheme;
+        }
+
+    };
 
 } // namespace sardine::ring

@@ -1,5 +1,5 @@
 from conan import ConanFile
-from conan.tools.cmake import CMake, cmake_layout
+from conan.tools.cmake import CMake, cmake_layout, CMakeToolchain
 from conan.tools.files import copy
 
 class sardineConan(ConanFile):
@@ -36,13 +36,18 @@ class sardineConan(ConanFile):
             # Otherwise, we use the default cmake layout
             cmake_layout(self)
 
-    generators = 'CMakeDeps', 'CMakeToolchain'
+    generators = 'CMakeConfigDeps'
 
     def generate(self):
+        tc = CMakeToolchain(self) 
+
         if self.options.python_module:
+            tc.presets_prefix = "python"
             for dep in self.dependencies.values():
                 for libdir in dep.cpp_info.libdirs:
                     copy(self, "*.so*", libdir, self.build_folder)
+        
+        tc.generate()
 
     def build(self):
         cmake = CMake(self)

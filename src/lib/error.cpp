@@ -16,6 +16,10 @@ namespace sardine
             case errc::manifest_invalid_scheme:
                 return "manifest has an invalid scheme";
 
+            case errc::host_manifest_invalid_kind:
+                return "host manifest has an invalid kind";
+            case errc::host_manifest_invalid_path:
+                return "host manifest has an invalid path";
             case errc::host_manifest_offset_overflow:
                 return "host manifest offset overflow";
             case errc::host_manifest_size_overflow:
@@ -89,6 +93,16 @@ namespace sardine
             case errc::managed_unknown_region:
                 return "managed unknown region";
 
+
+            case errc::managed_manifest_invalid_path:
+                return "managed manifest invalid path";
+            case errc::managed_manifest_invalid_size:
+                return "managed manifest invalid size";
+            case errc::managed_manifest_invalid_entity:
+                return "managed manifest invalid entity";
+            case errc::managed_char_ptr_invalid:
+                return "managed char ptr invalid format";
+                
             // case errc::embedded_type_not_handled:
             //     return "the requested type can not be constructed from json";
             // case errc::embedded_url_missing_json:
@@ -130,6 +144,9 @@ namespace sardine
             case errc::cache_max_attempts_exceeded:
                 return "cache maximum attempts exceeded";
 
+
+            case errc::json_invalid_arity:
+                return "json invalid arity for from_manifest, the number of elements in the manifest does not match the number of arguments expected by the factory";
             // case errc::location_cuda_unsupported_source_memory:
             //     return "location cuda unsupported source memory";
             // case errc::location_cuda_device_region_not_registered:

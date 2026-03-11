@@ -14,25 +14,14 @@ struct MeSharedState
 
     bool flag;
 
-    // template<typename ManifestFactory>
-    // static manifest_request make_manifest_request(bool flag, ManifestFactory&& factory) {
-    //     return {json::bj::value_from(flag), factory(make_shared_mapping_descriptor<int>())};
-    // }
-
-    // static result<MeSharedState> from_manifest(const json::value& manifest, emu::owned_ref<int> value) {
-    //     auto flag = SARDINE_JSON_UNWRAP_TRY_VALUE_TO(manifest, bool);
-    //     return MeSharedState{std::move(value), flag};
-    // }
-
-
-    template<typename ManifestFactory>
-    static json::array make_manifest_request(bool flag, ManifestFactory&& factory) {
-        return {json::bj::value_from(flag), factory(make_shared_mapping_descriptor<int>())};
+    static json::array make_manifest(const memory::factory& factory, bool flag) {
+        return {factory.make_manifest(make_mapping_descriptor<int>()), flag};
     }
 
-    static result<MeSharedState> from_manifest(const json::value& manifest, emu::owned_ref<int> value) {
-        auto flag = SARDINE_JSON_UNWRAP_TRY_VALUE_TO(manifest, bool);
-        return MeSharedState{std::move(value), flag};
+    static MeSharedState from_manifest(memory::request<int> request, bool flag) {
+        auto [ref, pkg] = std::move(request);
+
+        return MeSharedState{emu::owned_ref<int>(ref, emu::capsule(std::move(pkg))), flag};
     }
 };
 
@@ -40,16 +29,14 @@ namespace
 {
 
     TEST(CustomType, HostIntegerProCon)
-    {
+    {        
+        constexpr auto shm_name = "CustomType.HostIntegerProCon";
+        auto _ = sardine_test::shm_remover(shm_name);
 
-        
-        constexpr auto shm_name = "HostIntegerProCon";
-        
-        auto manifest = MeSharedState::make_manifest_request(/* flag =  */ true, region::host::shm_factory{shm_name});
-                    //   | region::host::manifest::make_shm_manifest(shm_name);
+        auto manifest = MeSharedState::make_manifest(region::host::shm_factory{shm_name}, /* flag =  */ true);
 
-        auto maybe_mss_1 = from_manifest<MeSharedState>(manifest);
-        auto maybe_mss_2 = from_manifest<MeSharedState>(manifest);
+        auto maybe_mss_1 = sardine::from_manifest<MeSharedState>(manifest);
+        auto maybe_mss_2 = sardine::from_manifest<MeSharedState>(manifest);
 
         EXPECT_TRUE(maybe_mss_1.has_value())  << "fail to open from " << manifest << "because " << fmt::to_string(emu::pretty(maybe_mss_1.error()));
         EXPECT_TRUE(maybe_mss_2.has_value())  << "fail to open from " << manifest << "because " << fmt::to_string(emu::pretty(maybe_mss_2.error()));

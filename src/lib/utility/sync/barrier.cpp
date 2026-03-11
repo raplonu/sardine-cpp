@@ -1,5 +1,4 @@
 #include <sardine/utility/sync/barrier.hpp>
-#include <sardine/url.hpp>
 
 #include <emu/string.hpp>
 

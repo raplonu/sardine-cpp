@@ -22,8 +22,8 @@ namespace sardine
         manifest_no_scheme,
         manifest_invalid_scheme,
 
-        // host_manifest_invalid_kind,
-        // host_manifest_invalid_path,
+        host_manifest_invalid_kind,
+        host_manifest_invalid_path,
         // host_manifest_invalid_pid,
         host_manifest_offset_overflow,
         host_manifest_size_overflow,
@@ -65,6 +65,12 @@ namespace sardine
         // cuda_url_size_overflow,
 
         managed_unknown_region,
+        
+        managed_manifest_invalid_path,
+        managed_manifest_invalid_size,
+        managed_manifest_invalid_entity,
+
+        managed_char_ptr_invalid,
 
         // embedded_type_not_handled,
         // embedded_url_missing_json,
@@ -80,6 +86,8 @@ namespace sardine
         ring_manifest_missing_stride,
 
         cache_max_attempts_exceeded,
+
+        json_invalid_arity,
 
         // location_cuda_unsupported_source_memory,
         // location_cuda_device_region_not_registered,

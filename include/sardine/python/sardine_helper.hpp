@@ -40,7 +40,7 @@ namespace sardine
         }
 
         if constexpr ( cpts::from_url_aware< emu::rm_cvref<T> > ) {
-            cls.def_static("__from_url__", [](const url_view& url) -> T {
+            cls.def_static("__from_manifest__", [](const url_view& url) -> T {
                 return sardine::from_url_or_throw<T>(url);
             });
         }

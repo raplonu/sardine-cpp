@@ -1,11 +1,15 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/utility.hpp>
 #include <sardine/region/managed/utility.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/mapping_descriptor/type_mapper.hpp>
+#include <sardine/memory/factory.hpp>
 
 #include <emu/utility.hpp>
+
+#include <boost/uuid/uuid_io.hpp>
 
 #include <fmt/format.h>
 
@@ -28,11 +32,11 @@ namespace managed::spe
     {
         using char_ptr_holder_t = managed::char_ptr_holder_t;
 
-        managed::shared_memory* shm_;
+        std::shared_ptr<managed::shared_memory> shm_;
         std::string name_;
 
-        managed_t(managed::shared_memory* shm, std::string name)
-            : shm_{shm}
+        managed_t(std::shared_ptr<managed::shared_memory> shm, std::string name)
+            : shm_{std::move(shm)}
             , name_(std::move(name))
         {}
 
@@ -52,7 +56,7 @@ namespace managed::spe
                 if (!exist<T>(name))
                     return create_unchecked<T>(name, EMU_FWD(args)...);
                 else
-                    throw std::runtime_error(fmt::format("{} {} already exist", emu::type_name<T>, name));
+                    throw std::runtime_error(fmt::format("could not create {} of type {} in {}", name, emu::type_name<T>, name_));
             });
         }
 
@@ -62,7 +66,7 @@ namespace managed::spe
                 if (exist<T>(name))
                     return open_unchecked<T>(name);
                 else
-                    throw std::runtime_error(fmt::format("{} {} not found", emu::type_name<T>, name));
+                    throw std::runtime_error(fmt::format("could not open {} of type {} in {}", name, emu::type_name<T>, name_));
             });
         }
 
@@ -142,6 +146,10 @@ namespace managed::spe
             return name_;
         }
 
+        container_b region() const {
+            return container_b{b_ptr_of(shm_->get_address()), shm_->get_size(), emu::capsule(emu::copy(shm_))};
+        }
+
     private:
 
         template<typename Fn>
@@ -164,6 +172,7 @@ namespace managed::spe
 
 namespace managed
 {
+
 
 namespace spe
 {
@@ -286,6 +295,80 @@ namespace spe
     managed_t create(std::string name, size_t file_size);
 
     managed_t open_or_create(std::string name, size_t file_size);
+
+
+namespace manifest
+{
+    inline json::object create_shm_data_manifest(
+        string_view shm_name, char_ptr_owner entity_name,
+        size_t shm_size, size_t entity_size,
+        size_t offset = 0
+    ) {
+        return json::object{
+            {path_key, shm_name},
+            {entity_key, json::bj::value_from(entity_name)},
+            {offset_key, offset},
+            {shm_size_key, shm_size},
+            {entity_size_key, entity_size}
+        };
+    }
+
+    inline json::object create_cache_data_manifest(
+        uuid tag, size_t entity_size, size_t offset = 0
+    ) {
+        return json::object{
+            {path_key, to_string(tag)},
+            {offset_key, offset},
+            {entity_size_key, entity_size}
+        };
+    }
+
+} // namespace manifest
+
+    inline constexpr auto manifest_scheme = "managed";
+    inline constexpr auto cache_manifest_scheme = "cache";
+
+    struct shm_factory : memory::factory
+    {
+        std::string shm_name;
+        char_ptr_owner entity_name;
+        size_t offset;
+        size_t shm_size; // by default, create a shm of default_shm_size so there is so room for other data in the same shm.
+
+        shm_factory(std::string shm_name, char_ptr_owner entity_name, size_t shm_size = default_shm_size, size_t offset = 0)
+            : shm_name(std::move(shm_name))
+            , entity_name(std::move(entity_name))
+            , offset(offset)
+            , shm_size(shm_size)
+        {}
+
+        json::object make_data_manifest(size_t entity_size) const override {
+            return manifest::create_shm_data_manifest(shm_name, entity_name, shm_size, entity_size, offset);
+        }
+
+        std::string_view scheme() const override {
+            return managed::manifest_scheme;
+        }
+    };
+
+    struct cache_factory : memory::factory
+    {
+        uuid tag;
+        size_t offset;
+
+        cache_factory(size_t offset = 0)
+            : tag(generate_uuid())
+            , offset(offset)
+        {}
+
+        json::object make_data_manifest(size_t entity_size) const override {
+            return manifest::create_cache_data_manifest(tag, entity_size, offset);
+        }
+
+        std::string_view scheme() const override {
+            return managed::cache_manifest_scheme;
+        }
+    };
 
 } // namespace managed
 

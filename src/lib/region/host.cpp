@@ -30,17 +30,6 @@ namespace sardine::region::host
         using base_t::s_value_type;
         friend base_t;
 
-        // memory_handle_base(m_region region)
-        //     : region_(std::move(region)), r_kind(r_kind)
-        // {}
-
-        // container_b bytes_;
-        // emu::capsule region_capsule;
-
-
-        // m_region region_;
-        // ressource_kind r_kind;
-
         virtual ~memory_handle_base() = default;
 
         virtual span_b bytes() = 0;

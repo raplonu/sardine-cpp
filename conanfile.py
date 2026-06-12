@@ -21,7 +21,7 @@ class sardineConan(ConanFile):
 
     def requirements(self):
 
-        self.requires('emu/0.1.0-rc.4', transitive_headers=True, transitive_libs=True, options={"python": self.options.python_module})
+        self.requires('emu/0.1.0', transitive_headers=True, transitive_libs=True, options={"python": self.options.python_module})
         self.requires('boost/1.86.0', transitive_headers=True, override=True)
         # self.requires('fmt/11.0.0', transitive_headers=True)
 
@@ -39,14 +39,14 @@ class sardineConan(ConanFile):
     generators = 'CMakeConfigDeps'
 
     def generate(self):
-        tc = CMakeToolchain(self) 
+        tc = CMakeToolchain(self)
 
         if self.options.python_module:
             tc.presets_prefix = "python"
             for dep in self.dependencies.values():
                 for libdir in dep.cpp_info.libdirs:
                     copy(self, "*.so*", libdir, self.build_folder)
-        
+
         tc.generate()
 
     def build(self):

@@ -38,11 +38,12 @@ target_sources(sardine
         src/lib/type/dlpack.cpp
         src/lib/mapping_descriptor/interface.cpp
         src/lib/mapping_descriptor/default_mapping.cpp
-        src/lib/cache.cpp
-        # src/lib/utility/sync/barrier.cpp
-        # src/lib/utility/sync/spin_lock.cpp
+        src/lib/region/cache.cpp
+        src/lib/utility/sync/barrier.cpp
+        src/lib/utility/sync/spin_lock.cpp
         src/lib/utility.cpp
         src/lib/memory/package.cpp
+        src/lib/memory/pointer.cpp
         src/lib/memory/factory.cpp
         src/lib/sequenced/package.cpp
     PUBLIC

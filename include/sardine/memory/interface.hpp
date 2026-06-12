@@ -27,4 +27,3 @@ namespace interface
     using s_package = std::shared_ptr< interface::package >;
 
 } // namespace sardine::memory
-

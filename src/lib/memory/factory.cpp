@@ -3,7 +3,7 @@
 namespace sardine::memory
 {
 
-    json::object factory::make_manifest(const sardine::interface::mapping_descriptor& mapping) const {
+    json::object issuer::make_manifest(const sardine::interface::mapping_descriptor& mapping) const {
         return json::object{
             {scheme_key, scheme()},
             {data_key, make_data_manifest(mapping.required_span_size() * mapping.item_size())},

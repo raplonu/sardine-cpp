@@ -3,7 +3,7 @@
 #include <sardine/type.hpp>
 #include <sardine/error.hpp>
 #include <sardine/memory/interface.hpp>
-#include <sardine/request_info.hpp>
+#include <sardine/claim_info.hpp>
 
 #include <functional>
 
@@ -12,13 +12,13 @@ namespace sardine
 
 namespace registry
 {
-    using converter_t = std::function<optional<result<memory::s_package>>(memory::s_package, const request_info&)>;
+    using converter_t = std::function<optional<result<memory::s_package>>(memory::s_package, const claim_info&)>;
 
     void register_converter( converter_t converter);
 
 } // namespace registry
 
-    result<memory::s_package> convert_bytes( memory::s_package input, const request_info& info );
+    result<memory::s_package> convert_bytes( memory::s_package input, const claim_info& info );
 
 } // namespace sardine
 

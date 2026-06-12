@@ -19,7 +19,7 @@ namespace sardine::memory
         memory_registry_instance().emplace(std::move(scheme_name), std::move(creator));
     }
 
-    result<s_package> manifest_to_memory_package(const json::object& manifest, const request_info& info) {
+    result<s_package> manifest_to_memory_package(const json::object& manifest, const claim_info& info) {
         json::string scheme = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, scheme_key, json::string);
 
         const auto& mri = memory_registry_instance();

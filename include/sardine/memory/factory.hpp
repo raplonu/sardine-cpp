@@ -11,21 +11,29 @@
 namespace sardine::memory
 {
 
-    struct factory
+    struct issuer
     {
-        virtual ~factory() = default;
+        virtual ~issuer() = default;
 
         virtual string_view scheme() const = 0;
 
         virtual json::object make_data_manifest(size_t byte_size) const = 0;
 
         virtual json::object make_manifest(const sardine::interface::mapping_descriptor& mapping) const;
-        
+
     };
 
     template<typename T>
     struct request
-    {        
+    {
+        using access_type = access_type_of<T>;
+
+        access_type value;
+    };
+
+    template<typename T>
+    struct claim
+    {
         using access_type = access_type_of<T>;
 
         access_type value;
@@ -33,19 +41,29 @@ namespace sardine::memory
         package pkg;
 
     };
-    
+
     template<typename T>
-    result< request<T> > request_from_manifest(const json::object& manifest) {
+    struct toto
+    {
+        T value;
+
+        capsule pkg;
+    };
+
+    template<typename T>
+    result< claim<T> > claim_from_manifest(const json::value& jv) {
+        const auto manifest = EMU_UNWRAP(json::try_value_to<json::object>(jv));
+
         using type = T;
 
-        constexpr auto info = make_request_info<type>();
+        constexpr auto info = make_claim_info<type>();
 
         auto pkg = EMU_UNWRAP( package::from_manifest(manifest, info) );
         auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
 
         return sardine::mapper_from_mapping< type >(mapping)
             .map([pkg = std::move(pkg)] (auto mapper) mutable {
-                return request<type>{
+                return claim<type>{
                     .value = std::move(mapper).convert(pkg.bytes()),
                     .pkg = std::move(pkg)
                 };
@@ -53,18 +71,16 @@ namespace sardine::memory
     }
 
     template<typename T>
-    json::result< request<T> > tag_invoke( const json::try_value_to_tag< request<T> >&, const json::value& jv) {
-        const auto obj = EMU_UNWRAP(json::bj::try_value_to<json::object>(jv));
-
-        return json::as_boost_json_result<request<T>>(request_from_manifest<T>(obj));
+    json::result< claim<T> > tag_invoke( const json::try_value_to_tag< claim<T> >&, const json::value& jv) {
+        return json::as_boost_json_result<claim<T>>(claim_from_manifest<T>(jv));
     }
 
     struct manifest {
         json::object manifest_;
 
         template<typename T>
-        result<request<T>> access() const {
-            return request_from_manifest<T>(manifest_);
+        result<claim<T>> access() const {
+            return claim_from_manifest<T>(manifest_);
         }
     };
 

@@ -20,7 +20,7 @@ namespace registry
 
 } // namespace registry
 
-    result<memory::s_package> convert_bytes( memory::s_package input, const request_info& info )
+    result<memory::s_package> convert_bytes( memory::s_package input, const claim_info& info )
     {
         if ( not info.requested_dt or *info.requested_dt == input->device().device_type )  // The device type match
                 return input;

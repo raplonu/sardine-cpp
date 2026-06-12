@@ -41,17 +41,13 @@ namespace sardine::sync
     //     return SpinLock{&state, *maybe_sleep};
     // }
 
-    json::array ManagedSpinLock::make_manifest(const memory_factory_base& factory, bool sleep) {
-        return {factory.make_manifest(make_mapping_descriptor<lock_state>()), json::bj::value_from(sleep)};
+    json::array SpinLock::make_manifest(const memory::issuer& issuer, bool sleep) {
+        return {issuer.make_manifest(make_mapping_descriptor<lock_state>()), json::bj::value_from(sleep)};
     }
 
-    result<ManagedSpinLock> ManagedSpinLock::from_manifest(const json::object& value_manifest, bool sleep) {
-        auto [ref, pkg] = EMU_UNWRAP(detail::from_manifest<lock_state&>(value_manifest));
+    SpinLock SpinLock::from_manifest(memory::request<lock_state> req, bool sleep) {
 
-        return ManagedSpinLock(
-            SpinLock{&ref, sleep},
-            emu::capsule(std::move(pkg))
-        );
+        return SpinLock{&req.value, sleep};
     }
 
 } // namespace sardine::sync

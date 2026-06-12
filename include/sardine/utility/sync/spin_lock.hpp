@@ -3,6 +3,7 @@
 #include <sardine/type.hpp>
 #include <sardine/manifest.hpp>
 #include <sardine/type/json.hpp>
+#include <sardine/memory.hpp>
 
 #include <boost/atomic/ipc_atomic.hpp>
 
@@ -116,20 +117,10 @@ namespace sardine::sync
         {
             return state->load(boost::memory_order_acquire) == LockState::Locked;
         }
-    };
 
-    struct ManagedSpinLock : SpinLock
-    {
-        ManagedSpinLock(SpinLock sl, emu::capsule state_holder)
-            : SpinLock(sl)
-            , state_holder(std::move(state_holder))
-        {}
+        static json::array make_manifest(const memory::issuer& issuer, bool sleep);
 
-        emu::capsule state_holder;
-
-        static json::array make_manifest(const memory_factory_base& factory, bool sleep);
-
-        static result<ManagedSpinLock> from_manifest(const json::object& value_manifest, bool sleep);
+        static SpinLock from_manifest(memory::request<lock_state> request, bool sleep);
     };
 
     // void tag_invoke( const value_from_tag&, json::value& json, const SpinLock& sl);

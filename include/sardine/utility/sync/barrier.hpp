@@ -2,7 +2,11 @@
 
 #include <cstddef>
 #include <sardine/utility/sync/spin_lock.hpp>
-#include <sardine/utility/sync/barrier.hpp>
+#include <sardine/memory.hpp>
+#include <sardine/region/managed.hpp>
+#include <sardine/type/json_fwd.hpp>
+
+#include <ranges>
 
 namespace sardine::sync
 {
@@ -24,6 +28,10 @@ namespace sardine::sync
         std::ptrdiff_t offset = -1;
     };
 
+    void tag_invoke( const json::value_from_tag&, json::value& jv, const WaiterConfig& wc);
+
+    json::result< WaiterConfig > tag_invoke( const json::try_value_to_tag< WaiterConfig >&, const json::value& jv);
+
     /**
      * @brief A simple config struct to create a notifier.
      *
@@ -34,6 +42,9 @@ namespace sardine::sync
         bool and_wait = false;
     };
 
+    void tag_invoke( const json::value_from_tag&, json::value& jv, const NotifierConfig& nc);
+
+    json::result< NotifierConfig > tag_invoke( const json::try_value_to_tag< NotifierConfig >&, const json::value& jv);
 
     /**
      * @brief A simple barrier implementation.
@@ -68,19 +79,11 @@ namespace sardine::sync
             for (size_t i = 0; i < nb_waiters; ++i)
                 new (locks.get() + i) lock_state(LockState::Locked);
 
-            size_t offset = 0;
-
-            for (auto& w : waiters) {
+            for (auto& w : waiters)
                 sleep |= w.sleep;
 
-                w.offset = offset++;
-            }
-
-            for (auto& n : notifiers) {
+            for (auto& n : notifiers)
                 sleep |= n.sleep;
-
-                if (n.and_wait) n.offset = offset++;
-            }
         }
 
         /**
@@ -94,13 +97,51 @@ namespace sardine::sync
             , sleeping_state(other.sleeping_state.load()), sleep(other.sleep)
         {}
 
+
         /**
          * @brief Destroy the Barrier object
          *
          */
         ~Barrier() {
             if (locks)
-                alloc.deallocate(locks, nb_waiters);
+            alloc.deallocate(locks, nb_waiters);
+        }
+
+        void finalize_config(std::span<WaiterConfig> waiters, std::span<NotifierConfig> notifiers) {
+            size_t offset = 0;
+
+            for (auto& w : waiters)
+                w.offset = offset++;
+
+            for (auto& n : notifiers)
+                if (n.and_wait) n.offset = offset++;
+        }
+
+        static json::array make_manifest(const region::managed::pointer_issuer& issuer, std::span<const WaiterConfig> waiters, std::span<const NotifierConfig> notifiers) {
+            auto json_waiter_config = waiters
+                                    | std::views::transform([] (const WaiterConfig& config) {
+                                        return json::bj::value_from(config);
+            });
+
+            auto json_notifier_config = notifiers
+                                      | std::views::transform([] (const NotifierConfig& config) {
+                                        return json::bj::value_from(config);
+            });
+
+            auto json_waiters = json::array(json_waiter_config.begin(), json_waiter_config.end());
+            auto json_notifiers = json::array(json_notifier_config.begin(), json_notifier_config.end());
+
+            // First element is the barrier sub-manifest, consumed by managed_request<Barrier>.
+            // The configs are repeated for Waiter/Notifier::from_manifest. Callers append the offset.
+            return json::array{
+                json::array{ issuer.make_pointer(), json_waiters, json_notifiers },
+                json_waiters,
+                json_notifiers
+            };
+        }
+
+        static std::pair<Barrier&, region::managed_t> from_manifest(memory::pointer pointer, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers) {
+            return std::move(pointer).open_or_create<Barrier>(waiters, notifiers);
         }
 
         /**
@@ -231,12 +272,13 @@ namespace sardine::sync
         }
 
     public:
-        result<url> url_of() const;
-
-        static result<Waiter> from_url(const sardine::url_view& u);
-
+        // The managed_t handle that keeps the barrier's segment mapped is owned
+        // by the memory::context that resolves this manifest.
+        static Waiter from_manifest(memory::managed_request<Barrier> req, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, size_t offset) {
+            req.value.finalize_config(waiters, notifiers); // A bit redundant but needed to assign the right offset to waiter current config.
+            return Waiter(&req.value, waiters[offset]);
+        }
     };
-
 
     struct Notifier : Waiter
     {
@@ -270,23 +312,11 @@ namespace sardine::sync
 
         }
 
-        using Waiter::url_of;
-
-        static result<Notifier> from_url(const sardine::url_view& u) {
-            return Waiter::from_url(u).map([](Waiter&& w) {
-                return Notifier(std::move(w));
-            });
+        static Notifier from_manifest(memory::managed_request<Barrier> req, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, size_t offset) {
+            req.value.finalize_config(waiters, notifiers); // A bit redundant but needed to assign the right offset to notifier current config.
+            return Notifier(&req.value, notifiers[offset]);
         }
-
     };
-
-    // void tag_invoke( const value_from_tag&, json::value& json, const Waiter& w);
-
-    // result_for<Waiter, json::value>::type tag_invoke( const try_value_to_tag< Waiter >&, const json::value& json);
-
-    // void tag_invoke( const value_from_tag&, json::value& json, const Notifier& n);
-
-    // result_for<Notifier, json::value>::type tag_invoke( const try_value_to_tag< Notifier >&, const json::value& json);
 
 } // namespace sardine::sync
 

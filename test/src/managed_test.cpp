@@ -11,7 +11,7 @@ namespace managed = sardine::region::managed;
 
 template<>
 struct managed::spe::managed_adaptor<MyStruct> : default_managed_adaptor<MyStruct> {
-    static auto create(sardine::region::managed_t shm, char_ptr_holder_t name, int init_value) -> MyStruct {
+    static auto create(sardine::region::managed_t& shm, char_ptr_holder_t name, int init_value) -> MyStruct {
         auto& seg = shm.segment_manager();
 
         auto ptr = seg.construct<int>(name)(init_value);
@@ -19,18 +19,18 @@ struct managed::spe::managed_adaptor<MyStruct> : default_managed_adaptor<MyStruc
         return {ptr};
     }
 
-    static auto exist(sardine::region::managed_t shm, char_ptr_holder_t name) -> bool {
+    static auto exist(const sardine::region::managed_t& shm, char_ptr_holder_t name) -> bool {
         auto& seg = shm.segment_manager();
         return seg.find<int>(name).first != 0;
     }
 
-    static auto destroy(sardine::region::managed_t shm, char_ptr_holder_t name) -> bool {
+    static auto destroy(sardine::region::managed_t& shm, char_ptr_holder_t name) -> bool {
         auto& seg = shm.segment_manager();
 
         return seg.destroy<int>(name);
     }
 
-    static auto from_region(sardine::region::managed_t /* shm */, span_b region) -> MyStruct {
+    static auto from_region(const sardine::region::managed_t& /* shm */, span_b region) -> MyStruct {
 
         auto ptr = reinterpret_cast<int*>(region.data());
 

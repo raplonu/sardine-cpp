@@ -3,7 +3,7 @@
 #include <sardine/config.hpp>
 #include <config.hpp>
 
-#include <sardine/cache.hpp>
+#include <sardine/region/cache.hpp>
 
 struct Environment : ::testing::Environment
 {

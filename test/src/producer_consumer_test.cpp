@@ -16,7 +16,7 @@ namespace
     //     constexpr auto shm_name = "ProducerConsumer.HostIntegerProCon";
     //     auto _ = sardine_test::shm_remover(shm_name);
 
-    //     auto m = sequenced::view<int&>::make_manifest(region::host::shm_factory{shm_name});
+    //     auto m = sequenced::view<int&>::make_manifest(region::host::shm_issuer{shm_name});
 
     //     auto p_res = from_manifest<sequenced::producer<int&>>(m);
     //     auto c_res = from_manifest<sequenced::consumer<int&>>(m);
@@ -57,22 +57,22 @@ namespace
         auto __ = sardine_test::shm_remover(idx_shm_name);
 
         const size_t ring_size = 4;
-        
+
         sequenced::context ctx;
-        
+
         auto host = region::host::open_or_create_shm<int>(shm_name, ring_size * 1);
 
-        auto ring_m = sequenced::view<int&>::make_manifest(ring::ring_factory(region::host::shm_factory{shm_name}, ring_size, ring::next_policy::check_next));
-        
-        auto p_res = from_manifest<sequenced::producer<int&>>(ctx, ring_m);
-        auto c_res = from_manifest<sequenced::consumer<int&>>(ctx, ring_m);
-        
+        auto ring_m = sequenced::view<int&>::make_manifest(ring::ring_issuer(region::host::shm_issuer{shm_name}, ring_size, ring::next_policy::check_next));
+
+        auto p_res = ctx.from_manifest<sequenced::producer<int&>>(ring_m);
+        auto c_res = ctx.from_manifest<sequenced::consumer<int&>>(ring_m);
+
         ASSERT_TRUE(p_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(p_res.error()));
         ASSERT_TRUE(c_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(c_res.error()));
-        
+
         auto p = p_res.value();
         auto c = c_res.value();
-        
+
         host[0] = 0;
         host[1] = 1;
         host[2] = 2;

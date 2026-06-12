@@ -6,7 +6,7 @@
 #include <sardine/region/host.hpp>
 #include <sardine/region/managed.hpp>
 #include <sardine/manifest.hpp>
-#include <sardine/cache.hpp>
+#include <sardine/region/cache.hpp>
 
 using namespace sardine;
 

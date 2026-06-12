@@ -1,7 +1,6 @@
 #include <sardine/manifest.hpp>
+#include <sardine/memory.hpp>
 #include <sardine/region/host.hpp>
-
-#include <emu/owned_ref.hpp>
 
 #include <gtest/gtest.h>
 #include <config.hpp>
@@ -10,18 +9,16 @@ using namespace sardine;
 
 struct MeSharedState
 {
-    emu::owned_ref<int> value;
+    int& value;
 
     bool flag;
 
-    static json::array make_manifest(const memory::factory& factory, bool flag) {
-        return {factory.make_manifest(make_mapping_descriptor<int>()), flag};
+    static json::array make_manifest(const memory::issuer& issuer, bool flag) {
+        return {issuer.make_manifest(make_mapping_descriptor<int>()), flag};
     }
 
-    static MeSharedState from_manifest(memory::request<int> request, bool flag) {
-        auto [ref, pkg] = std::move(request);
-
-        return MeSharedState{emu::owned_ref<int>(ref, emu::capsule(std::move(pkg))), flag};
+    static MeSharedState from_manifest(memory::request<int> req, bool flag) {
+        return MeSharedState{req.value, flag};
     }
 };
 
@@ -29,14 +26,18 @@ namespace
 {
 
     TEST(CustomType, HostIntegerProCon)
-    {        
+    {
         constexpr auto shm_name = "CustomType.HostIntegerProCon";
         auto _ = sardine_test::shm_remover(shm_name);
 
-        auto manifest = MeSharedState::make_manifest(region::host::shm_factory{shm_name}, /* flag =  */ true);
+        auto manifest = MeSharedState::make_manifest(region::host::shm_issuer{shm_name}, /* flag =  */ true);
 
-        auto maybe_mss_1 = sardine::from_manifest<MeSharedState>(manifest);
-        auto maybe_mss_2 = sardine::from_manifest<MeSharedState>(manifest);
+        static_assert(sardine::memory::cpts::manifest_aware<MeSharedState>);
+
+        auto ctx = sardine::memory::context{};
+
+        auto maybe_mss_1 = ctx.from_manifest<MeSharedState>(manifest);
+        auto maybe_mss_2 = ctx.from_manifest<MeSharedState>(manifest);
 
         EXPECT_TRUE(maybe_mss_1.has_value())  << "fail to open from " << manifest << "because " << fmt::to_string(emu::pretty(maybe_mss_1.error()));
         EXPECT_TRUE(maybe_mss_2.has_value())  << "fail to open from " << manifest << "because " << fmt::to_string(emu::pretty(maybe_mss_2.error()));

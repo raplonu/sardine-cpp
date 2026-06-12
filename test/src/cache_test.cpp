@@ -1,6 +1,6 @@
 #include <gtest/gtest.h>
 
-#include <sardine/cache.hpp>
+#include <sardine/region/cache.hpp>
 
 using namespace sardine;
 

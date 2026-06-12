@@ -7,7 +7,7 @@ namespace sardine::buffer
 {
 
     template<typename Ctx>
-    result< package<Ctx> > request_from_manifest(Ctx& ctx, const json::object& manifest, const request_info& info) {
+    result< package<Ctx> > claim_from_manifest(Ctx& ctx, const json::object& manifest, const claim_info& info) {
         return package<Ctx>::from_manifest(ctx, manifest, info);
     }
 
@@ -16,9 +16,9 @@ namespace sardine::buffer
         
         template<typename T, typename Ctx>
         result<package<Ctx>> access(Ctx& ctx) const {
-            constexpr auto info = make_request_info<T>();
+            constexpr auto info = make_claim_info<T>();
 
-            return request_from_manifest(ctx, manifest_, info);
+            return claim_from_manifest(ctx, manifest_, info);
         }
     };
 

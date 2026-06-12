@@ -6,7 +6,7 @@
 namespace sardine::sequenced
 {
     
-    using factory = buffer::factory;
+    using issuer = buffer::issuer;
 
     using manifest = buffer::manifest;
 

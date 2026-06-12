@@ -4,18 +4,21 @@
 #include <sardine/type.hpp>
 #include <sardine/buffer/interface.hpp>
 #include <sardine/buffer/package.hpp>
-#include <sardine/request_info.hpp>
+#include <sardine/claim_info.hpp>
+
+#include <sardine/memory.hpp>
 
 #include <functional>
 
 namespace sardine::sequenced
 {
-    
+
     /**
      * @brief The default context for the host.
      *
      */
-    struct context {
+    struct context : memory::context
+    {
 
     };
 
@@ -24,7 +27,7 @@ namespace interface
     using view = buffer::interface::view;
     using producer = buffer::interface::producer<sequenced::context>;
     using consumer = buffer::interface::consumer<sequenced::context>;
-    
+
     using package = buffer::interface::package<sequenced::context>;
 
 } // namespace interface
@@ -33,7 +36,7 @@ namespace interface
 
     using package = buffer::package<sequenced::context>;
 
-    using package_factory = std::function<result<s_package>(sequenced::context& ctx, const json::object&, const request_info& info)>;
+    using package_factory = std::function<result<s_package>(sequenced::context& ctx, const json::object&, const claim_info& info)>;
 
     void register_package_factory(string&& scheme_name, package_factory&& creator);
 

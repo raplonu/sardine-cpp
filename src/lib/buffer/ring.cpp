@@ -19,9 +19,9 @@ namespace sardine::ring
     }
 
 
-    index::index(emu::owned_ref<size_t> global_index, size_t buffer_nb, next_policy policy)
-        : global_index(std::move(global_index))
-        , idx(this->global_index.get())
+    index::index(size_t& global_index, size_t buffer_nb, next_policy policy)
+        : global_index(&global_index)
+        , idx(global_index)
         , buffer_nb(buffer_nb)
         , policy(policy)
     {}
@@ -35,37 +35,37 @@ namespace sardine::ring
     }
 
     bool index::has_next() {
-        return global_index.get() != idx;
+        return *global_index != idx;
     }
 
     void index::send() {
-        save_index_old = std::exchange(save_index_recent, global_index.get());
+        save_index_old = std::exchange(save_index_recent, *global_index);
 
-        global_index.get() = idx;
+        *global_index = idx;
 
         incr_local();
     }
 
     void index::recv() {
         // Always recv just in case.
-        save_index_old = std::exchange(save_index_recent, global_index.get());
+        save_index_old = std::exchange(save_index_recent, *global_index);
 
         if (policy == next_policy::next) { // should we check if has_next ?
             incr_local();
         } else if (policy == next_policy::last){
-                idx = global_index.get();
+                idx = *global_index;
         } else { // policy == next_policy::check_next
             if ( has_next() ) {
                 incr_local();
             } else {
-                EMU_DEBUG_LOGGER("No new data to recv, idx = {}, global_index = {}", idx, global_index.get());
+                EMU_DEBUG_LOGGER("No new data to recv, idx = {}, global_index = {}", idx, *global_index);
             }
         }
 
     }
 
     void index::revert_send() {
-        global_index.get() = save_index_old;
+        *global_index = save_index_old;
 
         //TODO: check correctness
         decr_local();
@@ -106,13 +106,12 @@ namespace sardine::ring
     // }
 
 
-    result<index> index::from_manifest(memory::request<size_t> request, size_t buffer_nb, next_policy policy) {
-        auto [ref, pkg] = std::move(request);
+    result<index> index::from_manifest(memory::claim<size_t> claim, size_t buffer_nb, next_policy policy) {
 
-        return index(emu::owned_ref<size_t>(ref, emu::capsule(std::move(pkg))), buffer_nb, policy);
+        return index(claim.value, buffer_nb, policy);
     }
 
-    result<sequenced::s_package> make_package( sequenced::context& /* ctx */, const json::object& manifest, const request_info& info) {
+    result<sequenced::s_package> make_package( sequenced::context& ctx, const json::object& manifest, const claim_info& info) {
 
 
         auto ring_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
@@ -139,7 +138,7 @@ namespace sardine::ring
 
         auto s_pkg = EMU_UNWRAP(memory::manifest_to_memory_package(payload_manifest, info));
         auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
-        auto idx = EMU_UNWRAP(from_manifest<index>(idx_manifest));
+        auto idx = EMU_UNWRAP(ctx.from_manifest<index>(idx_manifest));
 
         auto bytes = s_pkg->bytes();
 

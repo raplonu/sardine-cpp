@@ -34,7 +34,7 @@ namespace buffer
 {
 
     template<>
-    result<s_package<sequenced::context>> manifest_to_buffer_package<sequenced::context>(sequenced::context& ctx, const json::object& manifest, const request_info& info) {
+    result<s_package<sequenced::context>> manifest_to_buffer_package<sequenced::context>(sequenced::context& ctx, const json::object& manifest, const claim_info& info) {
         json::string scheme = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, scheme_key, json::string);
 
         {

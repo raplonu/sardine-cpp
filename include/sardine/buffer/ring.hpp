@@ -6,7 +6,7 @@
 #include <sardine/memory/factory.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
-#include <sardine/cache.hpp>
+#include <sardine/region/cache.hpp>
 #include <sardine/region/managed.hpp>
 
 
@@ -68,7 +68,7 @@ namespace sardine::ring
     struct index
     {
 
-        emu::owned_ref<size_t> global_index; // move to 2 values to be able to detect full vs empty.
+        size_t* global_index; // move to 2 values to be able to detect full vs empty.
         size_t idx;
         size_t buffer_nb;
         next_policy policy;
@@ -76,7 +76,7 @@ namespace sardine::ring
         size_t save_index_recent = {};
         size_t save_index_old    = {};
 
-        index(emu::owned_ref<size_t> global_index, size_t buffer_nb, next_policy policy = next_policy::next);
+        index(size_t& global_index, size_t buffer_nb, next_policy policy = next_policy::next);
 
         void incr_local();
         void decr_local();
@@ -90,11 +90,11 @@ namespace sardine::ring
         void revert_send();
         void revert_recv();
 
-        static result<index> from_manifest(memory::request<size_t> request, size_t buffer_nb, next_policy policy);
+        static result<index> from_manifest(memory::claim<size_t> claim, size_t buffer_nb, next_policy policy);
 
-        static json::array make_manifest(const memory::factory& factory, size_t buffer_nb, next_policy policy = next_policy::next) {
+        static json::array make_manifest(const memory::issuer& issuer, size_t buffer_nb, next_policy policy = next_policy::next) {
             return {
-                factory.make_manifest(make_mapping_descriptor<size_t>()),
+                issuer.make_manifest(make_mapping_descriptor<size_t>()),
                 buffer_nb,
                 json::bj::value_from(policy)
             };
@@ -203,39 +203,39 @@ namespace sardine::ring
 
     };
 
-    struct ring_factory : sequenced::factory
+    struct ring_issuer : sequenced::issuer
     {
-        emu::owned_ref<memory::factory> payload_factory;
+        memory::issuer *payload_issuer;
         json::array idx_manifest;
         size_t buffer_nb;
         size_t offset;
         size_t stride;
-        
+
         template<typename MemoryFactory>
-        ring_factory(
-            MemoryFactory payload_factory, 
+        ring_issuer(
+            MemoryFactory payload_issuer,
             json::array idx_manifest,
             size_t buffer_nb,
             size_t offset = 0,
             size_t stride = std::dynamic_extent
         )
-            : payload_factory(emu::owned_ref<MemoryFactory>::emplace(std::move(payload_factory)))
+            : payload_issuer(payload_issuer)
             , idx_manifest(std::move(idx_manifest))
             , buffer_nb(buffer_nb)
             , offset(offset)
             , stride(stride)
         {}
 
-        template<typename MemoryFactory>
-        ring_factory(
-            MemoryFactory payload_factory,
+        template<typename MemoryIssuer>
+        ring_issuer(
+            MemoryIssuer payload_issuer,
             size_t buffer_nb,
             next_policy policy = next_policy::check_next,
             size_t offset = 0,
             size_t stride = std::dynamic_extent
         )
-            : payload_factory(emu::owned_ref<MemoryFactory>::emplace(std::move(payload_factory)))
-            , idx_manifest(ring::index::make_manifest(region::managed::cache_factory(), buffer_nb, policy))
+            : payload_issuer(payload_issuer)
+            , idx_manifest(ring::index::make_manifest(cache::cache_issuer(), buffer_nb, policy))
             , buffer_nb(buffer_nb)
             , offset(offset)
             , stride(stride)
@@ -245,7 +245,7 @@ namespace sardine::ring
             auto byte_size = mapping.required_span_size() * mapping.item_size();
             auto total_byte_size = byte_size * buffer_nb;
 
-            auto& payload_f = payload_factory.get();
+            auto& payload_f = *payload_issuer;
 
             return json::object{
                 {payload_key, {

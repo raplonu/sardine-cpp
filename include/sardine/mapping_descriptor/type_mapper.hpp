@@ -10,8 +10,7 @@
 #include <emu/concepts.hpp>
 #include <emu/cstring_view.hpp>
 #include <emu/capsule.hpp>
-#include <emu/owned_ref.hpp>
-#include <emu/numeric_type.hpp>
+// #include <emu/numeric_type.hpp>
 #include <emu/type_name.hpp>
 
 #include <ranges>
@@ -77,7 +76,7 @@ namespace detail
         using type = T;
         // Remove reference and pointer.
         using element_type = emu::rm_ptr<emu::rm_ref<type>>;
-        
+
         using access_type = std::conditional_t<emu::is_ptr<type>, element_type*, element_type&>;
 
         size_t offset_ = 0;
@@ -126,9 +125,9 @@ namespace detail
             );
         }
 
-        static json::array make_manifest(const buffer::factory& factory, size_t offset = 0) {
+        static json::array make_manifest(const buffer::issuer& issuer, size_t offset = 0) {
             auto t_mapper = type_mapper(offset);
-            return {factory.make_manifest(t_mapper.mapping())};
+            return {issuer.make_manifest(t_mapper.mapping())};
         };
 
     };
@@ -168,7 +167,7 @@ namespace detail
             return errc::success;
         }
 
-        static type_mapper from_mapping(const interface::mapping_descriptor& md) {            
+        static type_mapper from_mapping(const interface::mapping_descriptor& md) {
             // We accept n dimension mapping as long as it is contiguous. Test is performed in the check method.
             return type_mapper{md.required_span_size(), md.offset()};
         }
@@ -193,7 +192,7 @@ namespace detail
             EMU_ASSERT_MSG(buffer.size() >= size_ * sizeof(value_type), "Buffer size is invalid.");
             auto view = emu::as_t<element_type>(buffer).subspan(offset_, size_);
 
-            return Range(view.begin(), view.end());        
+            return Range(view.begin(), view.end());
         }
 
         template<typename TT>
@@ -211,9 +210,9 @@ namespace detail
             );
         }
 
-        static json::array make_manifest(const buffer::factory& factory, size_t size, size_t offset = 0) {
+        static json::array make_manifest(const buffer::issuer& issuer, size_t size, size_t offset = 0) {
             auto t_mapper = type_mapper(size, offset);
-            return {factory.make_manifest(t_mapper.mapping())};
+            return {issuer.make_manifest(t_mapper.mapping())};
         };
 
     };
@@ -299,9 +298,9 @@ namespace detail
             return sardine::from_mapping<type>(mapping, offset_);
         }
 
-        static json::array make_manifest(const buffer::factory& factory, const mapping_type& mapping, size_t offset = 0) {
+        static json::array make_manifest(const buffer::issuer& issuer, const mapping_type& mapping, size_t offset = 0) {
             auto t_mapper = type_mapper(mapping, offset);
-            return json::array{factory.make_manifest(t_mapper.mapping())};
+            return json::array{issuer.make_manifest(t_mapper.mapping())};
         };
     };
 

@@ -3,7 +3,7 @@
 namespace sardine::buffer
 {
     
-    json::object factory::make_manifest(const interface::mapping_descriptor& mapping) const {
+    json::object issuer::make_manifest(const interface::mapping_descriptor& mapping) const {
         return json::object{
             {scheme_key, scheme()},
             {data_key, make_data_manifest(mapping)}//,

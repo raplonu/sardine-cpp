@@ -7,9 +7,9 @@
 namespace sardine::buffer
 {
 
-    struct factory
+    struct issuer
     {
-        virtual ~factory() = default;
+        virtual ~issuer() = default;
 
         virtual json::object make_data_manifest(const sardine::interface::mapping_descriptor& mapping) const = 0;
 

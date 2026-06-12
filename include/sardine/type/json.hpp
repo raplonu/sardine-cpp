@@ -185,25 +185,26 @@ namespace internal
             return EMU_FWD(default_value);
     }
 
-    template<typename Fn, typename ReturnType = emu::flat_result< boost::callable_traits::return_type_t<Fn>>>
-    auto convert_and_call(Fn &&fn, const array& arr) -> ReturnType {
-        using args_tuple = boost::callable_traits::args_t<Fn>;
-        constexpr auto arity = std::tuple_size_v<args_tuple>;
+    // template<typename Fn, typename ReturnType = emu::flat_result< boost::callable_traits::return_type_t<Fn>>>
+    // auto convert_and_call(Fn &&fn, const array& arr) -> ReturnType {
+    //     using args_tuple = boost::callable_traits::args_t<Fn>;
+    //     constexpr auto arity = std::tuple_size_v<args_tuple>;
 
-        EMU_TRUE_OR_RETURN_UN_EC(arr.size() == arity, errc::json_invalid_arity);
+    //     EMU_TRUE_OR_RETURN_UN_EC(arr.size() == arity, errc::json_invalid_arity);
 
-        return [&]<size_t... I>(std::index_sequence<I...>) -> ReturnType {
-            return [&](auto&&... maybe_args) -> ReturnType {
-                if (((maybe_args && ...)))
-                    return std::invoke(fn, EMU_FWD(maybe_args).value()...);
-                else
-                    return emu::unexpected(emu::get_first_error(maybe_args...));
-            }(try_access_value_to<emu::rm_cvref<std::tuple_element_t<I, args_tuple>>>(arr, I)...);
-        }(std::make_index_sequence<arity>{});
-    }
+    //     return [&]<size_t... I>(std::index_sequence<I...>) -> ReturnType {
+    //         return [&](auto&&... maybe_args) -> ReturnType {
+    //             if (((maybe_args && ...)))
+    //                 return std::invoke(fn, EMU_FWD(maybe_args).value()...);
+    //             else
+    //                 return emu::unexpected(emu::get_first_error(maybe_args...));
+    //         }(try_access_value_to<emu::rm_cvref<std::tuple_element_t<I, args_tuple>>>(arr, I)...);
+    //     }(std::make_index_sequence<arity>{});
+    // }
 
-    template<typename Fn, typename... Args, typename ReturnType = emu::flat_result< boost::callable_traits::return_type_t<Fn>>>
-    auto convert_and_call(Fn &&fn, const array& arr, Args&&... args) -> ReturnType {
+
+    template<typename Fn, typename ConverterFn,typename... Args, typename ReturnType = emu::flat_result< boost::callable_traits::return_type_t<Fn>>>
+    auto convert_and_call(Fn &&fn, ConverterFn& converter, const array& arr, Args&&... args) -> ReturnType {
         using args_tuple = boost::callable_traits::args_t<Fn>;
         constexpr auto arity = std::tuple_size_v<args_tuple>;
 
@@ -215,8 +216,31 @@ namespace internal
                     return std::invoke(fn, EMU_FWD(args)..., EMU_FWD(maybe_args).value()...);
                 else
                     return emu::unexpected(emu::get_first_error(maybe_args...));
-            }(try_access_value_to<emu::rm_cvref<std::tuple_element_t<I + sizeof...(Args), args_tuple>>>(arr, I)...);
+            }(converter.template operator()<emu::rm_cvref<std::tuple_element_t<I + sizeof...(Args), args_tuple>>>(arr[I])...);
         }(std::make_index_sequence<arity - sizeof...(Args)>{});
+    }
+
+    template<typename Fn, typename... Args, typename ReturnType = emu::flat_result< boost::callable_traits::return_type_t<Fn>>>
+    auto convert_and_call(Fn &&fn, const array& arr, Args&&... args) -> ReturnType {
+        auto converter = [] <typename T> (const value& jv) -> result<T> {
+            return try_value_to<T>(jv);
+        };
+
+        return convert_and_call(fn, converter, arr, std::forward<Args>(args)...);
+
+        // using args_tuple = boost::callable_traits::args_t<Fn>;
+        // constexpr auto arity = std::tuple_size_v<args_tuple>;
+
+        // EMU_TRUE_OR_RETURN_UN_EC(arr.size() + sizeof...(Args) == arity, errc::json_invalid_arity);
+
+        // return [&]<size_t... I>(std::index_sequence<I...>) -> ReturnType {
+        //     return [&](auto&&... maybe_args) -> ReturnType {
+        //         if (((maybe_args && ...)))
+        //             return std::invoke(fn, EMU_FWD(args)..., EMU_FWD(maybe_args).value()...);
+        //         else
+        //             return emu::unexpected(emu::get_first_error(maybe_args...));
+        //     }(try_access_value_to<emu::rm_cvref<std::tuple_element_t<I + sizeof...(Args), args_tuple>>>(arr, I)...);
+        // }(std::make_index_sequence<arity - sizeof...(Args)>{});
     }
 
 } // namespace sardine::json
@@ -226,7 +250,7 @@ template <> struct fmt::formatter<sardine::json::object > : ostream_formatter {}
 template <> struct fmt::formatter<sardine::json::array > : ostream_formatter {};
 template <> struct fmt::formatter<sardine::json::string > : ostream_formatter {};
 
-#define SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(JSON_VALUE, IDX, TYPE) \
+#define SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(JSON_VALUE, IDX, TYPE)         \
     EMU_UNWRAP( ::sardine::json::internal::try_access_value_to<TYPE>(JSON_VALUE, IDX) )
 
 #define SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(JSON_VALUE, IDX, TYPE) \
@@ -242,7 +266,7 @@ template <> struct fmt::formatter<sardine::json::string > : ostream_formatter {}
     EMU_UNWRAP_OR_RETURN_UN_EC_LOG( ::sardine::json::try_value_to<TYPE>(JSON_VALUE), EC, __VA_ARGS__ )
 
 namespace boost::json
-{ 
+{
 
     inline auto format_as(kind k) {
         switch (k) {

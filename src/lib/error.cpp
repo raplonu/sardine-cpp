@@ -17,9 +17,13 @@ namespace sardine
                 return "manifest has an invalid scheme";
 
             case errc::host_manifest_invalid_kind:
-                return "host manifest has an invalid kind";
+                return "host manifest has an invalid or missing kind";
             case errc::host_manifest_invalid_path:
-                return "host manifest has an invalid path";
+                return "host manifest has an invalid or missing path";
+            case errc::host_manifest_invalid_size:
+                return "host manifest has an invalid or missing size";
+            case errc::host_manifest_invalid_uuid:
+                return "host manifest has an invalid or missing uuid";
             case errc::host_manifest_offset_overflow:
                 return "host manifest offset overflow";
             case errc::host_manifest_size_overflow:

@@ -24,7 +24,8 @@ namespace sardine
 
         host_manifest_invalid_kind,
         host_manifest_invalid_path,
-        // host_manifest_invalid_pid,
+        host_manifest_invalid_size,
+        host_manifest_invalid_uuid,
         host_manifest_offset_overflow,
         host_manifest_size_overflow,
 
@@ -88,6 +89,8 @@ namespace sardine
         cache_max_attempts_exceeded,
 
         json_invalid_arity,
+
+        
 
         // location_cuda_unsupported_source_memory,
         // location_cuda_device_region_not_registered,

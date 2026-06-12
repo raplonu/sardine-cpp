@@ -17,6 +17,8 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <list>
+#include <initializer_list>
 
 namespace sardine
 {
@@ -37,5 +39,29 @@ namespace sardine
     using container_cb = emu::container<const byte>;
 
     using boost::uuids::uuid;
+
+    struct bag
+    {
+        std::list<capsule> items;
+
+        bag() = default;
+
+        bag(std::initializer_list<capsule> init) : items(init) {}
+
+        template<typename... Args>
+        bag(Args&&... args) : items{capsule(EMU_FWD(args))...} {}
+
+        bag(const bag&) = default;
+        bag(bag&&) = default;
+
+        bag& operator=(const bag&) = default;
+        bag& operator=(bag&&) = default;
+
+        ~bag() = default;
+
+        void add(capsule cap) {
+            items.push_back(std::move(cap));
+        }
+    };
 
 } // namespace sardine

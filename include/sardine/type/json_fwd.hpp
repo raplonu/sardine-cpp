@@ -14,6 +14,8 @@ namespace sardine::json
 
     using bj::value;
     using bj::object;
+    using bj::array;
+    using bj::string;
 
     using bj::value_from_tag;
     using bj::try_value_to_tag;

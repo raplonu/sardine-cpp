@@ -36,4 +36,4 @@ namespace boost::json
     system::result< sardine::dlpack::data_type_t > tag_invoke(const try_value_to_tag< sardine::dlpack::data_type_t >&, const value& jv );
     system::result< sardine::dlpack::data_type_ext_t > tag_invoke(const try_value_to_tag< sardine::dlpack::data_type_ext_t >&, const value& jv );
 
-}
+} // namespace boost::json

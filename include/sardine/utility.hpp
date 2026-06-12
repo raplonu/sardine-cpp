@@ -42,11 +42,19 @@ namespace sardine
     }
 
     template<typename T>
-    auto unwrap_ref(T&& value) -> decltype(auto){
-        if constexpr (emu::cpts::specialization_of<decltype(value), std::reference_wrapper>)
-            return EMU_FWD(value).get();
-        else
+    auto unwrap_ref(T&& value) -> decltype(auto) {
+        // if constexpr (emu::cpts::specialization_of<decltype(value), std::reference_wrapper>)
+        //     return EMU_FWD(value).get();
+        // else 
             return EMU_FWD(value);
+    }
+
+    template<typename T>
+    auto unwrap_ref(std::reference_wrapper<T> value) -> T& {
+        // if constexpr (emu::cpts::specialization_of<decltype(value), std::reference_wrapper>)
+            return value.get();
+        // else 
+        //     return EMU_FWD(value);
     }
 
     inline bool is_contained(span_cb region, span_cb data) {

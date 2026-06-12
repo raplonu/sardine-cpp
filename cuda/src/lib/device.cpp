@@ -1,7 +1,7 @@
 #include <sardine/cuda/device.hpp>
 
 #include <sardine/cuda/device/utility.hpp>
-#include <sardine/cache.hpp>
+#include <sardine/region/cache.hpp>
 #include <sardine/type.hpp>
 #include <sardine/utility.hpp>
 #include <sardine/url.hpp>

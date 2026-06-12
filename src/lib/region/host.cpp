@@ -8,7 +8,7 @@
 #include <emu/string.hpp>
 #include <emu/managed_object.hpp>
 
-#include <boost/interprocess/detail/os_thread_functions.hpp>
+// #include <boost/interprocess/detail/os_thread_functions.hpp>
 #include <boost/uuid/uuid_io.hpp>
 
 namespace sardine::region::host
@@ -210,6 +210,102 @@ namespace
 
      container_b open_or_create_local(uuid tag, size_t size) {
         return as_container(memory_handle_base::open_or_create_local(tag, size));
+    }
+
+namespace manifest
+{
+    json::object create_shm_data_manifest(string_view shm_name, size_t total_size, size_t offset) {
+        return json::object{
+            {path_key, shm_name},
+            {kind_key, json::bj::value_from(ressource_kind::shm)},
+            {offset_key, offset},
+            {size_key, total_size}
+        };
+    }
+
+    json::object create_file_data_manifest(string_view file_path, size_t total_size, size_t offset) {
+        return json::object{
+            {path_key, file_path},
+            {kind_key, json::bj::value_from(ressource_kind::file)},
+            {offset_key, offset},
+            {size_key, total_size}
+        };
+    }
+
+    json::object create_local_data_manifest(uuid tag, size_t total_size, size_t offset) {
+        return json::object{
+            {path_key, to_string(tag)},
+            {kind_key, json::bj::value_from(ressource_kind::local)},
+            {offset_key, offset},
+            {size_key, total_size}
+        };
+    }
+} // namespace manifest
+
+    shm_issuer::shm_issuer(string name, optional<size_t> shm_size, size_t offset)
+        : name(std::move(name))
+        , shm_size(shm_size)
+        , offset(offset)
+    {}
+
+    json::object shm_issuer::make_data_manifest(size_t byte_size) const {
+        return manifest::create_shm_data_manifest(
+            name,
+            // If shm_size is not set, we use byte_size as the total size. Otherwise, we use the
+            // maximum of shm_size and byte_size to ensure that the shm is large enough to hold the data.
+            std::max(shm_size.value_or(byte_size), byte_size),
+            offset
+        );
+    }
+
+    string_view shm_issuer::scheme() const {
+        return host::manifest_scheme;
+    }
+
+    file_issuer::file_issuer(fs::path path, optional<size_t> file_size, size_t offset)
+        : path(std::move(path))
+        , file_size(file_size)
+        , offset(offset)
+    {}
+
+    json::object file_issuer::make_data_manifest(size_t byte_size) const {
+        return manifest::create_file_data_manifest(
+            path.string(),
+            // If file_size is not set, we use byte_size as the total size. Otherwise, we use the
+            // maximum of file_size and byte_size to ensure that the file is large enough to hold the data.
+            std::max(file_size.value_or(byte_size), byte_size),
+            offset
+        );
+    }
+
+    string_view file_issuer::scheme() const {
+        return host::manifest_scheme;
+    }
+
+    local_issuer::local_issuer(optional<size_t> size, size_t offset)
+        : tag(nullopt)
+        , size(size)
+        , offset(offset)
+    {}
+
+    local_issuer::local_issuer(uuid tag, optional<size_t> size, size_t offset)
+        : tag(tag)
+        , size(size)
+        , offset(offset)
+    {}
+
+    json::object local_issuer::make_data_manifest(size_t byte_size) const {
+        return manifest::create_local_data_manifest(
+            tag.value_or(generate_uuid()),
+            // If size is not set, we use byte_size as the total size. Otherwise, we use the
+            // maximum of size and byte_size to ensure that the local memory is large enough to hold the data.
+            std::max(size.value_or(byte_size), byte_size),
+            offset
+        );
+    }
+
+    string_view local_issuer::scheme() const {
+        return host::manifest_scheme;
     }
 
 } // namespace sardine::region::host

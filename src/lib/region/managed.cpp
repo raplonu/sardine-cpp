@@ -70,6 +70,39 @@ namespace managed
         return {managed::memory_handle::open_or_create(name, file_size), std::move(name)};
     }
 
+    issuer::issuer(std::string shm_name, char_ptr_owner entity_name, size_t shm_size, size_t offset)
+        : shm_name(std::move(shm_name))
+        , entity_name(std::move(entity_name))
+        , offset(offset)
+        , shm_size(shm_size)
+    {}
+
+    json::object issuer::make_data_manifest(size_t entity_size) const {
+        return manifest::create_shm_data_manifest(shm_name, entity_name, shm_size, entity_size, offset);
+    }
+
+    std::string_view issuer::scheme() const {
+        return managed::manifest_scheme;
+    }
+
+    json::object issuer::make_pointer() const {
+        return json::object{
+            {scheme_key, scheme()},
+            {path_key, shm_name},
+            {shm_size_key, shm_size},
+            {entity_key, json::bj::value_from(entity_name)},
+            {offset_key, offset}
+        };
+    }
+
+    json::result< pointer > tag_invoke( const json::try_value_to_tag< pointer >&, const json::value& jv) {
+        const auto path        = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(jv, path_key,     std::string);
+        const auto shm_size    = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(jv, shm_size_key, size_t);
+        const auto entity_name = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(jv, entity_key,   char_ptr_owner);
+
+        return pointer{open_or_create(path, shm_size), std::move(entity_name)};
+    }
+
 } // namespace managed
 
 } // namespace sardine::region

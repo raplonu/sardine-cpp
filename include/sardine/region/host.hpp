@@ -1,12 +1,15 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/utility.hpp>
 #include <sardine/type/json.hpp>
 #include <sardine/memory/factory.hpp>
 #include <sardine/region/host/utility.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 
 #include <emu/tensor_traits.hpp>
+
+#include <boost/uuid/uuid_io.hpp>
 
 #include <filesystem>
 
@@ -79,47 +82,57 @@ namespace sardine::region::host
         return emu::as_t<T>(open_or_create_local(tag, size * sizeof(T)));
     }
 
-    result<container_b> bytes_from_manifest(const json::object& manifest, const request_info& info);
+    result<container_b> bytes_from_manifest(const json::object& manifest, const claim_info& info);
 
 namespace manifest
 {
-    inline json::object create_shm_data_manifest(string_view shm_name, size_t total_size, size_t offset = 0) {
-        return json::object{
-            {path_key, shm_name},
-            {kind_key, json::bj::value_from(ressource_kind::shm)},
-            {offset_key, offset},
-            {size_key, total_size}
-        };
-    }
+    json::object create_shm_data_manifest(string_view shm_name, size_t total_size, size_t offset = 0);
 
-    inline json::object create_file_data_manifest(string_view file_path, size_t total_size) {
-        return json::object{
-            {path_key, file_path},
-            {kind_key, json::bj::value_from(ressource_kind::file)},
-            {offset_key, 0},
-            {size_key, total_size}
-        };
-    }
+    json::object create_file_data_manifest(string_view file_path, size_t total_size, size_t offset = 0);
+
+    json::object create_local_data_manifest(uuid tag, size_t total_size, size_t offset = 0);
 
 } // namespace manifest
 
-    struct shm_factory : memory::factory
+    struct shm_issuer : memory::issuer
     {
         string name;
+        optional<size_t> shm_size;
         size_t offset;
 
-        shm_factory(string name, size_t offset = 0)
-            : name(std::move(name))
-            , offset(offset)
-        {}
+        shm_issuer(string name, optional<size_t> shm_size = nullopt, size_t offset = 0);
 
-        json::object make_data_manifest(size_t byte_size) const override {
-            return manifest::create_shm_data_manifest(name, byte_size, offset);
-        }
+        json::object make_data_manifest(size_t byte_size) const override;
 
-        string_view scheme() const override {
-            return host::manifest_scheme;
-        }
+        string_view scheme() const override;
+    };
+
+    struct file_issuer : memory::issuer
+    {
+        fs::path path;
+        optional<size_t> file_size;
+        size_t offset;
+
+        file_issuer(fs::path path, optional<size_t> file_size = nullopt, size_t offset = 0);
+
+        json::object make_data_manifest(size_t byte_size) const override;
+
+        string_view scheme() const override;
+    };
+
+    struct local_issuer : memory::issuer
+    {
+        optional<uuid> tag;
+        optional<size_t> size;
+        size_t offset;
+
+        local_issuer(optional<size_t> size = nullopt, size_t offset = 0);  
+
+        local_issuer(uuid tag, optional<size_t> size = nullopt, size_t offset = 0);
+
+        json::object make_data_manifest(size_t byte_size) const override;
+
+        string_view scheme() const override;
     };
 
 } // namespace sardine::region::host

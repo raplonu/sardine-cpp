@@ -1,8 +1,11 @@
+#include <sardine/config.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/type/json.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
 
 #include <sardine/memory/package.hpp>
+
+#include <boost/lexical_cast.hpp>
 
 namespace sardine::region::host
 {
@@ -37,36 +40,43 @@ namespace sardine::region::host
             "Host region manifest is missing 'kind' field or it is not a valid value in manifest: {}", manifest);
 
         const auto offset = json::value_or<size_t>(manifest, offset_key, 0);
-        const auto size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, size_key, size_t);
+        const auto size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG(manifest, size_key, size_t,
+            errc::host_manifest_invalid_size,
+            "Host region manifest is missing 'size' field or it is not a valid value in manifest: {}", manifest);
 
         container_b region;
 
         // first check if the memory is already open.
         if (r_kind == ressource_kind::shm or r_kind == ressource_kind::file) {
-            fs::path path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO( manifest, path_key, string);
-                // errc::host_manifest_invalid_path,
-                // "Host region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
-
-            const auto total_size = offset + size;
+            fs::path path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, string,
+                errc::host_manifest_invalid_path,
+                "Host region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
 
             switch (r_kind) {
                 case ressource_kind::shm:
-                    region = open_or_create_shm(path.filename(), total_size, /* read_only = */ false);
+                    region = open_or_create_shm(path.filename(), size, /* read_only = */ false);
                     break;
                 case ressource_kind::file:
-                    region = open_or_create_file(path, total_size, /* read_only = */ false);
+                    region = open_or_create_file(path, size, /* read_only = */ false);
                     break;
                 default:
                     EMU_UNREACHABLE;
             }
 
         } else if (r_kind == ressource_kind::local) {
-            EMU_RETURN_UN_EC_LOG(errc::not_implemented, "Local region kind is not implemented yet.");
-            //TODO: Implement using UUID and a singleton and memory pool.
+            string tag_str = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, string,
+                errc::host_manifest_invalid_path,
+                "Host region manifest is missing 'path' field or it is not a valid uuid in manifest: {}", manifest);
+
+            auto tag = ::boost::lexical_cast<uuid>(tag_str);
+
+            region = open_or_create_local(tag, size);
+        } else {
+            EMU_RETURN_UN_EC_LOG(errc::not_implemented, "`{}` kind is not implemented yet.", r_kind);
         }
 
-        EMU_TRUE_OR_RETURN_UN_EC(offset        <= region.size(), errc::host_manifest_offset_overflow);
-        EMU_TRUE_OR_RETURN_UN_EC(offset + size <= region.size(), errc::host_manifest_size_overflow  );
+        EMU_TRUE_OR_RETURN_UN_EC(offset <= region.size(), errc::host_manifest_offset_overflow);
+        EMU_TRUE_OR_RETURN_UN_EC(size   <= region.size(), errc::host_manifest_size_overflow  );
 
         return std::make_shared<memory_package>(region.subcontainer(offset, size), std::move(region));
     }

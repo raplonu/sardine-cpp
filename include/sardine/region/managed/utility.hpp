@@ -41,6 +41,23 @@ namespace sardine::region::managed
     template<typename T>
     using unique_ptr = bi::managed_unique_ptr<T, shared_memory>;
 
+    // struct shared_memory_handle
+    // {
+    //     shared_memory handle;
+
+    //     operator shared_memory&() {
+    //         return handle;
+    //     }
+
+    //     operator const shared_memory&() const {
+    //         return handle;
+    //     }
+
+    //     operator shared_memory&&() && {
+    //         return std::move(handle);
+    //     }
+    // };
+
     using bi::anonymous_instance;
     using bi::unique_instance;
 

@@ -9,13 +9,14 @@
 
 namespace sardine::cache
 {
+    inline constexpr auto manifest_scheme = "cache";
 
 namespace detail
 {
 
     region::managed_t get_managed_cache(size_t required_space);
 
-    inline constexpr size_t default_cache_size = 1024;
+    inline constexpr size_t default_cache_size = 32*1024*1024; // 16 MiB
     inline constexpr size_t max_attempts = 5;
 
 } // namespace detail
@@ -53,5 +54,40 @@ namespace detail
     // }
 
     void clear();
+
+namespace manifest
+{
+    json::object create_cache_data_manifest(
+        uuid tag, size_t entity_size
+    );
+    
+} // namespace manifest
+
+    struct cache_issuer : memory::issuer, region::managed::pointer_issuer
+    {
+        optional<uuid> tag;
+
+        cache_issuer(uuid tag);
+
+        cache_issuer();
+
+        json::object make_data_manifest(size_t entity_size) const override;
+
+        std::string_view scheme() const override;
+
+        json::object make_pointer() const override;
+    };
+
+    struct pointer
+    {
+        uuid tag;
+
+        template<typename T, typename... Args>
+        auto open_or_create(Args&&... args) -> std::pair<region::managed::return_type<T>, region::managed_t> {
+            return sardine::cache::request<T>(tag, EMU_FWD(args)...);
+        }
+    };
+
+    json::result< pointer > tag_invoke( const json::try_value_to_tag< pointer >&, const json::value& jv);
 
 } // namespace sardine::cache

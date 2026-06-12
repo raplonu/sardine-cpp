@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/type/json.hpp>
 #include <sardine/utility.hpp>
 #include <sardine/region/managed/utility.hpp>
 #include <sardine/region/host.hpp>
@@ -10,6 +11,7 @@
 #include <emu/utility.hpp>
 
 #include <boost/uuid/uuid_io.hpp>
+#include <boost/uuid/random_generator.hpp>
 
 #include <fmt/format.h>
 
@@ -20,13 +22,20 @@
 namespace sardine::region
 {
 
-namespace managed::spe
+namespace managed
+{ 
+
+    inline constexpr auto manifest_scheme = "managed";
+
+namespace spe
 {
 
     template<typename T>
     struct managed_adaptor;
 
-} // namespace managed::spe
+} // namespace spe
+
+} // namespace managed
 
     struct managed_t
     {
@@ -39,6 +48,14 @@ namespace managed::spe
             : shm_{std::move(shm)}
             , name_(std::move(name))
         {}
+
+        managed_t(const managed_t& other) = default;
+        managed_t& operator=(const managed_t& other) = default;
+
+        managed_t(managed_t&& other) = default;
+        managed_t& operator=(managed_t&& other) = default;
+
+        ~managed_t() = default;
 
         template<typename T, typename... Args>
             requires (not emu::is_ref<T>)
@@ -61,7 +78,7 @@ namespace managed::spe
         }
 
         template<typename T>
-        auto open(char_ptr_holder_t name) -> decltype(auto) {
+        auto open(char_ptr_holder_t name) const -> decltype(auto) {
             return atomic_call([&] () -> decltype(auto) {
                 if (exist<T>(name))
                     return open_unchecked<T>(name);
@@ -87,7 +104,7 @@ namespace managed::spe
         }
 
         template<typename T>
-        bool type_check(char_ptr_holder_t name) {
+        bool type_check(char_ptr_holder_t name) const {
             // TODO: check named_range to see if nothing exist for real and detect type mismatch.
             // HOW ??? Damn you past julien...
             return true;
@@ -95,7 +112,7 @@ namespace managed::spe
 
         template<typename T>
             requires (not emu::is_ref<T>)
-        bool exist(char_ptr_holder_t name) {
+        bool exist(char_ptr_holder_t name) const {
             return managed::spe::managed_adaptor<T>::exist(*this, name);
         }
 
@@ -111,30 +128,30 @@ namespace managed::spe
         }
 
         template<typename T>
-        auto open_unchecked(char_ptr_holder_t name) -> decltype(auto) {
+        auto open_unchecked(char_ptr_holder_t name) const -> decltype(auto) {
             auto& seg = segment_manager();
             auto [address, count] = seg.find<std::byte>(name);
             return managed::spe::managed_adaptor<T>::from_region(*this, span_b{reinterpret_cast<std::byte*>(address), count});
         }
 
-        template<typename T>
-        json::object manifest_of(T&& value) const {
-            auto region = managed::spe::managed_adaptor<T>::region_of(value);
-            auto offset = shm().get_handle_from_address(region.data());
+        // template<typename T>
+        // json::object manifest_of(T&& value) const {
+        //     auto region = managed::spe::managed_adaptor<T>::region_of(value);
+        //     auto offset = shm().get_handle_from_address(region.data());
 
-            //TODO: check belongs_to_segment
+        //     //TODO: check belongs_to_segment
 
-            return json::object{
-                {scheme_key, region::host::manifest_scheme},
-                {data_key, {
-                    {region::host::path_key, name_},
-                    {region::host::kind_key, json::bj::value_from(region::host::ressource_kind::shm)},
-                    {region::host::offset_key, offset},
-                    {region::host::size_key, region.size()}
-                }},
-                {mapping_key, json::bj::value_from((type_mapper_from(value).mapping()))}
-            };
-        }
+        //     return json::object{
+        //         {scheme_key, region::host::manifest_scheme},
+        //         {data_key, {
+        //             {region::host::path_key, name_},
+        //             {region::host::kind_key, json::bj::value_from(region::host::ressource_kind::shm)},
+        //             {region::host::offset_key, offset},
+        //             {region::host::size_key, region.size()}
+        //         }},
+        //         {mapping_key, json::bj::value_from((type_mapper_from(value).mapping()))}
+        //     };
+        // }
 
         managed::shared_memory& shm() const;
 
@@ -153,7 +170,7 @@ namespace managed::spe
     private:
 
         template<typename Fn>
-        auto atomic_call(Fn fn) -> decltype(auto) {
+        auto atomic_call(Fn fn) const -> decltype(auto) {
             using ret_type = decltype(fn());
 
             // Would have be great to use std::optional but does not allow reference.
@@ -181,7 +198,7 @@ namespace spe
     {
 
         template<typename... Args>
-        static auto create(managed_t shm, char_ptr_holder_t name, Args&&... args) -> decltype(auto) {
+        static auto create(managed_t& shm, char_ptr_holder_t name, Args&&... args) -> decltype(auto) {
             auto& seg = shm.segment_manager();
             allocator<std::byte> alloc(&seg);
 
@@ -190,17 +207,17 @@ namespace spe
             }, std::uses_allocator_construction_args<T>(alloc, EMU_FWD(args)...));
         }
 
-        static auto exist(managed_t shm, char_ptr_holder_t name) -> bool {
+        static auto exist(const managed_t& shm, char_ptr_holder_t name) -> bool {
             auto& seg = shm.segment_manager();
             return seg.find<T>(name).first != 0;
         }
 
-        static auto destroy(managed_t shm, char_ptr_holder_t name) -> bool {
+        static auto destroy(managed_t& shm, char_ptr_holder_t name) -> bool {
             auto& seg = shm.segment_manager();
             return seg.destroy<T>(name);
         }
 
-        static auto from_region(managed_t, span_b region) -> T&/* decltype(auto) */ {
+        static auto from_region(const managed_t&, span_b region) -> T&/* decltype(auto) */ {
             EMU_ASSERT_MSG(region.size() >= sizeof(T), "Region is too small to contain a value of type {}");
             //TODO: test alignment ?
 
@@ -220,7 +237,7 @@ namespace spe
         using value_type = typename Span::value_type;
 
         template<typename... Args>
-        static auto create(managed_t shm, char_ptr_holder_t name, size_t count, Args&&... args) {
+        static auto create(managed_t& shm, char_ptr_holder_t name, size_t count, Args&&... args) {
             auto& seg = shm.segment_manager();
             allocator<std::byte> alloc(&seg);
 
@@ -231,17 +248,17 @@ namespace spe
             }, std::uses_allocator_construction_args<value_type>(alloc, EMU_FWD(args)...));
         }
 
-        static auto exist(managed_t shm, char_ptr_holder_t name) -> bool {
+        static auto exist(const managed_t& shm, char_ptr_holder_t name) -> bool {
             auto& seg = shm.segment_manager();
             return seg.find<value_type>(name).first != 0;
         }
 
-        static auto destroy(managed_t shm, char_ptr_holder_t name) -> bool {
+        static auto destroy(managed_t& shm, char_ptr_holder_t name) -> bool {
             auto& seg = shm.segment_manager();
             return seg.destroy<value_type>(name);
         }
 
-        static auto from_region(managed_t, span_b region) -> Span {
+        static auto from_region(const managed_t&, span_b region) -> Span {
             return emu::as_t<value_type>(region);
         }
 
@@ -259,7 +276,7 @@ namespace spe
         using char_t = typename StringView::value_type;
         using traits_type = typename StringView::traits_type;
 
-        static auto create(managed_t shm, char_ptr_holder_t name, const char_t* str) {
+        static auto create(managed_t& shm, char_ptr_holder_t name, const char_t* str) {
             auto size = traits_type::length(str);
 
             auto& seg = shm.segment_manager();
@@ -270,8 +287,8 @@ namespace spe
             return StringView(span_of_char.begin(), span_of_char.end() );
         }
 
-        static auto from_region(managed_t m, span_b region) -> StringView {
-            auto span_of_char = base_t::from_region(m, region);
+        static auto from_region(const managed_t& shm, span_b region) -> StringView {
+            auto span_of_char = base_t::from_region(shm, region);
 
             //TODO: replace by range constructor when C++23
             return StringView(span_of_char.begin(), span_of_char.end() );
@@ -289,6 +306,9 @@ namespace spe
 
 
 } // namespace spe
+
+    template<typename T>
+    using return_type = boost::callable_traits::return_type_t<decltype(&managed_t::open<T>)>;
 
     managed_t open(std::string name);
 
@@ -313,62 +333,52 @@ namespace manifest
         };
     }
 
-    inline json::object create_cache_data_manifest(
-        uuid tag, size_t entity_size, size_t offset = 0
-    ) {
-        return json::object{
-            {path_key, to_string(tag)},
-            {offset_key, offset},
-            {entity_size_key, entity_size}
-        };
-    }
-
 } // namespace manifest
 
-    inline constexpr auto manifest_scheme = "managed";
-    inline constexpr auto cache_manifest_scheme = "cache";
+    /**
+     * @brief Base class for managed::shm_issuer and managed::cache_issuer, 
+     * 
+     */
+    struct pointer_issuer
+    {
+        virtual ~pointer_issuer() = default;
 
-    struct shm_factory : memory::factory
+        virtual json::object make_pointer() const = 0;
+    };
+
+    struct issuer : memory::issuer, pointer_issuer
     {
         std::string shm_name;
         char_ptr_owner entity_name;
         size_t offset;
         size_t shm_size; // by default, create a shm of default_shm_size so there is so room for other data in the same shm.
 
-        shm_factory(std::string shm_name, char_ptr_owner entity_name, size_t shm_size = default_shm_size, size_t offset = 0)
-            : shm_name(std::move(shm_name))
-            , entity_name(std::move(entity_name))
-            , offset(offset)
-            , shm_size(shm_size)
-        {}
+        issuer(std::string shm_name, char_ptr_owner entity_name, size_t shm_size = default_shm_size, size_t offset = 0);
 
-        json::object make_data_manifest(size_t entity_size) const override {
-            return manifest::create_shm_data_manifest(shm_name, entity_name, shm_size, entity_size, offset);
+        json::object make_data_manifest(size_t entity_size) const override;
+
+        std::string_view scheme() const override;
+
+        json::object make_pointer() const override;
+    };
+
+    struct pointer
+    {   
+        managed_t region;
+        char_ptr_owner entity_name;
+
+        template<typename T, typename... Args>
+        auto open_or_create(Args&&... args) & -> std::pair<return_type<T>, managed_t> {
+            return {region.open_or_create<T>(entity_name, EMU_FWD(args)...), region};
         }
 
-        std::string_view scheme() const override {
-            return managed::manifest_scheme;
+        template<typename T, typename... Args>
+        auto open_or_create(Args&&... args) && -> std::pair<return_type<T>, managed_t> {
+            return {region.open_or_create<T>(entity_name, EMU_FWD(args)...), std::move(region)};
         }
     };
 
-    struct cache_factory : memory::factory
-    {
-        uuid tag;
-        size_t offset;
-
-        cache_factory(size_t offset = 0)
-            : tag(generate_uuid())
-            , offset(offset)
-        {}
-
-        json::object make_data_manifest(size_t entity_size) const override {
-            return manifest::create_cache_data_manifest(tag, entity_size, offset);
-        }
-
-        std::string_view scheme() const override {
-            return managed::cache_manifest_scheme;
-        }
-    };
+    json::result< pointer > tag_invoke( const json::try_value_to_tag< pointer >&, const json::value& jv);
 
 } // namespace managed
 

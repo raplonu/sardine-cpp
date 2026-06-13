@@ -18,6 +18,7 @@ add_executable(sardinetest
     src/custom_type_test.cpp
     src/region/host_test.cpp
     src/sync/barrier_test.cpp
+    src/sync/spin_lock_test.cpp
 )
 
 target_include_directories(sardinetest PRIVATE include)

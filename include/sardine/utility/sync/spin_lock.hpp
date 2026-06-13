@@ -79,10 +79,13 @@ namespace sardine::sync
          */
         void sleep_lock()
         {
-            try_lock();
-            while(state->wait(LockState::Locked) == LockState::Locked) {
-                /* sleep */
-            };
+            // Loop on a real acquire: only sleep while the lock is actually held, and
+            // re-attempt after every wake-up (including spurious ones). We return only
+            // once *this* thread performed the Unlocked->Locked exchange, so on exit the
+            // lock is held and mutual exclusion is preserved.
+            while (not try_lock()) {
+                state->wait(LockState::Locked);
+            }
         }
 
         /**

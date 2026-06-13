@@ -295,7 +295,7 @@ namespace detail
         }
 
         default_mapping_descriptor mapping() const {
-            return sardine::from_mapping<type>(mapping, offset_);
+            return sardine::from_mapping<type>(mapping_, offset_);
         }
 
         static json::array make_manifest(const buffer::issuer& issuer, const mapping_type& mapping, size_t offset = 0) {

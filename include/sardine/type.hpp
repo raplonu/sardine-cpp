@@ -48,7 +48,11 @@ namespace sardine
 
         bag(std::initializer_list<capsule> init) : items(init) {}
 
+        // Guarded so a single bag argument can never select this over the copy/move
+        // constructors (an unconstrained forwarding ctor would hijack bag(non_const_bag)).
         template<typename... Args>
+            requires (sizeof...(Args) >= 1)
+                  && (sizeof...(Args) != 1 || (... && (not std::is_same_v<emu::rm_cvref<Args>, bag>)))
         bag(Args&&... args) : items{capsule(EMU_FWD(args))...} {}
 
         bag(const bag&) = default;

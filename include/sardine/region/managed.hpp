@@ -15,7 +15,8 @@
 
 #include <fmt/format.h>
 
-#include <future>
+#include <optional>
+#include <functional>
 #include <string>
 #include <stdexcept>
 
@@ -176,16 +177,20 @@ namespace spe
         auto atomic_call(Fn fn) const -> decltype(auto) {
             using ret_type = decltype(fn());
 
-            // Would have be great to use std::optional but does not allow reference.
-            std::promise<ret_type> p;
+            // atomic_func runs the callable synchronously and returns void, so we need a
+            // box to ferry the result out. std::optional cannot hold a reference, so we
+            // store reference returns as a reference_wrapper (which it accepts). The
+            // lambda must be a named lvalue because atomic_func takes it by reference.
+            using stored_t = std::conditional_t<
+                std::is_reference_v<ret_type>,
+                std::reference_wrapper<std::remove_reference_t<ret_type>>,
+                ret_type>;
 
-            // Cannot retrieve the return value from atomic_func, so we use a promise to pass back the value.
-            // atomic_func only takes function reference, function need to be a lvalue.
-            auto l = [&]{ p.set_value(fn()); };
+            std::optional<stored_t> result;
+            auto l = [&]{ result.emplace(fn()); };
             shm().atomic_func(l);
 
-            auto f = p.get_future();
-            return f.get();
+            return static_cast<ret_type>(*result);
         }
 
     };

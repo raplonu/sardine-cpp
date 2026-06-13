@@ -26,6 +26,8 @@ namespace sardine::region::managed
     inline constexpr auto shm_size_key = "size";
     inline constexpr auto entity_key = "entity";
     inline constexpr auto entity_size_key = "entity_size";
+    inline constexpr auto ptr_key = "ptr";
+    inline constexpr auto args_key = "args";
 
     inline constexpr size_t default_shm_size = 1024 * 1024; // 1MB
 

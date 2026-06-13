@@ -85,7 +85,7 @@ namespace managed
         return managed::manifest_scheme;
     }
 
-    json::object issuer::make_pointer() const {
+    json::object issuer::make_pointer_impl() const {
         return json::object{
             {scheme_key, scheme()},
             {path_key, shm_name},

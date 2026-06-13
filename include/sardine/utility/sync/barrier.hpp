@@ -131,17 +131,14 @@ namespace sardine::sync
             auto json_waiters = json::array(json_waiter_config.begin(), json_waiter_config.end());
             auto json_notifiers = json::array(json_notifier_config.begin(), json_notifier_config.end());
 
-            // First element is the barrier sub-manifest, consumed by managed_request<Barrier>.
+            // First element is the barrier pointer, with the configs embedded as its
+            // construction args; it is consumed by managed_request_emplace<Barrier, ...>.
             // The configs are repeated for Waiter/Notifier::from_manifest. Callers append the offset.
             return json::array{
-                json::array{ issuer.make_pointer(), json_waiters, json_notifiers },
+                issuer.make_pointer(json_waiters, json_notifiers),
                 json_waiters,
                 json_notifiers
             };
-        }
-
-        static std::pair<Barrier&, region::managed_t> from_manifest(memory::pointer pointer, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers) {
-            return std::move(pointer).open_or_create<Barrier>(waiters, notifiers);
         }
 
         /**
@@ -274,7 +271,7 @@ namespace sardine::sync
     public:
         // The managed_t handle that keeps the barrier's segment mapped is owned
         // by the memory::context that resolves this manifest.
-        static Waiter from_manifest(memory::managed_request<Barrier> req, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, size_t offset) {
+        static Waiter from_manifest(memory::managed_request_emplace<Barrier, std::vector<WaiterConfig>, std::vector<NotifierConfig>> req, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, size_t offset) {
             req.value.finalize_config(waiters, notifiers); // A bit redundant but needed to assign the right offset to waiter current config.
             return Waiter(&req.value, waiters[offset]);
         }
@@ -312,7 +309,7 @@ namespace sardine::sync
 
         }
 
-        static Notifier from_manifest(memory::managed_request<Barrier> req, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, size_t offset) {
+        static Notifier from_manifest(memory::managed_request_emplace<Barrier, std::vector<WaiterConfig>, std::vector<NotifierConfig>> req, std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, size_t offset) {
             req.value.finalize_config(waiters, notifiers); // A bit redundant but needed to assign the right offset to notifier current config.
             return Notifier(&req.value, notifiers[offset]);
         }

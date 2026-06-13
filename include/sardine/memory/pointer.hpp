@@ -4,6 +4,9 @@
 #include <sardine/region/cache.hpp>
 #include <sardine/type/json_fwd.hpp>
 
+#include <boost/callable_traits/return_type.hpp>
+
+#include <tuple>
 #include <variant>
 
 namespace sardine::memory
@@ -32,19 +35,46 @@ namespace sardine::memory
     json::result< pointer > tag_invoke( const json::try_value_to_tag< pointer >&, const json::value& jv);
 
     /**
-     * @brief A reference to a value living in a managed region.
+     * @brief A reference to a value living in a managed region, built from a factory.
      *
-     * Resolved by memory::context from a manifest of the form [pointer, args...],
-     * where T provides a fixed-signature factory:
-     *   static std::pair<T&, region::managed_t> from_manifest(memory::pointer, Args...);
-     * The context keeps the returned managed_t alive.
+     * Strategy 2: resolved from a pointer manifest object { ptr, args }. The framework
+     * parses `args` into Factory's parameters, calls `Factory{}(...)` to produce a
+     * value, and emplaces that value into the segment via open_or_create. `value`
+     * refers to the in-shm object; the context keeps the segment alive.
+     *
+     * `Factory` must be default-constructible (e.g. a captureless lambda); request as
+     * `managed_request_fn<decltype(make_toto)>`.
      */
-    template<typename T>
-    struct managed_request
+    template<typename Factory>
+    struct managed_request_fn
+    {
+        using factory_type = Factory;
+        using value_type   = boost::callable_traits::return_type_t<Factory>;
+
+        region::managed::return_type<value_type> value;
+    };
+
+    /**
+     * @brief A reference to a value living in a managed region, emplaced in-place.
+     *
+     * Strategy 3: resolved from a pointer manifest object { ptr, args }. The framework
+     * parses `args` into `Args...` and calls open_or_create<T>(args...) to construct T
+     * directly in the segment. `value` refers to the in-shm object; the context keeps
+     * the segment alive.
+     */
+    template<typename T, typename... Args>
+    struct managed_request_emplace
     {
         using value_type = T;
+        using args_tuple = std::tuple<Args...>;
 
-        T& value;
+        region::managed::return_type<T> value;
     };
+
+    template<typename>   inline constexpr bool is_managed_request_fn_v = false;
+    template<typename F> inline constexpr bool is_managed_request_fn_v<managed_request_fn<F>> = true;
+
+    template<typename>                  inline constexpr bool is_managed_request_emplace_v = false;
+    template<typename T, typename... A> inline constexpr bool is_managed_request_emplace_v<managed_request_emplace<T, A...>> = true;
 
 } // namespace sardine::managed::memory

@@ -343,7 +343,15 @@ namespace manifest
     {
         virtual ~pointer_issuer() = default;
 
-        virtual json::object make_pointer() const = 0;
+        virtual json::object make_pointer_impl() const = 0;
+
+        template<typename... Args>
+        json::object make_pointer(const Args&... args) const {
+            return json::object{
+                {ptr_key,  make_pointer_impl()},
+                {args_key, json::array{ json::bj::value_from(args)... }},
+            };
+        }
     };
 
     struct issuer : memory::issuer, pointer_issuer
@@ -359,7 +367,7 @@ namespace manifest
 
         std::string_view scheme() const override;
 
-        json::object make_pointer() const override;
+        json::object make_pointer_impl() const override;
     };
 
     struct pointer

@@ -128,7 +128,7 @@ namespace manifest
         return manifest_scheme;
     }
 
-    json::object cache_issuer::make_pointer() const {
+    json::object cache_issuer::make_pointer_impl() const {
         return json::object{
             {scheme_key, scheme()},
             {region::managed::path_key, to_string(tag.value_or(generate_uuid()))}

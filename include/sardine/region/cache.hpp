@@ -75,7 +75,7 @@ namespace manifest
 
         std::string_view scheme() const override;
 
-        json::object make_pointer() const override;
+        json::object make_pointer_impl() const override;
     };
 
     struct pointer

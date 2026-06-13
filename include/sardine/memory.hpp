@@ -58,12 +58,29 @@ namespace spe
                 auto claim = EMU_UNWRAP(claim_from_manifest<inner_type>(jv));
                 ctx.keep_alive(std::move(claim.pkg));
                 return RequestedType{ EMU_FWD(claim.value) };
-            } else if constexpr (emu::cpts::specialization_of<RequestedType, managed_request>) {
-                using inner_type = typename RequestedType::value_type;
-                auto arr = EMU_UNWRAP(json::try_value_to<json::array>(jv));
-                auto claim = EMU_UNWRAP(json::convert_and_call(inner_type::from_manifest, *this, arr));
-                ctx.keep_alive(std::move(claim.second));
-                return RequestedType{ claim.first };
+            } else if constexpr (is_managed_request_fn_v<RequestedType>) {
+                using Factory = typename RequestedType::factory_type;
+                using value_t = typename RequestedType::value_type;
+                auto ptr   = EMU_UNWRAP(json::try_access_value_to<memory::pointer>(jv, region::managed::ptr_key));
+                auto args  = EMU_UNWRAP(json::try_access_value_to<json::array>(jv, region::managed::args_key));
+                auto value = EMU_UNWRAP(json::convert_and_call(Factory{}, *this, args));
+                auto [ref, region] = std::move(ptr).template open_or_create<value_t>(std::move(value));
+                ctx.keep_alive(std::move(region));
+                return RequestedType{ ref };
+            } else if constexpr (is_managed_request_emplace_v<RequestedType>) {
+                return [&]<typename... Args>(std::type_identity<std::tuple<Args...>>) -> result<RequestedType> {
+                    using T = typename RequestedType::value_type;
+                    auto ptr  = EMU_UNWRAP(json::try_access_value_to<memory::pointer>(jv, region::managed::ptr_key));
+                    auto args = EMU_UNWRAP(json::try_access_value_to<json::array>(jv, region::managed::args_key));
+                    auto factory = [&ptr](Args... a) {
+                        // Forward as lvalues: open_or_create's construction may view args
+                        // (e.g. std::span over a vector), which cannot bind to an rvalue.
+                        return std::move(ptr).template open_or_create<T>(a...);
+                    };
+                    auto [ref, region] = EMU_UNWRAP(json::convert_and_call(factory, *this, args));
+                    ctx.keep_alive(std::move(region));
+                    return RequestedType{ ref };
+                }(std::type_identity<typename RequestedType::args_tuple>{});
             } else {
                 return json::try_value_to<RequestedType>(jv);
             }

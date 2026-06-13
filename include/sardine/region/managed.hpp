@@ -105,8 +105,11 @@ namespace spe
 
         template<typename T>
         bool type_check(char_ptr_holder_t name) const {
-            // TODO: check named_range to see if nothing exist for real and detect type mismatch.
-            // HOW ??? Damn you past julien...
+            // NOTE: no real type checking is performed yet — this always returns true.
+            // boost::interprocess stores the entity under an erased name/size, and we have
+            // not found a reliable way to recover the original type to compare against T.
+            // Until then, opening an entity with the wrong T is undefined behaviour with no
+            // diagnostic. This is a known limitation and is intentionally left unresolved for now.
             return true;
         }
 

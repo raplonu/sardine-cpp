@@ -13,6 +13,8 @@ namespace interface
 
     struct package
     {
+        virtual ~package() = default;
+
         virtual span_b bytes() = 0;
 
         virtual span_b region() {

@@ -22,7 +22,7 @@ namespace sardine::region::managed
 
 
     inline constexpr auto path_key = "path";
-    inline constexpr auto offset_key = "of fset";
+    inline constexpr auto offset_key = "offset";
     inline constexpr auto shm_size_key = "size";
     inline constexpr auto entity_key = "entity";
     inline constexpr auto entity_size_key = "entity_size";

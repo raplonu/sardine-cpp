@@ -9,6 +9,8 @@
 #include <sardine/region/cache.hpp>
 #include <sardine/region/managed.hpp>
 
+#include <functional>
+
 
 // #include <sardine/concepts.hpp>
 // #include <sardine/context.hpp>
@@ -205,21 +207,25 @@ namespace sardine::ring
 
     struct ring_issuer : sequenced::issuer
     {
-        memory::issuer *payload_issuer;
+        // Produces the payload sub-manifest given the total byte size, which is only
+        // known at manifest time. The concrete payload issuer is captured by value, so
+        // a ring_issuer owns everything it needs and callers can pass a temporary issuer
+        // without worrying about its lifetime.
+        std::function<json::object(size_t total_byte_size)> make_payload;
         json::array idx_manifest;
         size_t buffer_nb;
         size_t offset;
         size_t stride;
 
-        template<typename MemoryFactory>
+        template<typename MemoryIssuer>
         ring_issuer(
-            MemoryFactory payload_issuer,
+            MemoryIssuer payload_issuer,
             json::array idx_manifest,
             size_t buffer_nb,
             size_t offset = 0,
             size_t stride = std::dynamic_extent
         )
-            : payload_issuer(payload_issuer)
+            : make_payload(make_payload_fn(std::move(payload_issuer)))
             , idx_manifest(std::move(idx_manifest))
             , buffer_nb(buffer_nb)
             , offset(offset)
@@ -234,7 +240,7 @@ namespace sardine::ring
             size_t offset = 0,
             size_t stride = std::dynamic_extent
         )
-            : payload_issuer(payload_issuer)
+            : make_payload(make_payload_fn(std::move(payload_issuer)))
             , idx_manifest(ring::index::make_manifest(cache::cache_issuer(), buffer_nb, policy))
             , buffer_nb(buffer_nb)
             , offset(offset)
@@ -245,15 +251,10 @@ namespace sardine::ring
             auto byte_size = mapping.required_span_size() * mapping.item_size();
             auto total_byte_size = byte_size * buffer_nb;
 
-            auto& payload_f = *payload_issuer;
-
             return json::object{
-                {payload_key, {
-                    {scheme_key, payload_f.scheme()},
-                    {data_key, payload_f.make_data_manifest(total_byte_size)}
-                }},
+                {payload_key, make_payload(total_byte_size)},
                 {mapping_key, sardine::manifest::create_mapping_manifest(mapping)},
-                {index_manifest_key, std::move(idx_manifest)},
+                {index_manifest_key, idx_manifest},
                 {data_key, json::object{
                     {size_key, byte_size},
                     {offset_key, offset},
@@ -261,6 +262,19 @@ namespace sardine::ring
                 }}
             };
         }
+
+    private:
+        template<typename MemoryIssuer>
+        static std::function<json::object(size_t)> make_payload_fn(MemoryIssuer payload_issuer) {
+            return [payload_issuer = std::move(payload_issuer)] (size_t total_byte_size) {
+                return json::object{
+                    {scheme_key, payload_issuer.scheme()},
+                    {data_key,   payload_issuer.make_data_manifest(total_byte_size)}
+                };
+            };
+        }
+
+    public:
 
         string_view scheme() const override {
             return ring::manifest_scheme;

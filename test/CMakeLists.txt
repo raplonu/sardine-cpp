@@ -16,6 +16,7 @@ add_executable(sardinetest
     # src/view_test.cpp
     # src/producer_consumer_test.cpp
     src/custom_type_test.cpp
+    src/region/host_test.cpp
     src/sync/barrier_test.cpp
 )
 

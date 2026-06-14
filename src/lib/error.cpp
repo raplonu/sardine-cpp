@@ -4,7 +4,7 @@ namespace sardine
 {
 
     std::string_view describe(errc ev) {
-        switch (static_cast<errc>(ev)) {
+        switch (ev) {
             case errc::success:
                 return "success";
 

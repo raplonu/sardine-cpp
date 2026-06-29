@@ -21,7 +21,9 @@ add_executable(sardinetest
     src/memory/managed_test.cpp
     src/memory/custom_type_test.cpp
     src/memory/claim_mapper_test.cpp
-    src/memory/region/host_test.cpp
+    src/region/host_test.cpp
+    src/region/managed_test.cpp
+    src/region/cache_test.cpp
     # src/memory/embedded_test.cpp
     # src/memory/device_shm_test.cpp
 

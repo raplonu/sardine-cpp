@@ -61,13 +61,12 @@ namespace sardine::memory
         auto pkg = EMU_UNWRAP( package::from_manifest(manifest, info) );
         auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
 
-        return sardine::mapper_from_mapping< type >(mapping)
-            .map([pkg = std::move(pkg)] (auto mapper) mutable {
-                return claim<type>{
-                    .value = std::move(mapper).convert(pkg.bytes()),
-                    .pkg = std::move(pkg)
-                };
-            });
+        auto mapper = EMU_UNWRAP(sardine::mapper_from_mapping< type >(mapping));
+
+        return claim<T>{
+            .value = std::move(mapper).convert(pkg.bytes()),
+            .pkg = std::move(pkg)
+        };
     }
 
 } // namespace sardine::memory

@@ -24,7 +24,7 @@ namespace sardine::region
 {
 
 namespace managed
-{ 
+{
 
     inline constexpr auto manifest_scheme = "managed";
 
@@ -168,7 +168,7 @@ namespace spe
         }
 
         container_b region() const {
-            return container_b{b_ptr_of(shm_->get_address()), shm_->get_size(), emu::capsule(emu::copy(shm_))};
+            return container_b{emu::b_ptr_of(shm_->get_address()), shm_->get_size(), emu::capsule(emu::copy(shm_))};
         }
 
     private:
@@ -344,8 +344,8 @@ namespace manifest
 } // namespace manifest
 
     /**
-     * @brief Base class for managed::shm_issuer and managed::cache_issuer, 
-     * 
+     * @brief Base class for managed::shm_issuer and managed::cache_issuer,
+     *
      */
     struct pointer_issuer
     {
@@ -379,7 +379,7 @@ namespace manifest
     };
 
     struct pointer
-    {   
+    {
         managed_t region;
         char_ptr_owner entity_name;
 

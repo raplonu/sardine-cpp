@@ -20,7 +20,7 @@ namespace detail
     inline constexpr size_t max_attempts = 5;
 
 } // namespace detail
-    
+
     template<typename T, typename... Args>
     auto request(uuid tag, Args&&... args) {
         auto str = boost::uuids::to_string(tag);
@@ -28,8 +28,8 @@ namespace detail
         for(size_t attempt = 0; attempt < detail::max_attempts; ++attempt) {
             try{
                 auto cache = detail::get_managed_cache(required_space);
-                using return_type = std::pair<decltype(cache.open_or_create<T>(str.c_str(), args...)), region::managed_t>;
-                return return_type{cache.open_or_create<T>(str.c_str(), args...), std::move(cache)};
+                using return_type = std::pair<decltype(cache.open_or_create<T>(str.c_str(), EMU_FWD(args)...)), region::managed_t>;
+                return return_type{cache.open_or_create<T>(str.c_str(), EMU_FWD(args)...), std::move(cache)};
             } catch (const region::managed::bad_alloc& e) {
                 EMU_DEBUG_LOGGER("Cache allocation failed with size {} bytes, error: {}. Retrying with larger cache.\n", required_space, e.what());
                 required_space *= 2;
@@ -38,20 +38,10 @@ namespace detail
         EMU_THROW_WHAT(sardine::errc::cache_max_attempts_exceeded, "Failed to allocate instanciate {} in cache.", emu::type_name<T>);
     }
 
-    // template<typename T, typename... Args>
-    // auto request(Args&&... args) -> decltype(auto) {
-    //     size_t required_space = detail::default_cache_size;
-    //     for(size_t attempt = 0; attempt < detail::max_attempts; ++attempt) {
-    //         try{
-    //             // No need to check. anonymous will always be created.
-    //             return detail::get_managed_cache(required_space).create_unchecked<T>(region::managed::anonymous_instance, args...);
-    //         } catch (const region::managed::bad_alloc& e) {
-    //             EMU_DEBUG_LOGGER("Cache allocation failed with size {} bytes, error: {}. Retrying with larger cache.\n", required_space, e.what());
-    //             required_space *= 2;
-    //         }
-    //     }
-    //     EMU_THROW_WHAT(sardine::errc::cache_max_attempts_exceeded, "Failed to allocate instanciate {} in cache.", emu::type_name<T>);
-    // }
+    template<typename T, typename... Args>
+    auto request_anon(Args&&... args) -> decltype(auto) {
+        return request<T>(generate_uuid(), EMU_FWD(args)...);
+    }
 
     void clear();
 
@@ -60,7 +50,7 @@ namespace manifest
     json::object create_cache_data_manifest(
         uuid tag, size_t entity_size
     );
-    
+
 } // namespace manifest
 
     struct cache_issuer : memory::issuer, region::managed::pointer_issuer

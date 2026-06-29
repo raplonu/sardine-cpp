@@ -13,25 +13,25 @@
 
 namespace sardine
 {
-    template<typename T>
-    inline byte* b_ptr_of(const T* t) {
-        return const_cast<byte*>(reinterpret_cast<const byte*>(t));
-    }
+    // template<typename T>
+    // inline byte* b_ptr_of(const T* t) {
+    //     return const_cast<byte*>(reinterpret_cast<const byte*>(t));
+    // }
 
-    template<typename T>
-    inline byte* b_ptr_of(std::span<T> s) {
-        return b_ptr_of(s.data());
-    }
+    // template<typename T>
+    // inline byte* b_ptr_of(std::span<T> s) {
+    //     return b_ptr_of(s.data());
+    // }
 
-    template<typename T>
-    inline void* v_ptr_of(const T* t) {
-        return const_cast<void*>(reinterpret_cast<const void*>(t));
-    }
+    // template<typename T>
+    // inline void* v_ptr_of(const T* t) {
+    //     return const_cast<void*>(reinterpret_cast<const void*>(t));
+    // }
 
-    template<typename T>
-    inline void* v_ptr_of(std::span<T> s) {
-        return v_ptr_of(s.data());
-    }
+    // template<typename T>
+    // inline void* v_ptr_of(std::span<T> s) {
+    //     return v_ptr_of(s.data());
+    // }
 
     template<typename T>
     constexpr auto wrap_ref(T&& t) noexcept {
@@ -45,7 +45,7 @@ namespace sardine
     auto unwrap_ref(T&& value) -> decltype(auto) {
         // if constexpr (emu::cpts::specialization_of<decltype(value), std::reference_wrapper>)
         //     return EMU_FWD(value).get();
-        // else 
+        // else
             return EMU_FWD(value);
     }
 
@@ -53,7 +53,7 @@ namespace sardine
     auto unwrap_ref(std::reference_wrapper<T> value) -> T& {
         // if constexpr (emu::cpts::specialization_of<decltype(value), std::reference_wrapper>)
             return value.get();
-        // else 
+        // else
         //     return EMU_FWD(value);
     }
 

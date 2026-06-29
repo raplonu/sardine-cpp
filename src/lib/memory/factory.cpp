@@ -11,8 +11,8 @@ namespace sardine::memory
         };
     }
 
-    json::result< manifest > tag_invoke( const json::try_value_to_tag< manifest >&, const json::value& jv) {
-        return manifest{EMU_UNWRAP( jv.try_as_object() )};
-    }
+    // json::result< manifest > tag_invoke( const json::try_value_to_tag< manifest >&, const json::value& jv) {
+    //     return manifest{EMU_UNWRAP( jv.try_as_object() )};
+    // }
 
 } // namespace sardine::memory

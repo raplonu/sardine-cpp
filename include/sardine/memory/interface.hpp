@@ -17,6 +17,8 @@ namespace interface
 
         virtual span_b bytes() = 0;
 
+        // The full allocated region, which may be larger than bytes() when the package
+        // represents a sub-span of a larger allocation. Defaults to bytes().
         virtual span_b region() {
             return bytes();
         }

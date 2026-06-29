@@ -13,12 +13,12 @@
 namespace sardine::memory
 {
 
-
-
     using package_factory = std::function<result<s_package>(const json::object&)>;
 
     void register_memory_package_factory(string&& scheme_name, package_factory&& creator);
 
+    // Dispatches to the factory registered for manifest["scheme"], then calls
+    // convert_bytes to reframe the result to the device type requested in info.
     result<s_package> manifest_to_memory_package(const json::object& manifest, const claim_info& info);
 
     inline s_package manifest_to_memory_package_or_throw(const json::object& manifest, const claim_info& info) {
@@ -52,25 +52,10 @@ namespace sardine::memory
         }
     };
 
-    struct context_base
-    {
-        // Moving the bag to heap in order to reduce the size of context.
-        std::unique_ptr<bag> package_bag;
-
-        bag& get_package_bag() {
-            if (!package_bag) {
-                package_bag = std::make_unique<bag>();
-            }
-            return *package_bag;
-        }
-
-        void keep_alive(auto pkg) {
-            get_package_bag().add(capsule(std::move(pkg)));
-        }
-    };
-
 } // namespace sardine::memory
 
+// Register a factory for a manifest scheme (e.g. "host", "cuda").
+// Link the translation unit that calls this macro to activate the factory.
 #define SARDINE_REGISTER_MEMORY_PACKAGE_FACTORY(NAME, SCHEME, FACTORY)   \
 extern "C" __attribute__ ((constructor)) void NAME() {                   \
     EMU_DEBUG_LOGGER("Registering memory factory: {}", SCHEME);          \

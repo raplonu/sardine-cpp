@@ -117,12 +117,14 @@ namespace
 
     TEST(HostIssuer, ShmScalarClaimRoundTrip)
     {
+        auto ctx = sardine::memory::context{};
+
         constexpr auto shm_name = "HostIssuer.ShmScalarClaimRoundTrip";
         auto _ = sardine_test::shm_remover(shm_name);
 
         auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
 
-        auto claim = memory::claim_from_manifest<int>(manifest);
+        auto claim = memory::claim_from_manifest<int>(manifest, ctx);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
         int& value = claim->value;
@@ -137,12 +139,14 @@ namespace
 
     TEST(HostIssuer, FileScalarClaimRoundTrip)
     {
+        auto ctx = sardine::memory::context{};
+
         auto path = temp_file("HostIssuer.FileScalarClaimRoundTrip");
         auto _ = sardine_test::file_remover(path.c_str());
 
         auto manifest = host::file_issuer{path}.make_manifest(make_mapping_descriptor<int>());
 
-        auto claim = memory::claim_from_manifest<int>(manifest);
+        auto claim = memory::claim_from_manifest<int>(manifest, ctx);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
         claim->value = 88;
@@ -154,11 +158,13 @@ namespace
 
     TEST(HostIssuer, LocalScalarClaimRoundTrip)
     {
+        auto ctx = sardine::memory::context{};
+
         auto tag = generate_uuid();
 
         auto manifest = host::local_issuer{tag}.make_manifest(make_mapping_descriptor<int>());
 
-        auto claim = memory::claim_from_manifest<int>(manifest);
+        auto claim = memory::claim_from_manifest<int>(manifest, ctx);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
         claim->value = 64;

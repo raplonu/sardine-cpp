@@ -23,6 +23,8 @@ namespace sardine::memory
 
     };
 
+    // A non-owning view into memory that was claimed from a manifest.
+    // The context keeps the backing package alive via keep_alive; this struct holds no pkg.
     template<typename T>
     struct request
     {
@@ -31,6 +33,9 @@ namespace sardine::memory
         access_type value;
     };
 
+    // An owning handle to memory claimed from a manifest.
+    // pkg keeps the backing memory alive; value is a typed view into pkg.bytes().
+    // Prefer request<T> when ownership should live in the context instead of the caller.
     template<typename T>
     struct claim
     {
@@ -42,21 +47,16 @@ namespace sardine::memory
 
     };
 
+    // Resolves a single manifest entry into a typed view of its memory.
+    // ctx supplies the device id used by converters when the package's native device
+    // differs from the device type implied by T.
     template<typename T>
-    struct toto
-    {
-        T value;
-
-        capsule pkg;
-    };
-
-    template<typename T>
-    result< claim<T> > claim_from_manifest(const json::value& jv) {
+    result< claim<T> > claim_from_manifest(const json::value& jv, const context_base& ctx) {
         const auto manifest = EMU_UNWRAP(json::try_value_to<json::object>(jv));
 
         using type = T;
 
-        constexpr auto info = make_claim_info<type>();
+        const auto info = make_claim_info<type>(ctx);
 
         auto pkg = EMU_UNWRAP( package::from_manifest(manifest, info) );
         auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
@@ -69,21 +69,5 @@ namespace sardine::memory
                 };
             });
     }
-
-    template<typename T>
-    json::result< claim<T> > tag_invoke( const json::try_value_to_tag< claim<T> >&, const json::value& jv) {
-        return json::as_boost_json_result<claim<T>>(claim_from_manifest<T>(jv));
-    }
-
-    struct manifest {
-        json::object manifest_;
-
-        template<typename T>
-        result<claim<T>> access() const {
-            return claim_from_manifest<T>(manifest_);
-        }
-    };
-
-    json::result< manifest > tag_invoke( const json::try_value_to_tag< manifest >&, const json::value& jv);
 
 } // namespace sardine::memory

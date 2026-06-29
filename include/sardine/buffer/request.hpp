@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sardine/type/json.hpp>
+#include <sardine/context_base.hpp>
 #include <sardine/mapping_descriptor/type_mapper.hpp>
 
 namespace sardine::buffer
@@ -13,10 +14,10 @@ namespace sardine::buffer
 
     struct manifest {
         json::object manifest_;
-        
-        template<typename T, typename Ctx>
+
+        template<typename T, cpts::context Ctx>
         result<package<Ctx>> access(Ctx& ctx) const {
-            constexpr auto info = make_claim_info<T>();
+            const auto info = make_claim_info<T>(ctx);
 
             return claim_from_manifest(ctx, manifest_, info);
         }

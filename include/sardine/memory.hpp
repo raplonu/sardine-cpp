@@ -1,5 +1,6 @@
 #pragma once
 
+#include <sardine/context_base.hpp>
 #include <sardine/memory/interface.hpp>
 #include <sardine/memory/package.hpp>
 #include <sardine/memory/factory.hpp>
@@ -35,7 +36,7 @@ namespace spe
 
         static auto from_manifest(context_base& ctx, const json::array& manifest) -> result_type
         {
-            auto [value, pkg] = claim_from_manifest<T>(manifest);
+            auto [value, pkg] = EMU_UNWRAP(claim_from_manifest<T>(manifest, ctx));
             ctx.keep_alive(std::move(pkg));
             return value;
         }
@@ -53,11 +54,19 @@ namespace spe
 
         template<typename RequestedType>
         auto operator()(const json::value& jv) -> result<RequestedType> {
+            // If the requested type is a request which doesn't have ownership,
+            // we need to obtain a claim (which does have ownership) and then move owning handle
+            // inside the context. Then we can return a non-owning reference to the value.
             if constexpr (emu::cpts::specialization_of<RequestedType, request>) {
                 using inner_type = typename RequestedType::access_type;
-                auto claim = EMU_UNWRAP(claim_from_manifest<inner_type>(jv));
+                auto claim = EMU_UNWRAP(claim_from_manifest<inner_type>(jv, ctx));
                 ctx.keep_alive(std::move(claim.pkg));
                 return RequestedType{ EMU_FWD(claim.value) };
+            // If the requested type is a claim, we can just convert it directly.
+            } else if constexpr (emu::cpts::specialization_of<RequestedType, claim>) {
+                return claim_from_manifest<typename RequestedType::access_type>(jv, ctx);
+            // If the requested type is a managed_request_fn, we need to parse the args from the
+            // manifest, and call the factory to produce a value if it doesn't exist.
             } else if constexpr (is_managed_request_fn_v<RequestedType>) {
                 using Factory = typename RequestedType::factory_type;
                 using value_t = typename RequestedType::value_type;
@@ -67,6 +76,7 @@ namespace spe
                 auto [ref, region] = std::move(ptr).template open_or_create<value_t>(std::move(value));
                 ctx.keep_alive(std::move(region));
                 return RequestedType{ ref };
+            // Other managed variant: the user specifies the argument types and the context will call open_or_create with those args.
             } else if constexpr (is_managed_request_emplace_v<RequestedType>) {
                 return [&]<typename... Args>(std::type_identity<std::tuple<Args...>>) -> result<RequestedType> {
                     using T = typename RequestedType::value_type;
@@ -81,6 +91,7 @@ namespace spe
                     ctx.keep_alive(std::move(region));
                     return RequestedType{ ref };
                 }(std::type_identity<typename RequestedType::args_tuple>{});
+            // Otherwise, just convert the value directly.
             } else {
                 return json::try_value_to<RequestedType>(jv);
             }
@@ -106,40 +117,6 @@ namespace spe
 
 
 } // namespace spe
-
-// namespace detail
-// {
-
-//     template<cpts::manifest_aware T>
-//     auto from_manifest(const json::array& manifest) -> result< access_type_of<T> > {
-//         return json::convert_and_call(T::from_manifest, manifest);
-//     }
-
-//     template<cpts::not_manifest_aware T>
-//     auto from_manifest(const json::array& manifest) -> result< claim<T> > {
-//         return json::convert_and_call(claim_from_manifest<T>, manifest);
-//     }
-
-// } // namespace detail
-
-
-    // template<typename T>
-    // auto from_manifest(const json::array& manifest) -> result<claim<T>> {
-    //     return detail::from_manifest<T>(manifest);
-    // }
-
-    // template<typename T>
-    // auto from_manifest_or_throw(const json::array& manifest) -> claim<T> {
-    //     // Was using unwrap_ref here, but it does not forward correctly.
-    //     // return unwrap_ref(EMU_UNWRAP_RES_OR_THROW(from_manifest<T>(manifest)));
-
-    //     using return_type = decltype(from_manifest<T>(manifest));
-    //     if constexpr (emu::cpts::specialization_of<typename return_type::value_type, std::reference_wrapper>) {
-    //         return EMU_UNWRAP_RES_OR_THROW(from_manifest<T>(manifest)).get();
-    //     } else {
-    //         return EMU_UNWRAP_RES_OR_THROW(from_manifest<T>(manifest));
-    //     }
-    // }
 
     struct context : context_base
     {

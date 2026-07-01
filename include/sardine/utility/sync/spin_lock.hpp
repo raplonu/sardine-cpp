@@ -120,13 +120,23 @@ namespace sardine::sync
             return state->load(boost::memory_order_acquire) == LockState::Locked;
         }
 
+        /**
+         * @brief Make a manifest for a SpinLock.
+         *
+         * @param issuer the issuer to use for the manifest
+         * @param sleep if the lock should sleep
+         * @return json::array the manifest for the SpinLock
+         */
         static json::array make_manifest(const memory::issuer& issuer, bool sleep);
 
+        /**
+         * @brief Create a SpinLock from a manifest.
+         *
+         * @param request the request for the SpinLock
+         * @param sleep if the lock should sleep
+         * @return SpinLock
+         */
         static SpinLock from_manifest(memory::request<lock_state> request, bool sleep);
     };
-
-    // void tag_invoke( const value_from_tag&, json::value& json, const SpinLock& sl);
-
-    // result_for<SpinLock, json::value>::type tag_invoke( const try_value_to_tag< SpinLock >&, const json::value& json);
 
 } // namespace sardine::sync

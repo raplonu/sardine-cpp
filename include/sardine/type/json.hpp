@@ -84,14 +84,14 @@ namespace internal
     json::result<T> try_access_value_to(const object& obj, string_view key) {
         const auto& value = EMU_UNWRAP( obj.try_at(key) );
 
-        return try_value_to<T>(value);
+        return bj::try_value_to<T>(value);
     }
 
     template<typename T>
     json::result<T> try_access_value_to(const array& arr, size_t index) {
         const auto& value = EMU_UNWRAP( arr.try_at(index) );
 
-        return try_value_to<T>(value);
+        return bj::try_value_to<T>(value);
     }
 
     template<typename T>
@@ -177,7 +177,7 @@ namespace internal
 
     template<typename T>
     T value_or(const value& jv, T&& default_value) {
-        auto res = try_value_to<T>(jv);
+        auto res = ::sardine::json::try_value_to<T>(jv);
 
         if (res)
             return std::move(res).value();
@@ -222,8 +222,8 @@ namespace internal
 
     template<typename Fn, typename... Args, typename ReturnType = emu::flat_result< boost::callable_traits::return_type_t<Fn>>>
     auto convert_and_call(Fn &&fn, const array& arr, Args&&... args) -> ReturnType {
-        auto converter = [] <typename T> (const value& jv) -> result<T> {
-            return try_value_to<T>(jv);
+        auto converter = [] <typename T> (const value& jv) -> sardine::result<T> {
+            return ::sardine::json::try_value_to<T>(jv);
         };
 
         return convert_and_call(fn, converter, arr, std::forward<Args>(args)...);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/type/dlpack.hpp>
 
 #include <memory>
 #include <concepts>

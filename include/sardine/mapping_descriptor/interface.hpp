@@ -45,7 +45,9 @@ namespace interface
         }
 
         size_t required_span_size() const {
-            return emu::required_span_size(strides(), extents());
+            // emu::required_span_size(extents, strides) — argument order matters for
+            // any non-scalar mapping (scalars have both empty, which hid this until now).
+            return emu::required_span_size(extents(), strides());
         }
 
     };
@@ -68,24 +70,32 @@ namespace interface
         if constexpr ( std::same_as<Layout, emu::layout_right>
                     or std::same_as<Layout, emu::layout_left> ) {
 
-            EMU_TRUE_OR_RETURN_EC_LOG(not descriptor.is_strided(),
+            // create_mapping returns result<Mapping>, so failures must return an
+            // unexpected (the _UN_ macro variant), not a bare error_code.
+            EMU_TRUE_OR_RETURN_UN_EC_LOG(not descriptor.is_strided(),
                 errc::mapper_not_strided, "Expected non-strided mapping, but got strided.");
 
             return Mapping(extents);
 
         } else if constexpr (std::same_as<Layout, emu::layout_stride> ) {
 
-            if (not descriptor.is_strided())
-                // not having stride if fine, we can compute it.
-                return Mapping(extents);
-            else {
-                array_t strides; std::ranges::copy(descriptor.strides(), strides.begin());
+            // layout_stride has no extents-only constructor; it always needs strides.
+            array_t strides;
+            if (descriptor.is_strided()) {
+                EMU_TRUE_OR_RETURN_UN_EC_LOG(descriptor.strides().size() == rank,
+                    errc::mapper_rank_mismatch, "Expected rank {}, but got {}", rank, descriptor.strides().size());
 
-                EMU_TRUE_OR_RETURN_EC_LOG(strides.size() == rank,
-                    errc::mapper_rank_mismatch, "Expected rank {}, but got {}", rank, strides.size());
-
-                return Mapping(extents, strides);
+                std::ranges::copy(descriptor.strides(), strides.begin());
+            } else {
+                // No strides given: compute contiguous (row-major) strides from the extents.
+                size_t acc = 1;
+                for (size_t i = rank; i-- > 0; ) {
+                    strides[i] = acc;
+                    acc *= extents[i];
+                }
             }
+
+            return Mapping(Extent(extents), strides);
 
         } else // TODO: Use specialization pattern to allow custom layouts without modifying this function.
             static_assert(emu::dependent_false<Mapping>, "Layout is not supported.");

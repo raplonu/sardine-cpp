@@ -1,7 +1,6 @@
 #include <sardine/buffer/ring.hpp>
 #include <sardine/type/json.hpp>
 
-#include <sardine/manifest.hpp>
 #include <sardine/sequenced/factory.hpp>
 #include <sardine/memory/package.hpp>
 

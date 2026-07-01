@@ -143,6 +143,12 @@ namespace detail
         using element_type = emu::rm_ref<std::ranges::range_reference_t<Range>>;
         using value_type = emu::rm_const<element_type>;
 
+        // The access handle is the range value itself: convert() returns a Range
+        // built over the package bytes. For non-owning views (std::span) this
+        // aliases the backing memory; for owning ranges (std::vector) convert()
+        // copies the bytes into a private buffer, so writes do NOT propagate back.
+        using access_type = type;
+
         size_t size_ = 0;
         size_t offset_ = 0;
 
@@ -231,6 +237,10 @@ namespace detail
         using accessor_type = typename T::accessor_type;
         using mapping_type  = typename T::mapping_type;
 
+        // An mdspan is a non-owning view; the access handle is the mdspan itself,
+        // returned by value from convert() over the package bytes (it aliases them).
+        using access_type = type;
+
         mapping_type mapping_ = {};
         size_t offset_ = 0;
 
@@ -251,15 +261,21 @@ namespace detail
             EMU_TRUE_OR_RETURN_EC_LOG(md.extents().size() == extents_type::rank(), errc::mapper_rank_mismatch,
                 "incompatible rank between mapping : {} and requested type {}", md.extents().size(), emu::type_name<value_type>);
 
+            // A contiguous layout (layout_right/layout_left) must be reconstructed
+            // from a non-strided descriptor; only layout_stride accepts explicit strides.
             if constexpr (not std::same_as<layout_type, emu::layout_stride>)
-                EMU_TRUE_OR_RETURN_EC_LOG(md.is_strided(), errc::mapper_incompatible_stride,
+                EMU_TRUE_OR_RETURN_EC_LOG(not md.is_strided(), errc::mapper_incompatible_stride,
                     "mapping is strided, type_mapper does not support it. strides are {}", md.strides());
 
             return errc::success;
         }
 
-        static type_mapper from_mapping(const interface::mapping_descriptor& md) {
-            return type_mapper{create_mapping<mapping_type>(md), md.offset()};
+        // create_mapping is fallible (rank/stride checks), so propagate its result.
+        // mapper_from_mapping returns result<type_mapper<T>>, which absorbs both this
+        // result and the plain type_mapper returned by the scalar/range specializations.
+        static result<type_mapper> from_mapping(const interface::mapping_descriptor& md) {
+            auto mapping = EMU_UNWRAP(create_mapping<mapping_type>(md));
+            return type_mapper{mapping, md.offset()};
         }
 
         static type_mapper from(const T& mdspan) {

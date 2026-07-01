@@ -2,12 +2,15 @@
 #include <config.hpp>
 #include <memory/manifest_aware_types.hpp>
 
-#include <sardine/manifest.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/region/cache.hpp>
 #include <sardine/region/managed.hpp>
 
+#include <emu/mdspan.hpp>
+#include <emu/detail/mdspan_types.hpp>
+
+#include <span>
 #include <string>
 #include <vector>
 
@@ -42,7 +45,7 @@ TEST(FromManifestPrimary, ScalarRoundTrip)
     constexpr auto shm_name = "FromManifestPrimary.ScalarRoundTrip";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name});
 
     auto ctx = memory::context{};
     auto r   = ctx.from_manifest<int>(manifest);
@@ -58,6 +61,25 @@ TEST(FromManifestPrimary, ScalarRoundTrip)
     EXPECT_EQ(shm[0], 77);
 }
 
+TEST(FromManifestPrimary, ScalarCachedRoundTrip)
+{
+
+    auto manifest = sardine::memory::make_manifest<int>(cache::cache_issuer{});
+
+    auto ctx = memory::context{};
+    auto r1  = ctx.from_manifest<int>(manifest);
+    auto r2  = ctx.from_manifest<int>(manifest);
+    ASSERT_TRUE(r1) << "from_manifest failed: " << fmt::to_string(emu::pretty(r1.error()));
+    ASSERT_TRUE(r2) << "from_manifest failed: " << fmt::to_string(emu::pretty(r2.error()));
+
+    int& v1 = r1.value();
+    int& v2 = r2.value();
+    EXPECT_EQ(&v1, &v2);
+
+    v1 = 5;
+    EXPECT_EQ(v2, 5);
+}
+
 // access_type_of<T> is only defined for scalar/pointer mappers, so the primary
 // path supports a pointer request: type_mapper<int*> returns the address itself.
 TEST(FromManifestPrimary, PointerYieldsAddress)
@@ -65,7 +87,7 @@ TEST(FromManifestPrimary, PointerYieldsAddress)
     constexpr auto shm_name = "FromManifestPrimary.PointerYieldsAddress";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name});
 
     auto ctx = memory::context{};
     auto r   = ctx.from_manifest<int*>(manifest);
@@ -84,7 +106,8 @@ TEST(FromManifestPrimary, ConstScalarReadsMutableBacking)
     constexpr auto shm_name = "FromManifestPrimary.ConstScalarReadsMutableBacking";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
+    // host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name});
 
     host::open_or_create_shm<int>(shm_name, 1)[0] = 314;
 
@@ -101,7 +124,7 @@ TEST(FromManifestPrimary, ContextKeepsMemoryAliveAcrossClaims)
     constexpr auto shm_name = "FromManifestPrimary.ContextKeepsMemoryAliveAcrossClaims";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name});
 
     auto ctx = memory::context{};
 
@@ -153,8 +176,16 @@ TEST(FromManifestPrimary, ConstMismatchIsError)
 
     // Mapping declares the data const; claiming it as mutable int must fail the
     // mapper const check rather than silently aliasing.
-    auto manifest = host::shm_issuer{shm_name}.make_manifest(
-        make_mapping_descriptor<int>(/*extents=*/{}, /*strides=*/{}, /*offset=*/0, /*is_const=*/true));
+    auto manifest = sardine::memory::make_manifest<const int>(
+        host::shm_issuer{shm_name},
+        /*extents=*/{},
+        /*strides=*/{},
+        /*data_type=*/emu::dlpack::data_type_ext<int>,
+        /*offset=*/0,
+        /*is_const=*/true);
+
+    // host::shm_issuer{shm_name}.make_manifest(
+    //     make_mapping_descriptor<int>(/*extents=*/{}, /*strides=*/{}, /*offset=*/0, /*is_const=*/true));
 
     auto ctx = memory::context{};
     auto r   = ctx.from_manifest<int>(manifest);
@@ -199,7 +230,7 @@ TEST(FromManifestAware, ClaimOwnsItsPackage)
     constexpr auto shm_name = "FromManifestAware.ClaimOwnsItsPackage";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = sardine_test::ClaimField::make_manifest(host::shm_issuer{shm_name});
+    auto manifest = sardine::memory::make_manifest<sardine_test::ClaimField>(host::shm_issuer{shm_name});
 
     auto ctx = memory::context{};
     auto r   = ctx.from_manifest<sardine_test::ClaimField>(manifest);
@@ -216,7 +247,7 @@ TEST(FromManifestAware, ClaimOwnsItsPackage)
 // claim_managed_fn: factory builds the value, framework emplaces it (cache scheme).
 TEST(FromManifestAware, ManagedFnViaCache)
 {
-    auto manifest = sardine_test::ManagedFnField::make_manifest(
+    auto manifest = sardine::memory::make_manifest<sardine_test::ManagedFnField>(
         cache::cache_issuer{}, 7, 'x', /*b=*/true);
 
     auto ctx = memory::context{};
@@ -246,7 +277,7 @@ TEST(FromManifestAware, EmplaceViaManaged)
     constexpr auto shm_name = "FromManifestAware.EmplaceViaManaged";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = sardine_test::EmplaceField::make_manifest(
+    auto manifest = sardine::memory::make_manifest<sardine_test::EmplaceField>(
         region::managed::issuer{shm_name, "the_int"}, /*init=*/55);
 
     auto ctx = memory::context{};
@@ -269,7 +300,7 @@ TEST(FromManifestAware, EmplaceViaManaged)
 // claim_value: a manifest made entirely of plain JSON values, no memory backing.
 TEST(FromManifestAware, PlainValuesOnly)
 {
-    auto manifest = sardine_test::PlainValues::make_manifest(13, "hello", /*on=*/true);
+    auto manifest = sardine::memory::make_manifest<sardine_test::PlainValues>(13, "hello", /*on=*/true);
 
     auto ctx = memory::context{};
     auto r   = ctx.from_manifest<sardine_test::PlainValues>(manifest);
@@ -289,7 +320,7 @@ TEST(FromManifestAware, MultipleElementsInOneManifest)
     auto _a = sardine_test::shm_remover(shm_a);
     auto _b = sardine_test::shm_remover(shm_b);
 
-    auto manifest = sardine_test::MultiBranch::make_manifest(
+    auto manifest = sardine::memory::make_manifest<sardine_test::MultiBranch>(
         host::shm_issuer{shm_a}, host::shm_issuer{shm_b}, /*flag=*/false);
 
     auto ctx = memory::context{};
@@ -340,7 +371,7 @@ TEST(FromManifestOrThrow, ScalarReturnsReference)
     constexpr auto shm_name = "FromManifestOrThrow.ScalarReturnsReference";
     auto _ = sardine_test::shm_remover(shm_name);
 
-    auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name});
 
     auto ctx = memory::context{};
     int& value = ctx.from_manifest_or_throw<int>(manifest);
@@ -372,6 +403,196 @@ TEST(FromManifestOrThrow, ThrowsOnError)
     };
 
     EXPECT_ANY_THROW(ctx.from_manifest_or_throw<int>(manifest));
+}
+
+// =====================================================================
+// View types: std::span and mdspan through the primary path
+// =====================================================================
+
+// access_type_of<span> == span (idempotent), unlike scalars where it is int&.
+static_assert(std::same_as<access_type_of<std::span<int>>, std::span<int>>);
+
+TEST(FromManifestSpan, AliasesBackingMemory)
+{
+    constexpr auto shm_name = "FromManifestSpan.AliasesBackingMemory";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    auto manifest = sardine::memory::make_manifest<int>(
+        host::shm_issuer{shm_name}, std::vector<size_t>{4}
+    );
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<std::span<int>>(manifest);
+    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+
+    std::span<int> sp = r.value();
+    ASSERT_EQ(sp.size(), 4u);
+
+    auto shm = host::open_shm<int>(shm_name);
+    EXPECT_EQ(sp.data(), shm.data());   // a span is a view: it aliases the shm
+
+    sp[0] = 10; sp[3] = 40;
+    EXPECT_EQ(shm[0], 10);
+    EXPECT_EQ(shm[3], 40);
+}
+
+TEST(FromManifestSpan, ConstElementReadsMutableBacking)
+{
+    constexpr auto shm_name = "FromManifestSpan.ConstElementReadsMutableBacking";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    auto manifest = sardine::memory::make_manifest<const int>(host::shm_issuer{shm_name}, {3});
+
+    auto seed = host::open_or_create_shm<int>(shm_name, 3);
+    seed[0] = 7; seed[1] = 8; seed[2] = 9;
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<std::span<const int>>(manifest);
+    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+
+    std::span<const int> sp = r.value();
+    ASSERT_EQ(sp.size(), 3u);
+    EXPECT_EQ(sp.data(), seed.data());
+    EXPECT_EQ(sp[1], 8);
+}
+
+// Idempotence: claim<std::span<int>> resolves directly (no claim<int&> dance).
+TEST(FromManifestSpan, ClaimSpanDirectly)
+{
+    constexpr auto shm_name = "FromManifestSpan.ClaimSpanDirectly";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name}, {2});
+
+    auto ctx = memory::context{};
+    auto c   = memory::claim_from_manifest<std::span<int>>(manifest, ctx);
+    ASSERT_TRUE(c) << "claim failed: " << fmt::to_string(emu::pretty(c.error()));
+
+    std::span<int> sp = c->value;
+    ASSERT_EQ(sp.size(), 2u);
+    EXPECT_EQ(sp.data(), host::open_shm<int>(shm_name).data());
+}
+
+TEST(FromManifestMdspan, ContiguousRowMajorRoundTrip)
+{
+    constexpr auto shm_name = "FromManifestMdspan.ContiguousRowMajorRoundTrip";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    using md2_t = emu::mdspan<int, emu::dims<2>>;   // layout_right by default
+
+    // A 2x4 row-major tensor.
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name}, {2, 4});
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<md2_t>(manifest);
+    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+
+    md2_t md = r.value();
+    ASSERT_EQ(md.rank(), 2u);
+    EXPECT_EQ(md.extent(0), 2u);
+    EXPECT_EQ(md.extent(1), 4u);
+
+    auto shm = host::open_shm<int>(shm_name);
+    EXPECT_EQ(md.data_handle(), shm.data());   // mdspan aliases the shm
+
+    md(1, 2) = 99;                              // row-major: index 1*4 + 2 == 6
+    EXPECT_EQ(shm[6], 99);
+}
+
+TEST(FromManifestMdspan, StridedRoundTripPreservesStrides)
+{
+    constexpr auto shm_name = "FromManifestMdspan.StridedRoundTripPreservesStrides";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    using md1s_t = emu::mdspan<int, emu::dims<1>, emu::layout_stride>;
+
+    // A 1D view of 3 elements with stride 2 over a 5-element backing.
+    auto manifest = sardine::memory::make_manifest<int>(host::shm_issuer{shm_name}, {3}, {2});
+
+    auto seed = host::open_or_create_shm<int>(shm_name, 5);
+    for (int i = 0; i < 5; ++i) seed[i] = i;     // 0 1 2 3 4
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<md1s_t>(manifest);
+    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+
+    md1s_t md = r.value();
+    ASSERT_EQ(md.rank(), 1u);
+    EXPECT_EQ(md.extent(0), 3u);
+    EXPECT_EQ(md.stride(0), 2u);
+    EXPECT_EQ(md.data_handle(), seed.data());
+
+    EXPECT_EQ(md(0), 0);   // seed[0]
+    EXPECT_EQ(md(1), 2);   // seed[2]
+    EXPECT_EQ(md(2), 4);   // seed[4]
+
+    md(1) = 42;
+    EXPECT_EQ(seed[2], 42);
+}
+
+// Nested: a manifest-aware type whose from_manifest takes request<std::span<float>>.
+TEST(FromManifestSpan, NestedRequestSpanInManifestAwareType)
+{
+    constexpr auto shm_name = "FromManifestSpan.NestedRequestSpanInManifestAwareType";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    auto manifest = sardine_test::SpanRequestField::make_manifest(
+        host::shm_issuer{shm_name}, /*n=*/5);
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<sardine_test::SpanRequestField>(manifest);
+    ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+
+    auto field = r.value();
+    ASSERT_EQ(field.values.size(), 5u);
+    EXPECT_EQ(field.values.data(), host::open_shm<float>(shm_name).data());
+
+    field.values[2] = 1.5f;
+    EXPECT_FLOAT_EQ(host::open_shm<float>(shm_name)[2], 1.5f);
+}
+
+// ---- view-type error paths (check() failures return errors) ----------
+
+TEST(FromManifestView, RankMismatchIsError)
+{
+    constexpr auto shm_name = "FromManifestView.RankMismatchIsError";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    // 1D descriptor, claimed as a 2D mdspan -> rank check fails.
+    auto manifest = host::shm_issuer{shm_name}.make_manifest(
+        make_mapping_descriptor<int>(std::vector<size_t>{4}));
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<emu::mdspan<int, emu::dims<2>>>(manifest);
+    EXPECT_FALSE(r) << "expected a rank-mismatch error";
+}
+
+TEST(FromManifestView, ItemSizeMismatchIsError)
+{
+    constexpr auto shm_name = "FromManifestView.ItemSizeMismatchIsError";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    // int-typed mapping claimed as span<double> -> item size check fails.
+    auto manifest = host::shm_issuer{shm_name}.make_manifest(
+        make_mapping_descriptor<int>(std::vector<size_t>{4}));
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<std::span<double>>(manifest);
+    EXPECT_FALSE(r) << "expected an item-size-mismatch error";
+}
+
+TEST(FromManifestView, ConstMismatchIsError)
+{
+    constexpr auto shm_name = "FromManifestView.ConstMismatchIsError";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    // Mapping declares const; claiming a mutable span must fail the const check.
+    auto manifest = host::shm_issuer{shm_name}.make_manifest(
+        make_mapping_descriptor<int>(std::vector<size_t>{4}, /*strides=*/{}, /*offset=*/0, /*is_const=*/true));
+
+    auto ctx = memory::context{};
+    auto r   = ctx.from_manifest<std::span<int>>(manifest);
+    EXPECT_FALSE(r) << "expected a const-mismatch error";
 }
 
 } // namespace

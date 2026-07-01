@@ -1,6 +1,10 @@
 #include <gtest/gtest.h>
 
 #include <sardine/utility/sync/spin_lock.hpp>
+#include <sardine/memory.hpp>
+#include <sardine/region/host.hpp>
+
+#include <config.hpp>
 
 #include <atomic>
 #include <chrono>
@@ -10,6 +14,7 @@ using namespace sardine;
 using sync::SpinLock;
 using sync::LockState;
 using sync::lock_state;
+namespace host = sardine::region::host;
 
 namespace
 {
@@ -114,6 +119,89 @@ namespace
         EXPECT_TRUE(sl.is_locked());
         sl.unlock();
         EXPECT_FALSE(sl.is_locked());
+    }
+
+    // =====================================================================
+    // make_manifest / from_manifest
+    // =====================================================================
+
+    TEST(SpinLockManifest, SpinModeRoundTrip)
+    {
+        constexpr auto shm_name = "SpinLock.SpinModeRoundTrip";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto manifest = SpinLock::make_manifest(host::shm_issuer{shm_name}, /*sleep=*/false);
+
+        auto ctx = memory::context{};
+        auto r   = ctx.from_manifest<SpinLock>(manifest);
+        ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+
+        SpinLock sl = r.value();
+        EXPECT_FALSE(sl.sleep);
+
+        // POSIX shm is zero-initialized; Locked == 0, so normalize before use.
+        sl.unlock();
+        EXPECT_FALSE(sl.is_locked());
+
+        sl.lock();
+        EXPECT_TRUE(sl.is_locked());
+        sl.unlock();
+        EXPECT_FALSE(sl.is_locked());
+    }
+
+    TEST(SpinLockManifest, SleepModeRoundTrip)
+    {
+        constexpr auto shm_name = "SpinLock.SleepModeRoundTrip";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto manifest = SpinLock::make_manifest(host::shm_issuer{shm_name}, /*sleep=*/true);
+
+        auto ctx = memory::context{};
+        auto r   = ctx.from_manifest<SpinLock>(manifest);
+        ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+
+        SpinLock sl = r.value();
+        EXPECT_TRUE(sl.sleep);
+
+        // Normalize zero-init shm state before use.
+        sl.unlock();
+        EXPECT_FALSE(sl.is_locked());
+
+        sl.lock();
+        EXPECT_TRUE(sl.is_locked());
+        sl.unlock();
+        EXPECT_FALSE(sl.is_locked());
+    }
+
+    // Two SpinLocks from the same manifest must alias the same backing lock_state:
+    // locking through one must be visible through the other.
+    TEST(SpinLockManifest, TwoViewsShareBacking)
+    {
+        constexpr auto shm_name = "SpinLock.TwoViewsShareBacking";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        auto manifest = SpinLock::make_manifest(host::shm_issuer{shm_name}, /*sleep=*/false);
+
+        auto ctx = memory::context{};
+        auto r1  = ctx.from_manifest<SpinLock>(manifest);
+        auto r2  = ctx.from_manifest<SpinLock>(manifest);
+        ASSERT_TRUE(r1) << fmt::to_string(emu::pretty(r1.error()));
+        ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
+
+        SpinLock sl1 = r1.value();
+        SpinLock sl2 = r2.value();
+
+        EXPECT_EQ(sl1.state, sl2.state);
+
+        // Normalize zero-init shm state; both views alias the same backing.
+        sl1.unlock();
+        EXPECT_FALSE(sl2.is_locked());
+
+        sl1.lock();
+        EXPECT_TRUE(sl2.is_locked());
+
+        sl1.unlock();
+        EXPECT_FALSE(sl2.is_locked());
     }
 
 } // namespace

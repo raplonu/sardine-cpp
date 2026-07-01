@@ -5,8 +5,12 @@
 #include <sardine/memory/package.hpp>
 #include <sardine/memory/factory.hpp>
 #include <sardine/memory/pointer.hpp>
-
+#include <sardine/mapping_descriptor/default_mapping.hpp>
 #include <sardine/type/json.hpp>
+#include <sardine/type/dlpack.hpp>
+
+#include <emu/tensor_traits.hpp>
+#include <emu/dlpack.hpp>
 
 namespace sardine::memory
 {
@@ -26,24 +30,8 @@ namespace cpts
 
     struct context;
 
-namespace spe
+namespace detail
 {
-
-    // Primary template: T is a plain (not manifest-aware) type, so its manifest is a
-    // single memory object. Claim the package, keep it alive in the context, and return
-    // a view into it.
-    template<typename T>
-    struct default_claim_mapper
-    {
-        using result_type = result< access_type_of<T> >;
-
-        static auto from_manifest(context_base& ctx, const json::value& manifest) -> result_type
-        {
-            auto [value, pkg] = EMU_UNWRAP(claim_from_manifest<T>(manifest, ctx));
-            ctx.keep_alive(std::move(pkg));
-            return value;
-        }
-    };
 
     /**
      * @brief Converts manifest elements into `from_manifest` parameters.
@@ -130,44 +118,151 @@ namespace spe
         }
     };
 
+} // namespace detail
+
+namespace spe
+{
+
+    // Primary template: T is a plain (not manifest-aware) type, so its manifest is a
+    // single memory object. Claim the package, keep it alive in the context, and return
+    // a view into it.
+    template<typename T>
+    struct default_memory_mapper
+    {
+        using result_type = result< access_type_of<T> >;
+
+        static auto from_manifest(context_base& ctx, const json::value& manifest) -> result_type
+        {
+            // detail::claim_converter converter{ctx};
+            // const auto& arr = SARDINE_JSON_UNWRAP(manifest.try_as_array());
+
+
+            auto [value, pkg] = EMU_UNWRAP(claim_from_manifest<T>(manifest, ctx));
+            ctx.keep_alive(std::move(pkg));
+            return value;
+        }
+
+        static json::object make_manifest(
+            const memory::issuer& issuer,
+            std::vector<size_t> extents = {},
+            std::vector<size_t> strides = {},
+            dlpack::data_type_ext_t data_type = emu::dlpack::data_type_ext<T>,
+            size_t offset = 0,
+            bool is_const = false
+        ) {
+            return issuer.make_manifest(
+                default_mapping_descriptor(
+                    std::move(extents),
+                    std::move(strides),
+                    data_type,
+                    offset,
+                    is_const
+                )
+            );
+        }
+
+        template<typename... Args>
+        static json::object make_manifest(const region::managed::pointer_issuer& issuer, Args&&... args) {
+            return issuer.make_pointer(EMU_FWD(args)...);
+        }
+    };
+
     // Specialization: T exposes a static from_manifest, so its manifest is an array with
     // one element per from_manifest parameter. claim_converter turns each element into the
     // matching parameter before invoking T::from_manifest.
     template<cpts::manifest_aware T>
-    struct default_claim_mapper<T>
+    struct default_memory_mapper<T>
     {
         using return_type = boost::callable_traits::return_type_t<decltype(T::from_manifest)>;
 
         using result_type = emu::flat_result<return_type>;
 
         static auto from_manifest(context_base& ctx, const json::value& manifest) -> result_type {
-            claim_converter converter{ctx};
+            detail::claim_converter converter{ctx};
+
             const auto& arr = SARDINE_JSON_UNWRAP(manifest.try_as_array());
             return json::convert_and_call(T::from_manifest, converter, arr);
+        }
+
+        static json::array make_manifest(auto&&... args) {
+            return T::make_manifest(EMU_FWD(args)...);
         }
     };
 
     template<typename T>
-    struct claim_mapper : default_claim_mapper<T>
+    struct memory_mapper : default_memory_mapper<T>
     {};
 
+    // template<emu::cpts::tensor T>
+    // struct memory_mapper<T> : default_memory_mapper<emu::tensor_traits<T>::value_type>
+    // {
+    //     using data_value_type = typename emu::tensor_traits<T>::value_type;
+
+    //     using result_type = result<T>;
+
+    //     static auto from_manifest(context_base& ctx, const json::value& manifest) -> result_type {
+    //         // using value_type = typename emu::tensor_traits<T>::value_type;
+    //         auto v = EMU_UNWRAP(default_memory_mapper<value_type>::from_manifest(ctx, manifest));
+    //         return emu::as_tensor(std::move(v));
+    //     }
+
+    //     // static json::object make_manifest(
+    //     //     const memory::issuer& issuer,
+    //     //     std::vector<size_t> extents = {},
+    //     //     std::vector<size_t> strides = {},
+    //     //     size_t offset = 0,
+    //     //     bool is_const = false
+    //     // ) {
+    //     //     return issuer.make_manifest(
+    //     //         default_mapping_descriptor(
+    //     //             std::move(extents),
+    //     //             std::move(strides),
+    //     //             emu::dlpack::data_type_ext<data_value_type>,
+    //     //             offset,
+    //     //             is_const
+    //     //         )
+    //     //     );
+    //     // }
+    // };
 
 } // namespace spe
+
+    template<typename T, typename... Args>
+    auto make_manifest(Args&&... args)
+    {
+        return spe::memory_mapper<T>::make_manifest(EMU_FWD(args)...);
+    }
+
+    template<cpts::not_manifest_aware T>
+    json::object make_manifest(
+        const memory::issuer& issuer,
+        std::vector<size_t> extents = {},
+        std::vector<size_t> strides = {},
+        dlpack::data_type_ext_t data_type = emu::dlpack::data_type_ext<T>,
+        size_t offset = 0,
+        bool is_const = false
+    ) {
+        return spe::memory_mapper<T>::make_manifest(
+            issuer,
+            EMU_FWD(extents),
+            EMU_FWD(strides),
+            data_type,
+            offset,
+            is_const
+        );
+    }
 
     struct context : context_base
     {
 
-
         template<typename T>
-        auto from_manifest(const json::value& manifest) -> typename spe::claim_mapper<T>::result_type {
-
-            using result_type = typename spe::claim_mapper<T>::result_type;
-
-            return spe::claim_mapper<T>::from_manifest(*this, manifest);
+        auto from_manifest(const json::value& manifest) -> typename spe::memory_mapper<T>::result_type
+        {
+            return spe::memory_mapper<T>::from_manifest(*this, manifest);
         }
 
         template<typename T>
-        auto from_manifest_or_throw(const json::value& manifest) -> typename spe::claim_mapper<T>::result_type::value_type {
+        auto from_manifest_or_throw(const json::value& manifest) -> typename spe::memory_mapper<T>::result_type::value_type {
             // Was using unwrap_ref here, but it does not forward correctly.
             // return unwrap_ref(EMU_UNWRAP_RES_OR_THROW(from_manifest<T>(ctx, manifest)));
 
@@ -180,13 +275,5 @@ namespace spe
         }
 
     };
-
-namespace spe
-{
-
-
-} // namespace spe
-
-
 
 } // namespace sardine::memory

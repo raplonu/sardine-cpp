@@ -55,8 +55,6 @@ class sardineConan(ConanFile):
         cmake.configure()
         cmake.build()
 
-        cmake.test()
-
     def package(self):
         cmake = CMake(self)
         cmake.install()

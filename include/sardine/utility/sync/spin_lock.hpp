@@ -1,7 +1,6 @@
 #pragma once
 
 #include <sardine/type.hpp>
-#include <sardine/manifest.hpp>
 #include <sardine/type/json.hpp>
 #include <sardine/memory.hpp>
 

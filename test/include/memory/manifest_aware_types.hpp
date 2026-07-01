@@ -12,12 +12,13 @@
 //   PlainValues    -> claim_value        (int, std::string, bool; no memory backing)
 //   MultiBranch    -> two request<int> + a plain bool, in one manifest array
 
-#include <sardine/manifest.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/region/managed.hpp>
 
+#include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace sardine_test
 {
@@ -109,6 +110,23 @@ namespace sardine_test
 
         static PlainValues from_manifest(int n, std::string label, bool on) {
             return PlainValues{ n, std::move(label), on };
+        }
+    };
+
+    // claim_request for a view type: request<std::span<float>> ------------
+    // Exercises the manifest-aware claim_request branch with a non-scalar
+    // access_type (the span aliases the package bytes).
+    struct SpanRequestField
+    {
+        std::span<float> values;
+
+        static json::array make_manifest(const memory::issuer& issuer, size_t n) {
+            return json::array{ issuer.make_manifest(
+                make_mapping_descriptor<float>(std::vector<size_t>{n})) };
+        }
+
+        static SpanRequestField from_manifest(memory::request<std::span<float>> req) {
+            return SpanRequestField{ req.value };
         }
     };
 

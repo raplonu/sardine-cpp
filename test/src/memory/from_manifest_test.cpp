@@ -73,7 +73,7 @@ TEST(FromManifestPrimary, ScalarCachedRoundTrip)
     ASSERT_TRUE(r2) << "from_manifest failed: " << fmt::to_string(emu::pretty(r2.error()));
 
     int& v1 = r1.value();
-    int& v2 = r2.value();
+    const int& v2 = r2.value();
     EXPECT_EQ(&v1, &v2);
 
     v1 = 5;
@@ -137,7 +137,7 @@ TEST(FromManifestPrimary, ContextKeepsMemoryAliveAcrossClaims)
     ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
 
     int& v1 = r1.value();
-    int& v2 = r2.value();
+    const int& v2 = r2.value();
     EXPECT_EQ(&v1, &v2);
 
     v1 = 5;
@@ -151,7 +151,7 @@ TEST(FromManifestPrimary, UnknownSchemeIsError)
     auto ctx = memory::context{};
 
     // Scheme lookup fails before the mapping is ever parsed.
-    json::object manifest{
+    const json::object manifest{
         {scheme_key, "no_such_scheme"},
         {data_key,   json::object{}},
     };
@@ -317,8 +317,8 @@ TEST(FromManifestAware, MultipleElementsInOneManifest)
 {
     constexpr auto shm_a = "FromManifestAware.MultipleElementsInOneManifest.a";
     constexpr auto shm_b = "FromManifestAware.MultipleElementsInOneManifest.b";
-    auto _a = sardine_test::shm_remover(shm_a);
-    auto _b = sardine_test::shm_remover(shm_b);
+    auto guard_a = sardine_test::shm_remover(shm_a);
+    auto guard_b = sardine_test::shm_remover(shm_b);
 
     auto manifest = sardine::memory::make_manifest<sardine_test::MultiBranch>(
         host::shm_issuer{shm_a}, host::shm_issuer{shm_b}, /*flag=*/false);
@@ -352,7 +352,7 @@ TEST(FromManifestAware, InnerElementErrorPropagates)
     auto ctx = memory::context{};
 
     // RequestField wants [ <memory object>, <bool> ]; give it a bad first element.
-    json::array manifest{
+    const json::array manifest{
         json::object{ {scheme_key, "no_such_scheme"}, {data_key, json::object{}} },
         true,
     };
@@ -397,7 +397,7 @@ TEST(FromManifestOrThrow, ThrowsOnError)
 {
     auto ctx = memory::context{};
 
-    json::object manifest{
+    const json::object manifest{
         {scheme_key, "no_such_scheme"},
         {data_key,   json::object{}},
     };
@@ -425,7 +425,7 @@ TEST(FromManifestSpan, AliasesBackingMemory)
     auto r   = ctx.from_manifest<std::span<int>>(manifest);
     ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
 
-    std::span<int> sp = r.value();
+    const std::span<int> sp = r.value();
     ASSERT_EQ(sp.size(), 4u);
 
     auto shm = host::open_shm<int>(shm_name);
@@ -450,7 +450,7 @@ TEST(FromManifestSpan, ConstElementReadsMutableBacking)
     auto r   = ctx.from_manifest<std::span<const int>>(manifest);
     ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
 
-    std::span<const int> sp = r.value();
+    const std::span<const int> sp = r.value();
     ASSERT_EQ(sp.size(), 3u);
     EXPECT_EQ(sp.data(), seed.data());
     EXPECT_EQ(sp[1], 8);
@@ -468,7 +468,7 @@ TEST(FromManifestSpan, ClaimSpanDirectly)
     auto c   = memory::claim_from_manifest<std::span<int>>(manifest, ctx);
     ASSERT_TRUE(c) << "claim failed: " << fmt::to_string(emu::pretty(c.error()));
 
-    std::span<int> sp = c->value;
+    const std::span<int> sp = c->value;
     ASSERT_EQ(sp.size(), 2u);
     EXPECT_EQ(sp.data(), host::open_shm<int>(shm_name).data());
 }
@@ -487,7 +487,7 @@ TEST(FromManifestMdspan, ContiguousRowMajorRoundTrip)
     auto r   = ctx.from_manifest<md2_t>(manifest);
     ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
 
-    md2_t md = r.value();
+    const md2_t md = r.value();
     ASSERT_EQ(md.rank(), 2u);
     EXPECT_EQ(md.extent(0), 2u);
     EXPECT_EQ(md.extent(1), 4u);
@@ -516,7 +516,7 @@ TEST(FromManifestMdspan, StridedRoundTripPreservesStrides)
     auto r   = ctx.from_manifest<md1s_t>(manifest);
     ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
 
-    md1s_t md = r.value();
+    const md1s_t md = r.value();
     ASSERT_EQ(md.rank(), 1u);
     EXPECT_EQ(md.extent(0), 3u);
     EXPECT_EQ(md.stride(0), 2u);

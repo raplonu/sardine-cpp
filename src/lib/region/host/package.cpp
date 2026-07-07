@@ -12,9 +12,6 @@ namespace sardine::region::host
 
     struct memory_package : memory::interface::package
     {
-        span_b shm_data;
-        container_b region_;
-
         memory_package(span_b data, container_b region)
             : shm_data(data), region_(std::move(region))
         {}
@@ -27,14 +24,16 @@ namespace sardine::region::host
             return region_;
         }
 
-        dlpack::device_t device() const override {
+        [[nodiscard]] dlpack::device_t device() const override {
             return {dlpack::device_type_t::kDLCPU, 0};
         }
 
-
+    private:
+        span_b shm_data;
+        container_b region_;
     };
 
-    result<memory::s_package> make_package(const json::object& manifest) {
+    static result<memory::s_package> make_package(const json::object& manifest) {
         auto r_kind = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, kind_key, ressource_kind,
             errc::host_manifest_invalid_kind,
             "Host region manifest is missing 'kind' field or it is not a valid value in manifest: {}", manifest);
@@ -48,13 +47,13 @@ namespace sardine::region::host
 
         // first check if the memory is already open.
         if (r_kind == ressource_kind::shm or r_kind == ressource_kind::file) {
-            fs::path path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, string,
+            const fs::path path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, string,
                 errc::host_manifest_invalid_path,
                 "Host region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
 
             switch (r_kind) {
                 case ressource_kind::shm:
-                    region = open_or_create_shm(path.filename(), size, /* read_only = */ false);
+                    region = open_or_create_shm(path.filename().c_str(), size, /* read_only = */ false);
                     break;
                 case ressource_kind::file:
                     region = open_or_create_file(path, size, /* read_only = */ false);
@@ -64,7 +63,7 @@ namespace sardine::region::host
             }
 
         } else if (r_kind == ressource_kind::local) {
-            string tag_str = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, string,
+            const string tag_str = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, string,
                 errc::host_manifest_invalid_path,
                 "Host region manifest is missing 'path' field or it is not a valid uuid in manifest: {}", manifest);
 

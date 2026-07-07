@@ -22,7 +22,7 @@ namespace
     TEST(SpinLock, InitialStateReflectsBacking)
     {
         lock_state state{LockState::Unlocked};
-        SpinLock sl{&state, /*sleep=*/false};
+        const SpinLock sl{&state, /*sleep=*/false};
 
         EXPECT_EQ(sl.value(), LockState::Unlocked);
         EXPECT_FALSE(sl.is_locked());
@@ -189,7 +189,7 @@ namespace
         ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
 
         SpinLock sl1 = r1.value();
-        SpinLock sl2 = r2.value();
+        const SpinLock sl2 = r2.value();
 
         EXPECT_EQ(sl1.state, sl2.state);
 

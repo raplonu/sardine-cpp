@@ -19,46 +19,46 @@ namespace sardine::region::host
 
     inline constexpr auto manifest_scheme = "host";
 
-    container_b open_shm(string name, bool read_only = false);
+    container_b open_shm(cstring_view name, bool read_only = false);
 
-    container_b create_shm(string name, size_t size, bool read_only = false);
+    container_b create_shm(cstring_view name, size_t size, bool read_only = false);
 
-    container_b open_or_create_shm(string name, size_t size, bool read_only = false);
+    container_b open_or_create_shm(cstring_view name, size_t size, bool read_only = false);
 
     template<typename T>
-    container<T> open_shm(string name, bool read_only = false) {
-        return emu::as_t<T>(open_shm(std::move(name), read_only));
+    container<T> open_shm(cstring_view name, bool read_only = false) {
+        return emu::as_t<T>(open_shm(name, read_only));
     }
 
     template<typename T>
-    container<T> create_shm(string name, size_t size, bool read_only = false) {
-        return emu::as_t<T>(create_shm(std::move(name), size * sizeof(T), read_only));
+    container<T> create_shm(cstring_view name, size_t size, bool read_only = false) {
+        return emu::as_t<T>(create_shm(name, size * sizeof(T), read_only));
     }
 
     template<typename T>
-    container<T> open_or_create_shm(string name, size_t size, bool read_only = false) {
-        return emu::as_t<T>(open_or_create_shm(std::move(name), size * sizeof(T), read_only));
+    container<T> open_or_create_shm(cstring_view name, size_t size, bool read_only = false) {
+        return emu::as_t<T>(open_or_create_shm(name, size * sizeof(T), read_only));
     }
 
-    container_b open_file(fs::path path, bool read_only = false);
+    container_b open_file(const fs::path& path, bool read_only = false);
 
-    container_b create_file(fs::path path, size_t size, bool read_only = false);
+    container_b create_file(const fs::path& path, size_t size, bool read_only = false);
 
-    container_b open_or_create_file(fs::path path, size_t size, bool read_only = false);
-
-    template<typename T>
-    container<T> open_file(fs::path path, bool read_only = false) {
-        return emu::as_t<T>(open_file(std::move(path), read_only));
-    }
+    container_b open_or_create_file(const fs::path& path, size_t size, bool read_only = false);
 
     template<typename T>
-    container<T> create_file(fs::path path, size_t size, bool read_only = false) {
-        return emu::as_t<T>(create_file(std::move(path), size * sizeof(T), read_only));
+    container<T> open_file(const fs::path& path, bool read_only = false) {
+        return emu::as_t<T>(open_file(path, read_only));
     }
 
     template<typename T>
-    container<T> open_or_create_file(fs::path path, size_t size, bool read_only = false) {
-        return emu::as_t<T>(open_or_create_file(std::move(path), size * sizeof(T), read_only));
+    container<T> create_file(const fs::path& path, size_t size, bool read_only = false) {
+        return emu::as_t<T>(create_file(path, size * sizeof(T), read_only));
+    }
+
+    template<typename T>
+    container<T> open_or_create_file(const fs::path& path, size_t size, bool read_only = false) {
+        return emu::as_t<T>(open_or_create_file(path, size * sizeof(T), read_only));
     }
 
     container_b open_local(uuid tag);
@@ -82,7 +82,7 @@ namespace sardine::region::host
         return emu::as_t<T>(open_or_create_local(tag, size * sizeof(T)));
     }
 
-    result<container_b> bytes_from_manifest(const json::object& manifest, const claim_info& info);
+    // result<container_b> bytes_from_manifest(const json::object& manifest, const claim_info& info);
 
 namespace manifest
 {
@@ -126,7 +126,7 @@ namespace manifest
         optional<size_t> size;
         size_t offset;
 
-        local_issuer(optional<size_t> size = nullopt, size_t offset = 0);  
+        local_issuer(optional<size_t> size = nullopt, size_t offset = 0);
 
         local_issuer(uuid tag, optional<size_t> size = nullopt, size_t offset = 0);
 

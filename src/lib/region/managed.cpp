@@ -32,26 +32,28 @@ namespace managed
         using base_t::s_value_type;
         friend base_t;
 
+        memory_handle() = default;
+        memory_handle(const memory_handle&) = delete;
+        memory_handle& operator=(const memory_handle&) = delete;
+        memory_handle(memory_handle&&) = delete;
+        memory_handle& operator=(memory_handle&&) = delete;
         ~memory_handle() = default;
 
-        static auto open(std::string name) -> s_value_type {
-            const auto* c_name = name.c_str();
-            return try_emplace_invoke(std::move(name), [c_name] {
-                return new shared_memory(bi::open_only, c_name);
+        static auto open(const std::string& name) -> s_value_type {
+            return try_emplace_invoke(name, [s = name] {
+                return new shared_memory(bi::open_only, s.c_str());
             }).first;
         }
 
-        static auto create(std::string name, size_t size) -> s_value_type {
-            const auto* c_name = name.c_str();
-            return try_emplace_invoke(std::move(name), [c_name, size] {
-                return new shared_memory(bi::create_only, c_name, size);
+        static auto create(const std::string& name, size_t size) -> s_value_type {
+            return try_emplace_invoke(name, [s = name, size] {
+                return new shared_memory(bi::create_only, s.c_str(), size);
             }).first;
         }
 
-        static auto open_or_create(std::string name, size_t size) -> s_value_type {
-            const auto* c_name = name.c_str();
-            return try_emplace_invoke(std::move(name), [c_name, size] {
-                return new shared_memory(bi::open_or_create, c_name, size);
+        static auto open_or_create(const std::string& name, size_t size) -> s_value_type {
+            return try_emplace_invoke(name, [s = name, size] {
+                return new shared_memory(bi::open_or_create, s.c_str(), size);
             }).first;
         }
 
@@ -100,7 +102,7 @@ namespace managed
         const auto shm_size    = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(jv, shm_size_key, size_t);
         const auto entity_name = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(jv, entity_key,   char_ptr_owner);
 
-        return pointer{open_or_create(path, shm_size), std::move(entity_name)};
+        return pointer{.region = open_or_create(path, shm_size), .entity_name = entity_name};
     }
 
 } // namespace managed

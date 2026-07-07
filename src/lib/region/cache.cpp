@@ -15,26 +15,25 @@ namespace sardine::cache
 
     struct memory_package : memory::interface::package
     {
-        span_b shm_data;
-        container_b region_;
-
         memory_package(span_b data, container_b region)
-            : shm_data(data), region_(std::move(region))
+            : shm_data_(data), region_(std::move(region))
         {}
 
         span_b bytes() override {
-            return shm_data;
+            return shm_data_;
         }
 
         span_b region() override {
             return region_;
         }
 
-        dlpack::device_t device() const override {
+        [[nodiscard]] dlpack::device_t device() const override {
             return {dlpack::device_type_t::kDLCPU, 0};
         }
 
-
+    private:
+        span_b shm_data_;
+        container_b region_;
     };
 
 namespace detail
@@ -85,7 +84,7 @@ namespace detail
     void clear()
     {
         // removes all files in /dev/shm that start with "sardine_cache_"
-        std::string prefix = "sardine_cache_";
+        constexpr std::string_view prefix = "sardine_cache_";
         // std::filesystem::path shm_dir = "/dev/shm";
 
         for (const auto& entry : std::filesystem::directory_iterator(shm_path_prefix))
@@ -150,13 +149,13 @@ namespace manifest
             "Managed region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
 
         const auto tag = boost::lexical_cast<uuid>( path );
-        
+
         const auto entity_size = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG(manifest, region::managed::entity_size_key, size_t,
             errc::managed_manifest_invalid_size,
             "Managed region manifest is missing 'entity_size' field or it is not a number in manifest: {}", manifest);
 
         auto [data, managed] = cache::request<span_b>(tag, entity_size);
-        
+
         container_b region = managed.region();
 
         EMU_TRUE_OR_RETURN_UN_EC(entity_size <= region.size(), errc::host_manifest_size_overflow  );

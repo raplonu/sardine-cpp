@@ -88,7 +88,7 @@ namespace
 
     TEST(HostIssuer, ShmDataManifestUsesMaxSize)
     {
-        auto size_of = [](host::shm_issuer issuer, size_t byte_size) {
+        auto size_of = [](const host::shm_issuer& issuer, size_t byte_size) {
             return issuer.make_data_manifest(byte_size).at(host::size_key).to_number<size_t>();
         };
 

@@ -42,9 +42,10 @@ namespace detail
      * operator() dispatches on RequestedType to one of the claim_* helpers below;
      * each helper handles a single strategy so the branches stay readable and testable.
      */
+    template<cpts::context Ctx>
     struct claim_converter
     {
-        context_base& ctx;
+        Ctx& ctx;
 
         // request<T> does not own its memory: claim the owning package, hand the package
         // to the context to keep it alive, and return a non-owning view into it.
@@ -118,6 +119,9 @@ namespace detail
         }
     };
 
+    template<cpts::context Ctx>
+    claim_converter(Ctx&) -> claim_converter<Ctx>;
+
 } // namespace detail
 
 namespace spe
@@ -131,7 +135,8 @@ namespace spe
     {
         using result_type = result< access_type_of<T> >;
 
-        static auto from_manifest(context_base& ctx, const json::value& manifest) -> result_type
+        template<cpts::context Ctx>
+        static auto from_manifest(Ctx& ctx, const json::value& manifest) -> result_type
         {
             // detail::claim_converter converter{ctx};
             // const auto& arr = SARDINE_JSON_UNWRAP(manifest.try_as_array());

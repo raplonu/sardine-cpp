@@ -57,7 +57,7 @@ TEST(TryValueTo, WrongTypeReturnsError)
 
 TEST(TryAccessValueTo, ObjectKeyFound)
 {
-    json::object obj{{"x", 7}, {"flag", true}};
+    const json::object obj{{"x", 7}, {"flag", true}};
 
     auto ri = json::try_access_value_to<int>(obj, "x");
     ASSERT_TRUE(ri);
@@ -70,13 +70,13 @@ TEST(TryAccessValueTo, ObjectKeyFound)
 
 TEST(TryAccessValueTo, ObjectKeyMissing)
 {
-    json::object obj{{"x", 1}};
+    const json::object obj{{"x", 1}};
     EXPECT_FALSE(json::try_access_value_to<int>(obj, "missing"));
 }
 
 TEST(TryAccessValueTo, ObjectKeyWrongType)
 {
-    json::object obj{{"x", "not_a_number"}};
+    const json::object obj{{"x", "not_a_number"}};
     EXPECT_FALSE(json::try_access_value_to<int>(obj, "x"));
 }
 
@@ -86,7 +86,7 @@ TEST(TryAccessValueTo, ObjectKeyWrongType)
 
 TEST(TryAccessValueTo, ArrayIndexFound)
 {
-    json::array arr{10, 20, 30};
+    const json::array arr{10, 20, 30};
     auto r = json::try_access_value_to<int>(arr, 1);
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), 20);
@@ -94,13 +94,13 @@ TEST(TryAccessValueTo, ArrayIndexFound)
 
 TEST(TryAccessValueTo, ArrayIndexOutOfRange)
 {
-    json::array arr{1, 2};
+    const json::array arr{1, 2};
     EXPECT_FALSE(json::try_access_value_to<int>(arr, 5));
 }
 
 TEST(TryAccessValueTo, ArrayIndexWrongType)
 {
-    json::array arr{"oops", 2};
+    const json::array arr{"oops", 2};
     EXPECT_FALSE(json::try_access_value_to<int>(arr, 0));
 }
 
@@ -110,7 +110,7 @@ TEST(TryAccessValueTo, ArrayIndexWrongType)
 
 TEST(TryAccessValueTo, ValueKeyFound)
 {
-    json::value jv = json::object{{"n", 99}};
+    const json::value jv = json::object{{"n", 99}};
     auto r = json::try_access_value_to<int>(jv, "n");
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), 99);
@@ -118,7 +118,7 @@ TEST(TryAccessValueTo, ValueKeyFound)
 
 TEST(TryAccessValueTo, ValueKeyNotObject)
 {
-    json::value jv = json::array{1, 2};
+    const json::value jv = json::array{1, 2};
     EXPECT_FALSE(json::try_access_value_to<int>(jv, "x"));
 }
 
@@ -128,7 +128,7 @@ TEST(TryAccessValueTo, ValueKeyNotObject)
 
 TEST(TryAccessValueTo, ValueIndexFound)
 {
-    json::value jv = json::array{5, 6, 7};
+    const json::value jv = json::array{5, 6, 7};
     auto r = json::try_access_value_to<int>(jv, size_t{2});
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), 7);
@@ -136,7 +136,7 @@ TEST(TryAccessValueTo, ValueIndexFound)
 
 TEST(TryAccessValueTo, ValueIndexNotArray)
 {
-    json::value jv = json::object{{"a", 1}};
+    const json::value jv = json::object{{"a", 1}};
     EXPECT_FALSE(json::try_access_value_to<int>(jv, size_t{0}));
 }
 
@@ -146,7 +146,7 @@ TEST(TryAccessValueTo, ValueIndexNotArray)
 
 TEST(ValueOr, ObjectKeyHit)
 {
-    json::object obj{{"x", 42}};
+    const json::object obj{{"x", 42}};
     EXPECT_EQ(json::value_or<int>(obj, "x", -1), 42);
 }
 
@@ -157,7 +157,7 @@ TEST(ValueOr, ObjectKeyMiss)
 
 TEST(ValueOr, ArrayIndexHit)
 {
-    json::array arr{10, 20};
+    const json::array arr{10, 20};
     EXPECT_EQ(json::value_or<int>(arr, size_t{1}, -1), 20);
 }
 
@@ -168,7 +168,7 @@ TEST(ValueOr, ArrayIndexMiss)
 
 TEST(ValueOr, ValueKeyHit)
 {
-    json::value jv = json::object{{"y", 7}};
+    const json::value jv = json::object{{"y", 7}};
     EXPECT_EQ(json::value_or<int>(jv, "y", -1), 7);
 }
 
@@ -179,7 +179,7 @@ TEST(ValueOr, ValueKeyMiss)
 
 TEST(ValueOr, ValueIndexHit)
 {
-    json::value jv = json::array{1, 2, 3};
+    const json::value jv = json::array{1, 2, 3};
     EXPECT_EQ(json::value_or<int>(jv, size_t{0}, -1), 1);
 }
 
@@ -204,8 +204,8 @@ TEST(ValueOr, DirectValueMiss)
 
 TEST(ResultConversion, AsSardineResultSuccess)
 {
-    json::result<int> jr = 42;
-    auto sr = json::as_sardine_result(std::move(jr));
+    const json::result<int> jr = 42;
+    auto sr = json::as_sardine_result(jr);
     ASSERT_TRUE(sr);
     EXPECT_EQ(sr.value(), 42);
 }
@@ -213,9 +213,9 @@ TEST(ResultConversion, AsSardineResultSuccess)
 TEST(ResultConversion, AsSardineResultError)
 {
     // Produce a json::result<int> error via a type mismatch.
-    json::result<int> jr = json::bj::try_value_to<int>(json::value{"oops"});
+    const json::result<int> jr = json::bj::try_value_to<int>(json::value{"oops"});
     ASSERT_FALSE(jr);
-    auto sr = json::as_sardine_result(std::move(jr));
+    auto sr = json::as_sardine_result(jr);
     EXPECT_FALSE(sr);
 }
 
@@ -228,7 +228,7 @@ TEST(ResultConversion, AsSardineResultError)
 TEST(ConvertAndCall, AllArgsFromArray)
 {
     auto fn = [](int a, int b) { return a + b; };
-    json::array arr{3, 4};
+    const json::array arr{3, 4};
     auto r = json::convert_and_call(fn, arr);
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), 7);
@@ -238,7 +238,7 @@ TEST(ConvertAndCall, AllArgsFromArray)
 TEST(ConvertAndCall, FunctionReturningResult)
 {
     auto fn = [](int a, int b) -> sardine::result<int> { return a * b; };
-    json::array arr{3, 4};
+    const json::array arr{3, 4};
     auto r = json::convert_and_call(fn, arr);
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), 12);
@@ -247,10 +247,10 @@ TEST(ConvertAndCall, FunctionReturningResult)
 // A leading "context" arg is pre-supplied; the rest come from the array.
 TEST(ConvertAndCall, WithLeadingArgs)
 {
-    auto fn = [](std::string prefix, int a, int b) {
+    auto fn = [](const std::string& prefix, int a, int b) {
         return prefix + std::to_string(a + b);
     };
-    json::array arr{10, 20};
+    const json::array arr{10, 20};
     auto r = json::convert_and_call(fn, arr, std::string("sum="));
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), "sum=30");
@@ -297,7 +297,7 @@ TEST(ConvertAndCall, CustomConverter)
     };
 
     auto fn = [](int a, int b) { return a + b; };
-    json::array arr{3, 4};
+    const json::array arr{3, 4};
     auto r = json::convert_and_call(fn, doubling, arr);
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), 14);  // (3*2) + (4*2)
@@ -310,10 +310,10 @@ TEST(ConvertAndCall, CustomConverterWithLeadingArgs)
         return json::try_value_to<T>(jv);
     };
 
-    auto fn = [](std::string prefix, int a, int b) {
+    auto fn = [](const std::string& prefix, int a, int b) {
         return prefix + std::to_string(a + b);
     };
-    json::array arr{1, 2};
+    const json::array arr{1, 2};
     auto r = json::convert_and_call(fn, identity, arr, std::string("result="));
     ASSERT_TRUE(r);
     EXPECT_EQ(r.value(), "result=3");

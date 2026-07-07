@@ -22,7 +22,7 @@ namespace sardine::sync
         
         auto offset = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, "offset", std::ptrdiff_t);
 
-        return WaiterConfig{sleep, offset};
+        return WaiterConfig{.sleep = sleep, .offset = offset};
     }
 
     void tag_invoke( const json::value_from_tag&, json::value& jv, const NotifierConfig& nc) {

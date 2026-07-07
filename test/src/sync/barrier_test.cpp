@@ -10,13 +10,13 @@ namespace
 
     TEST(Barrier, ReleaseAcquire)
     {
-        cache::cache_issuer issuer;
+        const cache::cache_issuer issuer;
 
-        sync::WaiterConfig waiter_conf[] = {
+        const sync::WaiterConfig waiter_conf[] = {
             {.sleep = true}
         };
 
-        sync::NotifierConfig notifier_conf[] = {
+        const sync::NotifierConfig notifier_conf[] = {
             {{.sleep = true}, /* .and_wait = */ false}
         };
 
@@ -43,13 +43,13 @@ namespace
 
     TEST(Barrier, TwoReleaseOneAcquire)
     {
-        cache::cache_issuer issuer;
+        const cache::cache_issuer issuer;
 
-        sync::WaiterConfig waiter_conf[] = {
+        const sync::WaiterConfig waiter_conf[] = {
             {.sleep = true}
         };
 
-        sync::NotifierConfig notifier_conf[] = {
+        const sync::NotifierConfig notifier_conf[] = {
             {{.sleep = true}, /* .and_wait = */ false},
             {{.sleep = true}, /* .and_wait = */ false}
         };

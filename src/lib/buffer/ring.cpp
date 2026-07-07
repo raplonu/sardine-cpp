@@ -33,7 +33,7 @@ namespace sardine::ring
         idx = (idx == 0 ? buffer_nb : idx) - 1;
     }
 
-    bool index::has_next() {
+    bool index::has_next() const {
         return *global_index != idx;
     }
 
@@ -141,7 +141,7 @@ namespace sardine::ring
 
         auto bytes = s_pkg->bytes();
 
-        return std::make_shared<sequenced_package>(bytes, std::move(mapping), std::move(idx), size, offset, stride, emu::capsule(std::move(s_pkg)));
+        return std::make_shared<sequenced_package>(bytes, std::move(mapping), idx, size, offset, stride, emu::capsule(std::move(s_pkg)));
     }
 
 } // namespace sardine::ring

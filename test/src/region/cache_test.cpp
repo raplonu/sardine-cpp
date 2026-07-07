@@ -86,7 +86,7 @@ TEST(CacheIssuer, SchemeIsCache)
 
 TEST(CacheIssuer, ManifestHasSchemeAndData)
 {
-    cache::cache_issuer iss;
+    const cache::cache_issuer iss;
     auto manifest = iss.make_manifest(make_mapping_descriptor<int>());
 
     EXPECT_TRUE(manifest.contains(scheme_key));
@@ -97,7 +97,7 @@ TEST(CacheIssuer, ManifestHasSchemeAndData)
 TEST(CacheIssuer, ScalarClaimRoundTrip)
 {
     auto tag = generate_uuid();
-    cache::cache_issuer iss{tag};
+    const cache::cache_issuer iss{tag};
     auto manifest = iss.make_manifest(make_mapping_descriptor<int>());
 
     auto ctx   = sardine::memory::context{};

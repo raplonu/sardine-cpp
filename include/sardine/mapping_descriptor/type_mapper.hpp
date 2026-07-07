@@ -96,9 +96,9 @@ namespace detail
             return type_mapper{md.offset()};
         }
 
-        static type_mapper from(const type&) {
-            return type_mapper{0};
-        }
+        // static type_mapper from(const type&) {
+        //     return type_mapper{0};
+        // }
 
         auto convert(span_b buffer) const -> access_type {
             //Note: We do nothing with the capsule here, since we don't have "scalar" types that takes it.
@@ -125,10 +125,10 @@ namespace detail
             );
         }
 
-        static json::array make_manifest(const buffer::issuer& issuer, size_t offset = 0) {
-            auto t_mapper = type_mapper(offset);
-            return {issuer.make_manifest(t_mapper.mapping())};
-        };
+        // static json::array make_manifest(const buffer::issuer& issuer, size_t offset = 0) {
+        //     auto t_mapper = type_mapper(offset);
+        //     return {issuer.make_manifest(t_mapper.mapping())};
+        // };
 
     };
 
@@ -178,9 +178,9 @@ namespace detail
             return type_mapper{md.required_span_size(), md.offset()};
         }
 
-        static type_mapper from(const Range& value) {
-            return type_mapper{0, std::ranges::size(value)};
-        }
+        // static type_mapper from(const Range& value) {
+        //     return type_mapper{0, std::ranges::size(value)};
+        // }
 
         type_mapper() = default;
         type_mapper(type_mapper&&) = default;
@@ -216,10 +216,10 @@ namespace detail
             );
         }
 
-        static json::array make_manifest(const buffer::issuer& issuer, size_t size, size_t offset = 0) {
-            auto t_mapper = type_mapper(size, offset);
-            return {issuer.make_manifest(t_mapper.mapping())};
-        };
+        // static json::array make_manifest(const buffer::issuer& issuer, size_t size, size_t offset = 0) {
+        //     auto t_mapper = type_mapper(size, offset);
+        //     return {issuer.make_manifest(t_mapper.mapping())};
+        // };
 
     };
 
@@ -278,9 +278,9 @@ namespace detail
             return type_mapper{mapping, md.offset()};
         }
 
-        static type_mapper from(const T& mdspan) {
-            return type_mapper{mdspan.mapping(), 0};
-        }
+        // static type_mapper from(const T& mdspan) {
+        //     return type_mapper{mdspan.mapping(), 0};
+        // }
 
         type_mapper() = default;
         type_mapper(type_mapper&&) = default;
@@ -314,10 +314,10 @@ namespace detail
             return sardine::from_mapping<type>(mapping_, offset_);
         }
 
-        static json::array make_manifest(const buffer::issuer& issuer, const mapping_type& mapping, size_t offset = 0) {
-            auto t_mapper = type_mapper(mapping, offset);
-            return json::array{issuer.make_manifest(t_mapper.mapping())};
-        };
+        // static json::array make_manifest(const buffer::issuer& issuer, const mapping_type& mapping, size_t offset = 0) {
+        //     auto t_mapper = type_mapper(mapping, offset);
+        //     return json::array{issuer.make_manifest(t_mapper.mapping())};
+        // };
     };
 
     template<typename T>

@@ -84,7 +84,7 @@ namespace sardine::ring
         void decr_local();
 
         // check if the next index is available
-        bool has_next();
+        bool has_next() const;
 
         void send();
         void recv();

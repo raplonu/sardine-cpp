@@ -12,9 +12,6 @@ namespace sardine::region::managed
 
     struct memory_package : memory::interface::package
     {
-        span_b shm_data;
-        container_b region_;
-
         memory_package(span_b data, container_b region)
             : shm_data(data), region_(std::move(region))
         {}
@@ -27,14 +24,16 @@ namespace sardine::region::managed
             return region_;
         }
 
-        dlpack::device_t device() const override {
+        [[nodiscard]] dlpack::device_t device() const override {
             return {dlpack::device_type_t::kDLCPU, 0};
         }
 
-
+    private:
+        span_b shm_data;
+        container_b region_;
     };
 
-    result<memory::s_package> make_package(const json::object& manifest) {
+    static result<memory::s_package> make_package(const json::object& manifest) {
         
         const auto offset = json::value_or<size_t>(manifest, offset_key, 0);
 
@@ -49,7 +48,7 @@ namespace sardine::region::managed
 
         const auto shm_final_size = std::max(shm_size, offset + entity_size + segment_manager::get_min_size());
         
-        auto path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, std::string,
+        const auto path = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_LOG( manifest, path_key, std::string,
             errc::managed_manifest_invalid_path,
             "Managed region manifest is missing 'path' field or it is not a string in manifest: {}", manifest);
 
@@ -61,7 +60,12 @@ namespace sardine::region::managed
         
         container_b region = managed.region();
 
-        auto data = managed.open_or_create<span_b>(entity_name, offset + entity_size).subspan(offset, entity_size);
+        char_ptr_holder_t holder{entity_name.get()};
+        if (entity_name.is_unique())
+            holder = char_ptr_holder_t{unique_instance};
+        else if (entity_name.is_anonymous())
+            holder = char_ptr_holder_t{anonymous_instance};
+        auto data = managed.open_or_create<span_b>(holder, offset + entity_size).subspan(offset, entity_size);
 
         EMU_TRUE_OR_RETURN_UN_EC(offset        <= region.size(), errc::host_manifest_offset_overflow);
         EMU_TRUE_OR_RETURN_UN_EC(offset + entity_size <= region.size(), errc::host_manifest_size_overflow  );

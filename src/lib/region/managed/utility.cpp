@@ -17,16 +17,15 @@ namespace sardine::region::managed
 
     json::result< char_ptr_owner > tag_invoke( const json::try_value_to_tag< char_ptr_owner >&, const json::value& jv )
     {
-        if (auto* str = jv.if_string())
+        if (const auto* str = jv.if_string())
             return char_ptr_owner(std::string(str->c_str(), str->size()));
-        else if (auto* num = jv.if_int64())
+        if (const auto* num = jv.if_int64())
         {
             if (*num == -1)
                 return char_ptr_owner{unique_instance};
-            else if (*num == 0)
+            if (*num == 0)
                 return char_ptr_owner{anonymous_instance};
         }
-        
         return make_error_code(sardine::errc::managed_char_ptr_invalid);
     }
 

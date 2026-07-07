@@ -30,17 +30,22 @@ namespace sardine::region::host
         using base_t::s_value_type;
         friend base_t;
 
+        memory_handle_base() = default;
+        memory_handle_base(const memory_handle_base&) = delete;
+        memory_handle_base& operator=(const memory_handle_base&) = delete;
+        memory_handle_base(memory_handle_base&&) = delete;
+        memory_handle_base& operator=(memory_handle_base&&) = delete;
         virtual ~memory_handle_base() = default;
 
         virtual span_b bytes() = 0;
 
-        static auto open_shm(string name, bool /* read_only */) -> s_value_type;
-        static auto create_shm(string name, size_t size, bool /* read_only */) -> s_value_type;
-        static auto open_or_create_shm(string name, size_t size, bool /* read_only */) -> s_value_type;
+        static auto open_shm(cstring_view name, bool /* read_only */) -> s_value_type;
+        static auto create_shm(cstring_view name, size_t size, bool /* read_only */) -> s_value_type;
+        static auto open_or_create_shm(cstring_view name, size_t size, bool /* read_only */) -> s_value_type;
 
-        static auto open_file(fs::path path, bool /* read_only */) -> s_value_type;
-        static auto create_file(fs::path path, size_t size, bool /* read_only */) -> s_value_type;
-        static auto open_or_create_file(fs::path path, size_t size, bool /* read_only */) -> s_value_type;
+        static auto open_file(const fs::path& path, bool /* read_only */) -> s_value_type;
+        static auto create_file(const fs::path& path, size_t size, bool /* read_only */) -> s_value_type;
+        static auto open_or_create_file(const fs::path& path, size_t size, bool /* read_only */) -> s_value_type;
 
         static auto open_local(uuid tag) -> s_value_type;
         static auto create_local(uuid tag, size_t size) -> s_value_type;
@@ -53,11 +58,12 @@ namespace sardine::region::host
             : region_(std::move(region))
         {}
 
-        m_region region_;
-
-         span_b bytes() override {
+        span_b bytes() override {
             return {static_cast<byte*>(region_.get_address()), region_.get_size()};
         }
+
+    private:
+        m_region region_;
     };
 
     struct local_memory_handle : memory_handle_base
@@ -74,84 +80,79 @@ namespace sardine::region::host
         }
     };
 
-    auto memory_handle_base::open_shm(string name, bool /* read_only */) -> s_value_type {
-        return try_emplace_invoke(ressource_identifier{name, ressource_kind::shm} , [s = name.c_str()] {
+    auto memory_handle_base::open_shm(cstring_view name, bool /* read_only */) -> s_value_type {
+        return try_emplace_invoke(ressource_identifier{.name = std::string(name), .r_kind = ressource_kind::shm} , [s = name.c_str()] {
             auto res = boost::interprocess::shared_memory_object(boost::interprocess::open_only, s, boost::interprocess::read_write);
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
         }).first;
     }
 
-    auto memory_handle_base::create_shm(string name, size_t size, bool /* read_only */) -> s_value_type {
-        return try_emplace_invoke(ressource_identifier{name, ressource_kind::shm} , [s = name.c_str(), size] {
+    auto memory_handle_base::create_shm(cstring_view name, size_t size, bool /* read_only */) -> s_value_type {
+        return try_emplace_invoke(ressource_identifier{.name = std::string(name), .r_kind = ressource_kind::shm} , [s = name.c_str(), size] {
             auto res = boost::interprocess::shared_memory_object(boost::interprocess::create_only, s, boost::interprocess::read_write);
-            res.truncate(size);
+            res.truncate(static_cast<boost::interprocess::offset_t>(size));
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
         }).first;
     }
 
-    auto memory_handle_base::open_or_create_shm(string name, size_t size, bool /* read_only */) -> s_value_type {
-        return try_emplace_invoke(ressource_identifier{name, ressource_kind::shm} , [s = name.c_str(), size] {
+    auto memory_handle_base::open_or_create_shm(cstring_view name, size_t size, bool /* read_only */) -> s_value_type {
+        return try_emplace_invoke(ressource_identifier{.name = std::string(name), .r_kind = ressource_kind::shm} , [s = name.c_str(), size] {
             auto res = boost::interprocess::shared_memory_object(boost::interprocess::open_or_create, s, boost::interprocess::read_write);
-            res.truncate(size);
+            res.truncate(static_cast<boost::interprocess::offset_t>(size));
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
         }).first;
     }
 
-    auto memory_handle_base::open_file(fs::path path, bool /* read_only */) -> s_value_type {
-        auto str = fs::absolute(path).string();
-        auto c_str = str.c_str();
-        return try_emplace_invoke(ressource_identifier{std::move(str), ressource_kind::file} , [c_str] {
-            auto res = boost::interprocess::file_mapping(c_str, boost::interprocess::read_write);
+    auto memory_handle_base::open_file(const fs::path& path, bool /* read_only */) -> s_value_type {
+        auto abs_str = fs::absolute(path).string();
+        return try_emplace_invoke(ressource_identifier{.name = abs_str, .r_kind = ressource_kind::file} , [s = abs_str] {
+            auto res = boost::interprocess::file_mapping(s.c_str(), boost::interprocess::read_write);
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
         }).first;
     }
 
-    auto memory_handle_base::create_file(fs::path path, size_t size, bool /* read_only */) -> s_value_type {
-        auto str = fs::absolute(path).string();
-        auto c_str = str.c_str();
-        return try_emplace_invoke(ressource_identifier{std::move(str), ressource_kind::file} , [c_str, size] {
-            {  //Create a file
+    auto memory_handle_base::create_file(const fs::path& path, size_t size, bool /* read_only */) -> s_value_type {
+        auto abs_str = fs::absolute(path).string();
+        return try_emplace_invoke(ressource_identifier{.name = abs_str, .r_kind = ressource_kind::file} , [s = abs_str, size] {
+            {
                 std::filebuf fbuf;
-                fbuf.open(c_str, std::ios_base::in | std::ios_base::out
+                fbuf.open(s.c_str(), std::ios_base::in | std::ios_base::out
                                     | std::ios_base::trunc | std::ios_base::binary);
-                //Set the size
-                fbuf.pubseekoff(size - 1, std::ios_base::beg);
+                fbuf.pubseekoff(static_cast<std::streamoff>(size) - 1, std::ios_base::beg);
             }
-            auto res = boost::interprocess::file_mapping(c_str, boost::interprocess::read_write);
+            auto res = boost::interprocess::file_mapping(s.c_str(), boost::interprocess::read_write);
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
         }).first;
     }
 
-    auto memory_handle_base::open_or_create_file(fs::path path, size_t size, bool /* read_only */) -> s_value_type {
-        auto str = fs::absolute(path).string();
-        auto c_str = str.c_str();
-        return try_emplace_invoke(ressource_identifier{std::move(str), ressource_kind::file} , [c_str, size] {
-            {  //Create a file
+    auto memory_handle_base::open_or_create_file(const fs::path& path, size_t size, bool /* read_only */) -> s_value_type {
+        auto abs_str = fs::absolute(path).string();
+        return try_emplace_invoke(ressource_identifier{.name = abs_str, .r_kind = ressource_kind::file} , [s = abs_str, size] {
+            {
                 std::filebuf fbuf;
-                fbuf.open(c_str, std::ios_base::in | std::ios_base::out
+                fbuf.open(s.c_str(), std::ios_base::in | std::ios_base::out
                                     | std::ios_base::trunc | std::ios_base::binary);
-                //Set the size
-                fbuf.pubseekoff(size - 1, std::ios_base::beg);
+                fbuf.pubseekoff(static_cast<std::streamoff>(size) - 1, std::ios_base::beg);
                 fbuf.sputc(0);
             }
-            auto res = boost::interprocess::file_mapping(c_str, boost::interprocess::read_write);
+            auto res = boost::interprocess::file_mapping(s.c_str(), boost::interprocess::read_write);
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
         }).first;
     }
 
     auto memory_handle_base::open_local(uuid tag) -> s_value_type {
         auto str = to_string(tag);
-        return get(ressource_identifier{std::move(str), ressource_kind::local});
+        return get(ressource_identifier{.name = std::move(str), .r_kind = ressource_kind::local});
     }
     auto memory_handle_base::create_local(uuid tag, size_t size) -> s_value_type {
         auto str = to_string(tag);
-        return EMU_UNWRAP_RES_OR_THROW(emplace_or_error_invoke(ressource_identifier{std::move(str), ressource_kind::local} , [size] {
+        return EMU_UNWRAP_RES_OR_THROW(emplace_or_error_invoke(ressource_identifier{.name = std::move(str), .r_kind = ressource_kind::local} , [size] {
             return new local_memory_handle(size);
         }));
     }
     auto memory_handle_base::open_or_create_local(uuid tag, size_t size) -> s_value_type {
         auto str = to_string(tag);
-        auto res = try_emplace_invoke(ressource_identifier{std::move(str), ressource_kind::local} , [size] {
+        auto res = try_emplace_invoke(ressource_identifier{.name = std::move(str), .r_kind = ressource_kind::local} , [size] {
             return new local_memory_handle(size);
         });
 
@@ -176,27 +177,27 @@ namespace
 
 } // namespace
 
-    container_b open_shm(string name, bool /* read_only */) {
-        return as_container(memory_handle_base::open_shm(std::move(name), false));
+    container_b open_shm(cstring_view name, bool /* read_only */) {
+        return as_container(memory_handle_base::open_shm(name, false));
     }
 
-    container_b create_shm(string name, size_t file_size, bool /* read_only */) {
-        return as_container(memory_handle_base::create_shm(std::move(name), file_size, false));
+    container_b create_shm(cstring_view name, size_t file_size, bool /* read_only */) {
+        return as_container(memory_handle_base::create_shm(name, file_size, false));
     }
 
-    container_b open_or_create_shm(string name, size_t file_size, bool /* read_only */) {
-        return as_container(memory_handle_base::open_or_create_shm(std::move(name), file_size, false));
+    container_b open_or_create_shm(cstring_view name, size_t file_size, bool /* read_only */) {
+        return as_container(memory_handle_base::open_or_create_shm(name, file_size, false));
     }
 
-    container_b open_file(fs::path path, bool /* read_only */) {
+    container_b open_file(const fs::path& path, bool /* read_only */) {
         return as_container(memory_handle_base::open_file(path, false));
     }
 
-    container_b create_file(fs::path path, size_t file_size, bool /* read_only */) {
+    container_b create_file(const fs::path& path, size_t file_size, bool /* read_only */) {
         return as_container(memory_handle_base::create_file(path, file_size, false));
     }
 
-    container_b open_or_create_file(fs::path path, size_t file_size, bool /* read_only */) {
+    container_b open_or_create_file(const fs::path& path, size_t file_size, bool /* read_only */) {
         return as_container(memory_handle_base::open_or_create_file(path, file_size, false));
     }
 
@@ -319,4 +320,4 @@ namespace std
             return std::hash<string>{}(id.name) ^ std::hash<int>{}(static_cast<int>(id.r_kind));
         }
     };
-}
+} // namespace std

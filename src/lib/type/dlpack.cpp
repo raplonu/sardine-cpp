@@ -73,7 +73,7 @@ namespace boost::json
         auto bits  = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_bits_id , uint8_t );
         auto lanes = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO_INTERNAL(obj, sardine::dlpack::data_type_lanes_id, uint16_t);
 
-        return sardine::dlpack::data_type_ext_t{code, bits, lanes};
+        return sardine::dlpack::data_type_ext_t{.code = code, .bits = bits, .lanes = lanes};
     }
 
 } // namespace boost::json

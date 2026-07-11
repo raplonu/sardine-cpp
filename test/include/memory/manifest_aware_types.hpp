@@ -38,8 +38,8 @@ namespace sardine_test
             return json::array{ issuer.make_manifest(make_mapping_descriptor<int>()), flag };
         }
 
-        static RequestField from_manifest(int& req, bool flag) {
-            return RequestField{ req, flag };
+        static RequestField from_manifest(memory::request<int&> req, bool flag) {
+            return RequestField{ req.value, flag };
         }
     };
 
@@ -127,8 +127,8 @@ namespace sardine_test
                 make_mapping_descriptor<float>(std::vector<size_t>{n})) };
         }
 
-        static SpanRequestField from_manifest(std::span<float> req) {
-            return SpanRequestField{ req };
+        static SpanRequestField from_manifest(memory::request<std::span<float>> req) {
+            return SpanRequestField{ req.value };
         }
     };
 
@@ -148,8 +148,8 @@ namespace sardine_test
             };
         }
 
-        static MultiBranch from_manifest(int& ra, int& rb, bool flag) {
-            return MultiBranch{ ra, rb, flag };
+        static MultiBranch from_manifest(memory::request<int&> ra, memory::request<int&> rb, bool flag) {
+            return MultiBranch{ ra.value, rb.value, flag };
         }
     };
 

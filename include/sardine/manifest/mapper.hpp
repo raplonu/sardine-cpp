@@ -39,7 +39,7 @@ namespace spe
      * @tparam T
      */
     template<typename T>
-        requires cpts::has_json_from<T> && cpts::has_json_to<T> and (not cpts::tensor_based<T>)
+        requires cpts::has_json_from<T> && cpts::has_json_to<T>
     struct default_manifest_mapper<T>
     {
         // using value_type = T;

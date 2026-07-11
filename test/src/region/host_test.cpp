@@ -125,10 +125,10 @@ namespace
 
         auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
 
-        auto claim = ctx.from_manifest<int&>(manifest);
+        auto claim = ctx.from_manifest<memory::request<int&>>(manifest);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-        int& value = claim.value();
+        int& value = claim.value().value;
 
         // The claimed reference must point at the underlying shm.
         auto shm = host::open_shm<int>(shm_name);
@@ -145,12 +145,12 @@ namespace
         auto path = temp_file("HostIssuer.FileScalarClaimRoundTrip");
         auto _ = sardine_test::file_remover(path.c_str());
 
-        auto manifest = sardine::make_manifest<int&>(host::file_issuer{path});
+        auto manifest = sardine::make_manifest<memory::request<int&>>(host::file_issuer{path});
 
-        auto claim = ctx.from_manifest<int&>(manifest);
+        auto claim = ctx.from_manifest<memory::request<int&>>(manifest);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-        int& value = claim.value();
+        int& value = claim.value().value;
 
         value = 88;
 
@@ -165,12 +165,12 @@ namespace
 
         auto tag = generate_uuid();
 
-        auto manifest = sardine::make_manifest<int&>(host::local_issuer{tag});
+        auto manifest = sardine::make_manifest<memory::request<int&>>(host::local_issuer{tag});
 
-        auto claim = ctx.from_manifest<int&>(manifest);
+        auto claim = ctx.from_manifest<memory::request<int&>>(manifest);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-        int& value = claim.value();
+        int& value = claim.value().value;
         value = 64;
 
         // Resolving the manifest must reuse the singleton keyed by the tag.

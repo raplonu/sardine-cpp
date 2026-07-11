@@ -9,22 +9,40 @@
 #include <emu/concepts.hpp>
 #include <emu/dlpack.hpp>
 
+#include <functional>
+#include <type_traits>
+
 namespace sardine
 {
 
+namespace memory
+{
+
+    // Explicit opt-in for memory-backed manifest resolution. Plain T falls into
+    // the JSON mapper; memory::request<T> selects the memory specialization.
+    // Lvalue-reference T is stored as std::reference_wrapper so the wrapper
+    // stays a value type — required for result<request<T&>> to be storable.
     template<typename T>
     struct request
     {
         using value_type = T;
 
-        value_type value;
+        using storage_type = std::conditional_t<
+            std::is_lvalue_reference_v<T>,
+            std::reference_wrapper<std::remove_reference_t<T>>,
+            T
+        >;
+
+        storage_type value;
     };
+
+} // namespace memory
 
 namespace spe
 {
 
-    template<cpts::tensor_based T>
-    struct default_manifest_mapper<T>
+    template<typename T>
+    struct default_manifest_mapper<memory::request<T>>
     {
         template<cpts::pointer_or_reference TT = T, typename ValueType = emu::rm_ptr<emu::rm_ref<TT>>>
         static auto make_manifest(const memory::issuer& issuer, size_t offset = 0, bool is_const = emu::is_const<ValueType>)
@@ -46,7 +64,7 @@ namespace spe
         }
 
         template<cpts::context Ctx>
-        static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<T> {
+        static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<memory::request<T>> {
             const auto manifest = SARDINE_JSON_UNWRAP(jv.try_as_object());
 
             using type = T;
@@ -58,11 +76,11 @@ namespace spe
 
             auto mapper = EMU_UNWRAP(sardine::mapper_from_mapping< type >(mapping));
 
-            decltype(auto) result = std::move(mapper).convert(pkg.bytes());
+            decltype(auto) val = std::move(mapper).convert(pkg.bytes());
 
             ctx.keep_alive(std::move(pkg));
 
-            return result;
+            return memory::request<T>{ val };
         }
     };
 

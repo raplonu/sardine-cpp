@@ -101,18 +101,18 @@ TEST(CacheIssuer, ScalarClaimRoundTrip)
     auto manifest = iss.make_manifest(make_mapping_descriptor<int>());
 
     auto ctx   = sardine::context{};
-    auto claim = ctx.from_manifest<int&>(manifest);
+    auto claim = ctx.from_manifest<memory::request<int&>>(manifest);
     ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-    int& value = claim.value();
+    int& value = claim.value().value;
     value = 123;
     EXPECT_EQ(value, 123);
 
     // Re-claiming the same manifest must alias the same cache slot.
-    auto claim2 = ctx.from_manifest<int&>(manifest);
+    auto claim2 = ctx.from_manifest<memory::request<int&>>(manifest);
     ASSERT_TRUE(claim2) << "claim2 failed: " << fmt::to_string(emu::pretty(claim2.error()));
 
-    EXPECT_EQ(&value, &claim2.value().get());
+    EXPECT_EQ(&value, &claim2.value().value.get());
 }
 
 // ---------------------------------------------------------------------

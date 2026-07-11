@@ -3,6 +3,7 @@
 #include <sardine/type.hpp>
 #include <sardine/type/json_fwd.hpp>
 #include <sardine/sequenced.hpp>
+#include <sardine/memory.hpp>
 #include <sardine/memory/factory.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
@@ -92,7 +93,7 @@ namespace sardine::ring
         void revert_send();
         void revert_recv();
 
-        static result<index> from_manifest(size_t& req, size_t buffer_nb, next_policy policy);
+        static result<index> from_manifest(memory::request<size_t&> req, size_t buffer_nb, next_policy policy);
 
         static json::array make_manifest(const memory::issuer& issuer, size_t buffer_nb, next_policy policy = next_policy::next) {
             return {

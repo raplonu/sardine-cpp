@@ -132,6 +132,24 @@ namespace sardine_test
         }
     };
 
+    // Recursive: a manifest-aware type whose from_manifest requests another
+    // manifest-aware type. Exercises the mapper's recursive resolution — the
+    // outer converter calls ctx.from_manifest<RequestField>(...), which itself
+    // re-enters the manifest-aware mapper to resolve its memory-backed input.
+    struct NestedField
+    {
+        RequestField inner;
+        int scale;
+
+        static json::array make_manifest(const memory::issuer& issuer, bool flag, int scale) {
+            return json::array{ RequestField::make_manifest(issuer, flag), scale };
+        }
+
+        static NestedField from_manifest(RequestField inner, int scale) {
+            return NestedField{ inner, scale };
+        }
+    };
+
     // Multiple memory-backed elements + a plain value in one manifest ------
     struct MultiBranch
     {

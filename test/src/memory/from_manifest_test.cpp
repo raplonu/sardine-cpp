@@ -312,6 +312,31 @@ TEST(FromManifestAware, MultipleElementsInOneManifest)
     EXPECT_EQ(host::open_shm<int>(shm_b)[0], 2);
 }
 
+// Recursive resolution: a manifest-aware outer whose from_manifest takes a
+// manifest-aware inner (which itself takes a memory-backed value + a bool).
+TEST(FromManifestAware, RecursiveManifestAwareResolution)
+{
+    constexpr auto shm_name = "FromManifestAware.RecursiveManifestAwareResolution";
+    auto _ = sardine_test::shm_remover(shm_name);
+
+    auto manifest = sardine_test::NestedField::make_manifest(
+        host::shm_issuer{shm_name}, /*flag=*/true, /*scale=*/10);
+
+    auto ctx = sardine::context{};
+    auto r   = ctx.from_manifest<sardine_test::NestedField>(manifest);
+    ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+
+    auto field = r.value();
+    EXPECT_EQ(field.scale, 10);
+    EXPECT_TRUE(field.inner.flag);
+
+    auto shm = host::open_shm<int>(shm_name);
+    EXPECT_EQ(&field.inner.value, shm.data());
+
+    field.inner.value = 7;
+    EXPECT_EQ(shm[0], 7);
+}
+
 // A non-array manifest cannot satisfy a manifest-aware type.
 TEST(FromManifestAware, NonArrayManifestIsError)
 {

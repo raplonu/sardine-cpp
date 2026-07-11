@@ -12,7 +12,7 @@ add_executable(sardinetest
     # src/mapping_test.cpp
     src/json_test.cpp
     # src/view_test.cpp
-    # src/sync/barrier_test.cpp
+    src/sync/barrier_test.cpp
     src/sync/spin_lock_test.cpp
 
     # Memory package: regions, claiming, mappers

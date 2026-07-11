@@ -28,42 +28,47 @@ namespace detail
 namespace spe
 {
 
+    // --- Maker: T → json manifest -----------------------------------------
+    //
+    // Split from the reader so a type only needs to opt into one side. Types
+    // like Barrier expose make_manifest without a from_manifest (their
+    // manifest is consumed by Waiter/Notifier), and Waiter/Notifier expose
+    // from_manifest without a make_manifest. Keeping the two halves
+    // independent means neither has to fake the other side.
+
     template<typename T>
-    struct default_manifest_mapper;
+    struct default_manifest_maker;
 
-    /**
-     * @brief A default manifest mapper for converting values to and from JSON manifests.
-     *
-     * This is the default behavior for types that do not have a specialized manifest_mapper. It provides methods to create a JSON manifest from a value and to convert a JSON manifest back to the original value.
-     *
-     * @tparam T
-     */
-    template<typename T>
-        requires cpts::has_json_from<T> && cpts::has_json_to<T>
-    struct default_manifest_mapper<T>
+    // Static T::make_manifest wins over the generic JSON path.
+    template<cpts::has_make_manifest T>
+    struct default_manifest_maker<T>
     {
-        // using value_type = T;
-
-        static json::value make_manifest(const T& value) {
-            return json::value(value);
-        }
-
-        template<cpts::context Ctx>
-        static auto from_manifest(const Ctx&, const json::value& jv) -> result<T> {
-            return json::as_sardine_result(try_value_to<T>(jv));
-        }
-    };
-
-    template<cpts::manifest_aware T>
-    struct default_manifest_mapper<T>
-    {
-        // using value_type = boost::callable_traits::return_type_t<decltype(&T::from_manifest)>;
-
         template<typename... Args>
         static auto make_manifest(Args&&... args) {
             return T::make_manifest(EMU_FWD(args)...);
         }
+    };
 
+    template<cpts::has_json_to T>
+    struct default_manifest_maker<T>
+    {
+        static json::value make_manifest(const T& value) {
+            return json::value(value);
+        }
+    };
+
+    template<typename T>
+    struct manifest_maker : default_manifest_maker<T> {};
+
+
+    // --- Reader: json manifest → T ----------------------------------------
+
+    template<typename T>
+    struct default_manifest_reader;
+
+    template<cpts::has_from_manifest T>
+    struct default_manifest_reader<T>
+    {
         template<cpts::context Ctx>
         static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<T> {
             auto array = SARDINE_JSON_UNWRAP(jv.try_as_array()).get(); //TODO: find something cleaner
@@ -73,11 +78,17 @@ namespace spe
         }
     };
 
-    template<typename T>
-    struct manifest_mapper : default_manifest_mapper<T>
+    template<cpts::has_json_from T>
+    struct default_manifest_reader<T>
     {
-
+        template<cpts::context Ctx>
+        static auto from_manifest(const Ctx&, const json::value& jv) -> result<T> {
+            return json::as_sardine_result(try_value_to<T>(jv));
+        }
     };
+
+    template<typename T>
+    struct manifest_reader : default_manifest_reader<T> {};
 
 } // namespace spe
 

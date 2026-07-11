@@ -6,6 +6,16 @@
 
 using namespace sardine;
 
+// Barrier is maker-only (no from_manifest — its manifest is consumed by
+// Waiter/Notifier via managed_request_emplace). Waiter/Notifier are the
+// mirror image: reader-only.
+static_assert(    cpts::has_make_manifest<sync::Barrier>);
+static_assert(not cpts::has_from_manifest<sync::Barrier>);
+static_assert(not cpts::has_make_manifest<sync::Waiter>);
+static_assert(    cpts::has_from_manifest<sync::Waiter>);
+static_assert(not cpts::has_make_manifest<sync::Notifier>);
+static_assert(    cpts::has_from_manifest<sync::Notifier>);
+
 namespace
 {
 
@@ -21,7 +31,7 @@ namespace
             {{.sleep = true}, /* .and_wait = */ false}
         };
 
-        auto barrier_manifest = sync::Barrier::make_manifest(issuer, waiter_conf, notifier_conf);
+        auto barrier_manifest = sardine::make_manifest<sync::Barrier>(issuer, waiter_conf, notifier_conf);
 
         auto manifest_waiter = barrier_manifest; manifest_waiter.push_back(0);
         auto manifest_notifier = barrier_manifest; manifest_notifier.push_back(0);
@@ -55,7 +65,7 @@ namespace
             {{.sleep = true}, /* .and_wait = */ false}
         };
 
-        auto barrier_manifest = sync::Barrier::make_manifest(issuer, waiter_conf, notifier_conf);
+        auto barrier_manifest = sardine::make_manifest<sync::Barrier>(issuer, waiter_conf, notifier_conf);
 
         auto manifest_waiter = barrier_manifest; manifest_waiter.push_back(0);
 

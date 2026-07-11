@@ -36,8 +36,6 @@ namespace sardine
         // buffer::package<Ctx> pkg;
         buffer::interface::producer<Ctx>* prod;
 
-        using mapper_t::make_manifest;
-
         producer(mapper_t t_mapper, buffer::package<Ctx>& pkg)
             : mapper_t(std::move(t_mapper))
             // , pkg(std::move(pkg))
@@ -68,8 +66,6 @@ namespace sardine
 
         // buffer::package<Ctx> pkg;
         buffer::interface::consumer<Ctx>* cons;
-
-        using mapper_t::make_manifest;
 
         consumer(mapper_t t_mapper, buffer::package<Ctx>& pkg)
             : mapper_t(std::move(t_mapper))
@@ -103,8 +99,6 @@ namespace sardine
         using value_type = typename mapper_t::type;
         using context_type = Ctx;
         using storage_base = buffer::storage<T>;
-
-        using mapper_t::make_manifest;
 
         // buffer::package<Ctx> pkg;
         buffer::interface::producer<Ctx>* prod;
@@ -147,18 +141,34 @@ namespace sardine
 namespace cpts
 {
 
+    // Types that wrap a buffer::package<Ctx> — producer sends into it,
+    // consumer reads from it, box does both. They are reader-side only:
+    // they cannot be created from user data, only resolved from a manifest
+    // once the underlying package has been claimed.
     template<typename T>
-    concept all_stuff = emu::cpts::specialization_of<T, producer>
-                     or emu::cpts::specialization_of<T, consumer>
-                     or emu::cpts::specialization_of<T, box>;
+    concept packaged = emu::cpts::specialization_of<T, producer>
+                    or emu::cpts::specialization_of<T, consumer>
+                    or emu::cpts::specialization_of<T, box>;
 
 } // namespace cpts
 
 namespace spe
 {
 
-    template<cpts::all_stuff T>
-    struct default_manifest_mapper<T>
+    // view<T> is the maker counterpart to producer/consumer/box: it carries
+    // no package, only a mapping description, so it can synthesise a
+    // manifest that those reader-side types later resolve.
+    template<typename T>
+    struct default_manifest_maker<view<T>>
+    {
+        template<typename... Args>
+        static auto make_manifest(Args&&... args) {
+            return type_mapper<T>::make_manifest(EMU_FWD(args)...);
+        }
+    };
+
+    template<cpts::packaged T>
+    struct default_manifest_reader<T>
     {
         using context_type = typename T::context_type;
         using value_type = typename T::value_type;

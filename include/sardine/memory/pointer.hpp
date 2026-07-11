@@ -102,16 +102,13 @@ namespace cpts
 namespace spe
 {
 
+    //TODO: implement default_manifest_maker<RequestFn> that enforces the
+    // correct arguments for the factory or emplace constructor.
+
     template<cpts::managed_request RequestFn>
-    struct default_manifest_mapper<RequestFn>
+    struct default_manifest_reader<RequestFn>
     {
         using value_type = typename RequestFn::value_type;
-
-        //TODO: implement make_manifest that enforces the correct arguments for the factory or emplace constructor.
-        // template<typename... Args>
-        // auto make_manifest(Args&&... args) {
-        //     return T::make_manifest(EMU_FWD(args)...);
-        // }
 
         template<cpts::context Ctx>
             requires cpts::managed_request_fn<RequestFn>

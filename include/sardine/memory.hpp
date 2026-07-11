@@ -31,7 +31,7 @@ namespace spe
 {
 
     template<typename T>
-    struct default_manifest_mapper<memory::request<T>>
+    struct default_manifest_maker<memory::request<T>>
     {
         template<cpts::pointer_or_reference TT = T, typename ValueType = emu::rm_ptr<emu::rm_ref<TT>>>
         static auto make_manifest(const memory::issuer& issuer, size_t offset = 0, bool is_const = emu::is_const<ValueType>)
@@ -51,7 +51,11 @@ namespace spe
             auto t_mapper = type_mapper<TT>(mapping, offset);
             return json::value(issuer.make_manifest(t_mapper.mapping()));
         }
+    };
 
+    template<typename T>
+    struct default_manifest_reader<memory::request<T>>
+    {
         template<cpts::context Ctx>
         static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<memory::request<T>> {
             const auto manifest = SARDINE_JSON_UNWRAP(jv.try_as_object());

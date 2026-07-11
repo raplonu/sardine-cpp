@@ -38,7 +38,7 @@ namespace sardine
 
         template<typename T>
         auto from_manifest(this auto&& self, const json::value& manifest) {
-            return spe::manifest_mapper<T>::from_manifest(EMU_FWD(self), manifest);
+            return spe::manifest_reader<T>::from_manifest(EMU_FWD(self), manifest);
         }
 
         template<typename T>

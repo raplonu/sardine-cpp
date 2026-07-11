@@ -22,9 +22,18 @@ namespace sardine::cpts
     concept tensor_based = pointer_or_reference<T> or emu::cpts::contiguous_sized_range<T> or emu::cpts::mdspan<T>;
 
     template<typename T>
-    concept manifest_aware = requires {
+    concept has_make_manifest = requires {
+        &T::make_manifest;
+    };
+
+    template<typename T>
+    concept has_from_manifest = requires {
         &T::from_manifest;
     };
+
+    // Alias: a type is "manifest aware" if it can be built from a manifest.
+    template<typename T>
+    concept manifest_aware = has_from_manifest<T>;
 
     template<typename T>
     concept not_manifest_aware = not manifest_aware<T>;

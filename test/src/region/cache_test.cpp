@@ -112,7 +112,7 @@ TEST(CacheIssuer, ScalarClaimRoundTrip)
     auto claim2 = ctx.from_manifest<memory::request<int&>>(manifest);
     ASSERT_TRUE(claim2) << "claim2 failed: " << fmt::to_string(emu::pretty(claim2.error()));
 
-    EXPECT_EQ(&value, &claim2.value().value.get());
+    EXPECT_EQ(&value, &claim2.value().value);
 }
 
 // ---------------------------------------------------------------------

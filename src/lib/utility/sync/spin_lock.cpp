@@ -10,7 +10,7 @@ namespace sardine::sync
 
     SpinLock SpinLock::from_manifest(memory::request<lock_state&> req, bool sleep) {
 
-        return SpinLock{&req.value.get(), sleep};
+        return SpinLock{&req.value, sleep};
     }
 
 } // namespace sardine::sync

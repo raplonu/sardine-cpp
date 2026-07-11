@@ -228,14 +228,14 @@ TEST(ManagedIssuer, ScalarClaimRoundTrip)
     auto claim = ctx.from_manifest<memory::request<int&>>(manifest);
     ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-    claim.value().value.get() = 42;
-    EXPECT_EQ(claim.value().value.get(), 42);
+    claim.value().value = 42;
+    EXPECT_EQ(claim.value().value, 42);
 
     // Re-claiming the same manifest must alias the same backing memory.
     auto claim2 = ctx.from_manifest<memory::request<int&>>(manifest);
     ASSERT_TRUE(claim2) << "claim2 failed: " << fmt::to_string(emu::pretty(claim2.error()));
 
-    EXPECT_EQ(&claim.value().value.get(), &claim2.value().value.get());
+    EXPECT_EQ(&claim.value().value, &claim2.value().value);
 }
 
 // ---------------------------------------------------------------------

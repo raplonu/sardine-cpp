@@ -9,9 +9,6 @@
 #include <emu/concepts.hpp>
 #include <emu/dlpack.hpp>
 
-#include <functional>
-#include <type_traits>
-
 namespace sardine
 {
 
@@ -20,20 +17,12 @@ namespace memory
 
     // Explicit opt-in for memory-backed manifest resolution. Plain T falls into
     // the JSON mapper; memory::request<T> selects the memory specialization.
-    // Lvalue-reference T is stored as std::reference_wrapper so the wrapper
-    // stays a value type — required for result<request<T&>> to be storable.
     template<typename T>
     struct request
     {
         using value_type = T;
 
-        using storage_type = std::conditional_t<
-            std::is_lvalue_reference_v<T>,
-            std::reference_wrapper<std::remove_reference_t<T>>,
-            T
-        >;
-
-        storage_type value;
+        T value;
     };
 
 } // namespace memory

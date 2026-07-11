@@ -1,25 +1,32 @@
 #pragma once
 
+#include <sardine/fwd.hpp>
+
 #include <emu/concepts.hpp>
 #include <emu/span.hpp>
 #include <emu/mdspan.hpp>
-#include <emu/cstring_view.hpp>
 
 namespace sardine::cpts
 {
 
-    template<typename T>
-    concept view = emu::cpts::span<T>;
+    // Enforces that contexts derive from context so converters can query device ids
+    // uniformly through the base interface.
+    template<typename Ctx>
+    concept context = std::derived_from<Ctx, context>;
 
     template<typename T>
-    concept mdview = emu::cpts::mdspan<T>;
+    concept pointer_or_reference = emu::cpts::pointer<T> or emu::cpts::ref<T>;
+
+    //TODO: find better name
+    template<typename T>
+    concept tensor_based = pointer_or_reference<T> or emu::cpts::contiguous_sized_range<T> or emu::cpts::mdspan<T>;
 
     template<typename T>
-    concept all_view = emu::ref<T> or std::is_pointer_v<T> or view<T> or mdview<T> or emu::cpts::any_string_view<T>;
+    concept manifest_aware = requires {
+        &T::from_manifest;
+    };
 
-    // template<typename T>
-    // concept closable_lead_dim = requires(const T& t) {
-    //     { t.close_lead_dim() };
-    // };
+    template<typename T>
+    concept not_manifest_aware = not manifest_aware<T>;
 
 } // namespace sardine::cpts

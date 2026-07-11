@@ -1,7 +1,7 @@
 #pragma once
 
 #include <sardine/type/json.hpp>
-#include <sardine/context_base.hpp>
+#include <sardine/context.hpp>
 #include <sardine/mapping_descriptor/type_mapper.hpp>
 
 namespace sardine::buffer

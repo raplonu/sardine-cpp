@@ -2,7 +2,7 @@
 
 #include <sardine/type.hpp>
 #include <sardine/type/dlpack.hpp>
-#include <sardine/context_base.hpp>
+#include <sardine/context.hpp>
 
 #include <emu/dlpack.hpp>
 
@@ -16,12 +16,12 @@ namespace sardine
     struct claim_info
     {
         optional<dlpack::device_type_t> requested_dt; // nullopt = device-agnostic type
-        const context_base& ctx; // non-owning; the caller's context outlives this struct
+        const context& ctx; // non-owning; the caller's context outlives this struct
     };
 
     // Deduces requested_dt from T at compile time; ctx must be supplied explicitly.
     template<typename T>
-    claim_info make_claim_info(const context_base& ctx) {
+    claim_info make_claim_info(const context& ctx) {
         return claim_info{ emu::dlpack::device_type_of_if_supported<T>(), ctx };
     }
 

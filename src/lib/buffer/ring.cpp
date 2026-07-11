@@ -3,6 +3,7 @@
 
 #include <sardine/sequenced/factory.hpp>
 #include <sardine/memory/package.hpp>
+#include <sardine/memory.hpp>
 
 namespace sardine::ring
 {
@@ -105,9 +106,9 @@ namespace sardine::ring
     // }
 
 
-    result<index> index::from_manifest(memory::request<size_t> req, size_t buffer_nb, next_policy policy) {
+    result<index> index::from_manifest(size_t& req, size_t buffer_nb, next_policy policy) {
 
-        return index(req.value, buffer_nb, policy);
+        return index(req, buffer_nb, policy);
     }
 
     result<sequenced::s_package> make_package( sequenced::context& ctx, const json::object& manifest, const claim_info& info) {

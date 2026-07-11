@@ -136,7 +136,7 @@ namespace sardine::sync
          * @param sleep if the lock should sleep
          * @return SpinLock
          */
-        static SpinLock from_manifest(memory::request<lock_state> request, bool sleep);
+        static SpinLock from_manifest(lock_state& request, bool sleep);
     };
 
 } // namespace sardine::sync

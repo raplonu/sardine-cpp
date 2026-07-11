@@ -10,7 +10,10 @@
 
 #include <functional>
 
-namespace sardine::memory
+namespace sardine
+{
+
+namespace memory
 {
 
     using package_factory = std::function<result<s_package>(const json::object&)>;
@@ -52,7 +55,9 @@ namespace sardine::memory
         }
     };
 
-} // namespace sardine::memory
+} // namespace memory
+
+} // namespace sardine
 
 // Register a factory for a manifest scheme (e.g. "host", "cuda").
 // Link the translation unit that calls this macro to activate the factory.

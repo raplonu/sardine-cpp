@@ -93,13 +93,13 @@ target_sources(sardine
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/error.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/claim_info.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/context_base.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/context.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory_converter.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility.hpp
 )
 
-target_compile_features(sardine PUBLIC cxx_std_20)
+target_compile_features(sardine PUBLIC cxx_std_23)
 
 find_package(emu REQUIRED)
 

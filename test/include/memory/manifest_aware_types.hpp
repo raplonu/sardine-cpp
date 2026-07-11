@@ -14,6 +14,7 @@
 
 #include <sardine/memory.hpp>
 #include <sardine/region/managed.hpp>
+#include <sardine/memory/pointer.hpp>
 
 #include <span>
 #include <string>
@@ -37,30 +38,31 @@ namespace sardine_test
             return json::array{ issuer.make_manifest(make_mapping_descriptor<int>()), flag };
         }
 
-        static RequestField from_manifest(memory::request<int> req, bool flag) {
-            return RequestField{ req.value, flag };
+        static RequestField from_manifest(int& req, bool flag) {
+            return RequestField{ req, flag };
         }
     };
 
-    // claim_claim ----------------------------------------------------------
-    // Stores the whole owning claim (value + package) to demonstrate that the
-    // claim<T> branch hands ownership of the backing package to the caller.
-    // The branch returns claim_from_manifest<access_type_of<U>>, so the request
-    // must name claim<int&> (access_type_of<int&> == int&) for the types to line up.
-    struct ClaimField
-    {
-        memory::claim<int&> claim;
+    //TODO: remove related tests
+    // // claim_claim ----------------------------------------------------------
+    // // Stores the whole owning claim (value + package) to demonstrate that the
+    // // claim<T> branch hands ownership of the backing package to the caller.
+    // // The branch returns claim_from_manifest<access_type_of<U>>, so the request
+    // // must name claim<int&> (access_type_of<int&> == int&) for the types to line up.
+    // struct ClaimField
+    // {
+    //     int& value;
 
-        static json::array make_manifest(const memory::issuer& issuer) {
-            return json::array{ issuer.make_manifest(make_mapping_descriptor<int>()) };
-        }
+    //     static json::array make_manifest(const memory::issuer& issuer) {
+    //         return json::array{ issuer.make_manifest(make_mapping_descriptor<int>()) };
+    //     }
 
-        static ClaimField from_manifest(memory::claim<int&> c) {
-            return ClaimField{ std::move(c) };
-        }
+    //     static ClaimField from_manifest(int& value) {
+    //         return ClaimField{ value };
+    //     }
 
-        int& ref() { return claim.value; }
-    };
+    //     int& ref() { return value; }
+    // };
 
     // claim_managed_fn -----------------------------------------------------
     struct Widget { int i; char c; bool b; };
@@ -125,8 +127,8 @@ namespace sardine_test
                 make_mapping_descriptor<float>(std::vector<size_t>{n})) };
         }
 
-        static SpanRequestField from_manifest(memory::request<std::span<float>> req) {
-            return SpanRequestField{ req.value };
+        static SpanRequestField from_manifest(std::span<float> req) {
+            return SpanRequestField{ req };
         }
     };
 
@@ -146,9 +148,8 @@ namespace sardine_test
             };
         }
 
-        static MultiBranch from_manifest(memory::request<int> ra,
-                                         memory::request<int> rb, bool flag) {
-            return MultiBranch{ ra.value, rb.value, flag };
+        static MultiBranch from_manifest(int& ra, int& rb, bool flag) {
+            return MultiBranch{ ra, rb, flag };
         }
     };
 

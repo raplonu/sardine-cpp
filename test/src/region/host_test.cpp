@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <config.hpp>
 
+#include <sardine/sardine.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/utility.hpp>
@@ -117,17 +118,17 @@ namespace
 
     TEST(HostIssuer, ShmScalarClaimRoundTrip)
     {
-        auto ctx = sardine::memory::context{};
+        auto ctx = sardine::context{};
 
         constexpr auto shm_name = "HostIssuer.ShmScalarClaimRoundTrip";
         auto _ = sardine_test::shm_remover(shm_name);
 
         auto manifest = host::shm_issuer{shm_name}.make_manifest(make_mapping_descriptor<int>());
 
-        auto claim = memory::claim_from_manifest<int>(manifest, ctx);
+        auto claim = ctx.from_manifest<int&>(manifest);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-        int& value = claim->value;
+        int& value = claim.value();
 
         // The claimed reference must point at the underlying shm.
         auto shm = host::open_shm<int>(shm_name);
@@ -139,39 +140,42 @@ namespace
 
     TEST(HostIssuer, FileScalarClaimRoundTrip)
     {
-        auto ctx = sardine::memory::context{};
+        auto ctx = sardine::context{};
 
         auto path = temp_file("HostIssuer.FileScalarClaimRoundTrip");
         auto _ = sardine_test::file_remover(path.c_str());
 
-        auto manifest = host::file_issuer{path}.make_manifest(make_mapping_descriptor<int>());
+        auto manifest = sardine::make_manifest<int&>(host::file_issuer{path});
 
-        auto claim = memory::claim_from_manifest<int>(manifest, ctx);
+        auto claim = ctx.from_manifest<int&>(manifest);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-        claim->value = 88;
+        int& value = claim.value();
+
+        value = 88;
 
         auto file = host::open_file<int>(path);
-        EXPECT_EQ(file.data(), &claim->value);
+        EXPECT_EQ(file.data(), &value);
         EXPECT_EQ(file[0], 88);
     }
 
     TEST(HostIssuer, LocalScalarClaimRoundTrip)
     {
-        auto ctx = sardine::memory::context{};
+        auto ctx = sardine::context{};
 
         auto tag = generate_uuid();
 
-        auto manifest = host::local_issuer{tag}.make_manifest(make_mapping_descriptor<int>());
+        auto manifest = sardine::make_manifest<int&>(host::local_issuer{tag});
 
-        auto claim = memory::claim_from_manifest<int>(manifest, ctx);
+        auto claim = ctx.from_manifest<int&>(manifest);
         ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-        claim->value = 64;
+        int& value = claim.value();
+        value = 64;
 
         // Resolving the manifest must reuse the singleton keyed by the tag.
         auto local = host::open_or_create_local<int>(tag, 1);
-        EXPECT_EQ(local.data(), &claim->value);
+        EXPECT_EQ(local.data(), &value);
         EXPECT_EQ(local[0], 64);
     }
 

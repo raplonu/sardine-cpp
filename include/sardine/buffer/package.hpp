@@ -6,7 +6,10 @@
 #include <sardine/type/json_fwd.hpp>
 #include <sardine/buffer/interface.hpp>
 
-namespace sardine::buffer
+namespace sardine
+{
+
+namespace buffer
 {
 
     // Note: `manifest_to_buffer_package` is declared here but not defined yet. It has to be specialized for each context.
@@ -47,4 +50,6 @@ namespace sardine::buffer
         }
     };
 
-} // namespace sardine::buffer
+} // namespace buffer
+
+} // namespace sardine

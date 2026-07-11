@@ -23,50 +23,50 @@ namespace sardine::memory
 
     };
 
-    // A non-owning view into memory that was claimed from a manifest.
-    // The context keeps the backing package alive via keep_alive; this struct holds no pkg.
-    template<typename T>
-    struct request
-    {
-        using access_type = access_type_of<T>;
+    // // A non-owning view into memory that was claimed from a manifest.
+    // // The context keeps the backing package alive via keep_alive; this struct holds no pkg.
+    // template<typename T>
+    // struct request
+    // {
+    //     using access_type = access_type_of<T>;
 
-        access_type value;
-    };
+    //     access_type value;
+    // };
 
-    // An owning handle to memory claimed from a manifest.
-    // pkg keeps the backing memory alive; value is a typed view into pkg.bytes().
-    // Prefer request<T> when ownership should live in the context instead of the caller.
-    template<typename T>
-    struct claim
-    {
-        using access_type = access_type_of<T>;
+    // // An owning handle to memory claimed from a manifest.
+    // // pkg keeps the backing memory alive; value is a typed view into pkg.bytes().
+    // // Prefer request<T> when ownership should live in the context instead of the caller.
+    // template<typename T>
+    // struct claim
+    // {
+    //     using access_type = access_type_of<T>;
 
-        access_type value;
+    //     access_type value;
 
-        package pkg;
+    //     package pkg;
 
-    };
+    // };
 
-    // Resolves a single manifest entry into a typed view of its memory.
-    // ctx supplies the device id used by converters when the package's native device
-    // differs from the device type implied by T.
-    template<typename T>
-    result< claim<T> > claim_from_manifest(const json::value& jv, const context_base& ctx) {
-        const auto manifest = EMU_UNWRAP(json::try_value_to<json::object>(jv));
+    // // Resolves a single manifest entry into a typed view of its memory.
+    // // ctx supplies the device id used by converters when the package's native device
+    // // differs from the device type implied by T.
+    // template<typename T>
+    // result< claim<T> > claim_from_manifest(const json::value& jv, const context& ctx) {
+    //     const auto manifest = EMU_UNWRAP(json::try_value_to<json::object>(jv));
 
-        using type = T;
+    //     using type = T;
 
-        const auto info = make_claim_info<type>(ctx);
+    //     const auto info = make_claim_info<type>(ctx);
 
-        auto pkg = EMU_UNWRAP( package::from_manifest(manifest, info) );
-        auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
+    //     auto pkg = EMU_UNWRAP( package::from_manifest(manifest, info) );
+    //     auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
 
-        auto mapper = EMU_UNWRAP(sardine::mapper_from_mapping< type >(mapping));
+    //     auto mapper = EMU_UNWRAP(sardine::mapper_from_mapping< type >(mapping));
 
-        return claim<T>{
-            .value = std::move(mapper).convert(pkg.bytes()),
-            .pkg = std::move(pkg)
-        };
-    }
+    //     return claim<T>{
+    //         .value = std::move(mapper).convert(pkg.bytes()),
+    //         .pkg = std::move(pkg)
+    //     };
+    // }
 
 } // namespace sardine::memory

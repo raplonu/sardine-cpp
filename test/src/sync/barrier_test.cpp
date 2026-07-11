@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <sardine/sardine.hpp>
 #include <sardine/utility/sync/barrier.hpp>
 #include <sardine/region/cache.hpp>
 
@@ -26,7 +27,7 @@ namespace
         auto manifest_notifier = barrier_manifest; manifest_notifier.push_back(0);
 
         // The context owns the managed_t handles and must outlive the waiter/notifier.
-        auto ctx = memory::context{};
+        auto ctx = sardine::context{};
 
         sync::Waiter m_waiter = ctx.from_manifest_or_throw<sync::Waiter>(manifest_waiter);
         sync::Notifier m_notifier = ctx.from_manifest_or_throw<sync::Notifier>(manifest_notifier);
@@ -62,7 +63,7 @@ namespace
         auto manifest_notifier_1 = barrier_manifest; manifest_notifier_1.push_back(1);
 
         // The context owns the managed_t handles and must outlive the waiter/notifiers.
-        auto ctx = memory::context{};
+        auto ctx = sardine::context{};
 
         sync::Waiter m_waiter = ctx.from_manifest_or_throw<sync::Waiter>(manifest_waiter);
 

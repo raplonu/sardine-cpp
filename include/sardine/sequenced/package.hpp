@@ -6,7 +6,7 @@
 #include <sardine/buffer/package.hpp>
 #include <sardine/claim_info.hpp>
 
-#include <sardine/memory.hpp>
+#include <sardine/context.hpp>
 
 #include <functional>
 
@@ -17,7 +17,7 @@ namespace sardine::sequenced
      * @brief The default context for the host.
      *
      */
-    struct context : memory::context
+    struct context : sardine::context
     {
 
     };

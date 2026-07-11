@@ -2,6 +2,7 @@
 #include <config.hpp>
 #include <region/custom_managed_types.hpp>
 
+#include <sardine/sardine.hpp>
 #include <sardine/region/managed.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/utility.hpp>
@@ -221,20 +222,20 @@ TEST(ManagedIssuer, ScalarClaimRoundTrip)
     auto _ = sardine_test::shm_remover(shm_name);
 
     const sardine::region::managed::issuer iss{shm_name, entity_name};
-    auto manifest = iss.make_manifest(make_mapping_descriptor<int>());
+    auto manifest = sardine::make_manifest<int&>(iss);
 
-    auto ctx   = sardine::memory::context{};
-    auto claim = memory::claim_from_manifest<int>(manifest, ctx);
+    auto ctx   = sardine::context{};
+    auto claim = ctx.from_manifest<int&>(manifest);
     ASSERT_TRUE(claim) << "claim failed: " << fmt::to_string(emu::pretty(claim.error()));
 
-    claim->value = 42;
-    EXPECT_EQ(claim->value, 42);
+    claim.value().get() = 42;
+    EXPECT_EQ(claim.value().get(), 42);
 
     // Re-claiming the same manifest must alias the same backing memory.
-    auto claim2 = memory::claim_from_manifest<int>(manifest, ctx);
+    auto claim2 = ctx.from_manifest<int&>(manifest);
     ASSERT_TRUE(claim2) << "claim2 failed: " << fmt::to_string(emu::pretty(claim2.error()));
 
-    EXPECT_EQ(&claim->value, &claim2->value);
+    EXPECT_EQ(&claim.value().get(), &claim2.value().get());
 }
 
 // ---------------------------------------------------------------------

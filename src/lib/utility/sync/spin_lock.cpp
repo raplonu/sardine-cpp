@@ -8,9 +8,9 @@ namespace sardine::sync
         return {issuer.make_manifest(make_mapping_descriptor<lock_state>()), json::bj::value_from(sleep)};
     }
 
-    SpinLock SpinLock::from_manifest(memory::request<lock_state> req, bool sleep) {
+    SpinLock SpinLock::from_manifest(lock_state& req, bool sleep) {
 
-        return SpinLock{&req.value, sleep};
+        return SpinLock{&req, sleep};
     }
 
 } // namespace sardine::sync

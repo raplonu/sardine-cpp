@@ -4,6 +4,7 @@
 #include <sardine/utility/sync/spin_lock.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/region/managed.hpp>
+#include <sardine/memory/pointer.hpp>
 #include <sardine/type/json_fwd.hpp>
 
 #include <ranges>
@@ -67,7 +68,7 @@ namespace sardine::sync
          * @param notifiers list of notifiers configuration
          * @param alloc the allocator to use
          */
-        Barrier(std::span<WaiterConfig> waiters, std::span<NotifierConfig> notifiers, region::managed::allocator<lock_state> alloc)
+        Barrier(std::vector<WaiterConfig> waiters, std::vector<NotifierConfig> notifiers, region::managed::allocator<lock_state> alloc)
             : alloc(alloc), nb_waiters(waiters.size())
             , count(notifiers.size()), notifier_nb(notifiers.size())
             , sleep(false)

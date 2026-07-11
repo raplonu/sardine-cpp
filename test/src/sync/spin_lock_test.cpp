@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <sardine/sardine.hpp>
 #include <sardine/utility/sync/spin_lock.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/region/host.hpp>
@@ -130,9 +131,9 @@ namespace
         constexpr auto shm_name = "SpinLock.SpinModeRoundTrip";
         auto _ = sardine_test::shm_remover(shm_name);
 
-        auto manifest = SpinLock::make_manifest(host::shm_issuer{shm_name}, /*sleep=*/false);
+        auto manifest = sardine::make_manifest<SpinLock>(host::shm_issuer{shm_name}, /*sleep = */ false);
 
-        auto ctx = memory::context{};
+        auto ctx = sardine::context{};
         auto r   = ctx.from_manifest<SpinLock>(manifest);
         ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
 
@@ -156,7 +157,7 @@ namespace
 
         auto manifest = SpinLock::make_manifest(host::shm_issuer{shm_name}, /*sleep=*/true);
 
-        auto ctx = memory::context{};
+        auto ctx = sardine::context{};
         auto r   = ctx.from_manifest<SpinLock>(manifest);
         ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
 
@@ -182,7 +183,7 @@ namespace
 
         auto manifest = SpinLock::make_manifest(host::shm_issuer{shm_name}, /*sleep=*/false);
 
-        auto ctx = memory::context{};
+        auto ctx = sardine::context{};
         auto r1  = ctx.from_manifest<SpinLock>(manifest);
         auto r2  = ctx.from_manifest<SpinLock>(manifest);
         ASSERT_TRUE(r1) << fmt::to_string(emu::pretty(r1.error()));

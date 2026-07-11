@@ -4,11 +4,11 @@
 #include <sardine/sequenced/package.hpp>
 #include <sardine/sequenced/factory.hpp>
 
-namespace sardine::sequenced
+namespace sardine
 {
 
-    template<typename T>
-    using box = box<T, sequenced::context>;
+namespace sequenced
+{
 
     template<typename T>
     using view = view<T>;
@@ -19,5 +19,9 @@ namespace sardine::sequenced
     template<typename T>
     using consumer = consumer<T, sequenced::context>;
 
+    template<typename T>
+    using box = box<T, sequenced::context>;
 
-} // namespace sardine::sequenced
+} // namespace sequenced
+
+} // namespace sardine

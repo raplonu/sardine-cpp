@@ -22,8 +22,6 @@ namespace sardine
     {
         using mapper_t = type_mapper< T >;
         using value_type = typename mapper_t::type;
-
-        using mapper_t::make_manifest;
     };
 
     template <typename T, typename Ctx>
@@ -33,13 +31,11 @@ namespace sardine
         using value_type = typename mapper_t::type;
         using context_type = Ctx;
 
-        // buffer::package<Ctx> pkg;
         buffer::interface::producer<Ctx>* prod;
 
         producer(mapper_t t_mapper, buffer::package<Ctx>& pkg)
             : mapper_t(std::move(t_mapper))
-            // , pkg(std::move(pkg))
-            , prod(&this->pkg.producer())
+            , prod(&pkg.producer())
         {}
 
         auto view() const -> T {
@@ -64,13 +60,11 @@ namespace sardine
         using value_type = typename mapper_t::type;
         using context_type = Ctx;
 
-        // buffer::package<Ctx> pkg;
         buffer::interface::consumer<Ctx>* cons;
 
         consumer(mapper_t t_mapper, buffer::package<Ctx>& pkg)
             : mapper_t(std::move(t_mapper))
-            // , pkg(std::move(pkg))
-            , cons(&this->pkg.consumer())
+            , cons(&pkg.consumer())
         {}
 
         auto view() const -> T {
@@ -100,16 +94,14 @@ namespace sardine
         using context_type = Ctx;
         using storage_base = buffer::storage<T>;
 
-        // buffer::package<Ctx> pkg;
         buffer::interface::producer<Ctx>* prod;
         buffer::interface::consumer<Ctx>* cons;
 
         box( mapper_t t_mapper, buffer::package<Ctx>& pkg )
             : mapper_t(std::move(t_mapper))
             , storage_base(this->convert(pkg.consumer().bytes()))
-            // , pkg(std::move(pkg))
-            , prod(&this->pkg.producer())
-            , cons(&this->pkg.consumer())
+            , prod(&pkg.producer())
+            , cons(&pkg.consumer())
         {}
 
         void send(Ctx& ctx) {
@@ -157,13 +149,29 @@ namespace spe
 
     // view<T> is the maker counterpart to producer/consumer/box: it carries
     // no package, only a mapping description, so it can synthesise a
-    // manifest that those reader-side types later resolve.
+    // manifest that those reader-side types later resolve. The overloads
+    // mirror memory::request<T>'s maker but drive a buffer::issuer rather
+    // than a memory::issuer (any sequenced/ring issuer derives from it).
     template<typename T>
     struct default_manifest_maker<view<T>>
     {
-        template<typename... Args>
-        static auto make_manifest(Args&&... args) {
-            return type_mapper<T>::make_manifest(EMU_FWD(args)...);
+        template<cpts::pointer_or_reference TT = T, typename ValueType = emu::rm_ptr<emu::rm_ref<TT>>>
+        static auto make_manifest(const buffer::issuer& issuer, size_t offset = 0, bool is_const = emu::is_const<ValueType>)
+        {
+            return json::value(issuer.make_manifest(make_mapping_descriptor<ValueType>(/* extents = */ {}, /* strides = */ {}, offset, is_const)));
+        }
+
+        template<emu::cpts::contiguous_sized_range TT = T, typename ValueType = emu::tensor_traits<TT>::value_type>
+        static auto make_manifest(const buffer::issuer& issuer, size_t size, size_t offset = 0, bool is_const = emu::is_const<ValueType>)
+        {
+            return json::value(issuer.make_manifest(make_mapping_descriptor<ValueType>(/* extents = */ {size}, /* strides = */ {}, offset, is_const)));
+        }
+
+        template<emu::cpts::mdspan TT = T, typename ValueType = emu::tensor_traits<TT>::value_type, typename MappingType = emu::tensor_traits<TT>::mapping_type>
+        static auto make_manifest(const buffer::issuer& issuer, const MappingType& mapping, size_t offset = 0)
+        {
+            auto t_mapper = type_mapper<TT>(mapping, offset);
+            return json::value(issuer.make_manifest(t_mapper.mapping()));
         }
     };
 
@@ -182,9 +190,12 @@ namespace spe
             const auto info = make_claim_info<type>(ctx);
 
             auto pkg = EMU_UNWRAP( package_type::from_manifest(ctx, manifest, info) );
-            auto mapping = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, mapping_key, default_mapping_descriptor);
 
-            auto mapper = EMU_UNWRAP(sardine::mapper_from_mapping< value_type >(mapping));
+            // The package already carries its mapping descriptor. Read it from
+            // there rather than the manifest, so we don't couple to whether a
+            // given buffer scheme stores mapping at the top level or nested
+            // inside its data payload (ring puts it under data).
+            auto mapper = EMU_UNWRAP(sardine::mapper_from_mapping< value_type >(pkg.mapping()));
 
             auto result = T{ std::move(mapper), pkg };
 

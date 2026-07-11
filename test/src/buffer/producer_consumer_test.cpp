@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include <config.hpp>
 
-#include <sardine/manifest.hpp>
+#include <sardine/sardine.hpp>
 #include <sardine/sequenced.hpp>
 #include <sardine/region/host.hpp>
 #include <sardine/buffer/ring.hpp>
@@ -10,43 +10,6 @@ using namespace sardine;
 
 namespace
 {
-
-    // TEST(ProducerConsumer, HostIntegerProCon)
-    // {
-    //     constexpr auto shm_name = "ProducerConsumer.HostIntegerProCon";
-    //     auto _ = sardine_test::shm_remover(shm_name);
-
-    //     auto m = sequenced::view<int&>::make_manifest(region::host::shm_issuer{shm_name});
-
-    //     auto p_res = from_manifest<sequenced::producer<int&>>(m);
-    //     auto c_res = from_manifest<sequenced::consumer<int&>>(m);
-
-    //     ASSERT_TRUE(p_res) << "fail to open from " << m << "because " << p_res.error().message();
-    //     ASSERT_TRUE(c_res) << "fail to open from " << m << "because " << c_res.error().message();
-
-    //     auto data = region::host::open_or_create_shm<int>(shm_name, 1);
-    //     auto& scalar = data[0];
-
-    //     scalar = 42;
-    //     ASSERT_EQ(scalar, 42);
-
-    //     auto p = p_res.value();
-    //     auto c = c_res.value();
-
-    //     ASSERT_EQ(p.view(), 42);
-    //     ASSERT_EQ(c.view(), 42);
-
-    //     p.view() = 43;
-
-    //     ASSERT_EQ(p.view(), 43);
-    //     ASSERT_EQ(c.view(), 43);
-
-    //     c.view() = 44;
-
-    //     ASSERT_EQ(p.view(), 44);
-    //     ASSERT_EQ(c.view(), 44);
-
-    // }
 
     TEST(ProducerConsumer, RingIntegerProCon)
     {
@@ -62,7 +25,7 @@ namespace
 
         auto host = region::host::open_or_create_shm<int>(shm_name, ring_size * 1);
 
-        auto ring_m = sequenced::view<int&>::make_manifest(ring::ring_issuer(region::host::shm_issuer{shm_name}, ring_size, ring::next_policy::check_next));
+        auto ring_m = sardine::make_manifest<sequenced::view<int&>>(ring::ring_issuer(region::host::shm_issuer{shm_name}, ring_size, ring::next_policy::check_next));
 
         auto p_res = ctx.from_manifest<sequenced::producer<int&>>(ring_m);
         auto c_res = ctx.from_manifest<sequenced::consumer<int&>>(ring_m);
@@ -77,7 +40,6 @@ namespace
         host[1] = 1;
         host[2] = 2;
         host[3] = 3;
-
 
         // Producer start pointing to idx 0 + 1, value 1
         ASSERT_EQ(p.view(), 1);

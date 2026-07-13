@@ -14,7 +14,7 @@ namespace sardine::json
 
     value as_json(py::handle obj);
 
-    array as_json_list(py::list list)
+    inline array as_json_list(py::list list)
     {
         array json;
         for (auto item : list)
@@ -23,7 +23,7 @@ namespace sardine::json
         return json;
     }
 
-    object as_json_dict(py::dict dict)
+    inline object as_json_dict(py::dict dict)
     {
         object json;
         for (auto item : dict)
@@ -32,7 +32,7 @@ namespace sardine::json
         return json;
     }
 
-    value as_json(py::handle obj)
+    inline value as_json(py::handle obj)
     {
         if      (py::isinstance<py::str>(obj))
             return value(obj.cast<std::string>());
@@ -60,7 +60,7 @@ namespace sardine::json
 
     py::object as_pyobject(const value& json);
 
-    py::object as_pyobject(const object& json)
+    inline py::object as_pyobject(const object& json)
     {
         py::dict res;
         for  (const auto& pair : json)
@@ -68,7 +68,7 @@ namespace sardine::json
         return res;
     }
 
-    py::object as_pyobject(const array& json)
+    inline py::object as_pyobject(const array& json)
     {
         py::list res;
         for (const auto& item : json)
@@ -77,7 +77,7 @@ namespace sardine::json
     }
 
 
-    py::object as_pyobject(const value& json)
+    inline py::object as_pyobject(const value& json)
     {
         if      (json.is_string())
             return py::cast(std::string_view(json.as_string()));

@@ -2,6 +2,7 @@
 from .utils import *
 from . import _sardine
 from .manifest import make_manifest
+from .mapping import Mapping
 
 # # __all__ = ['from_url', 'url_of', 'query',
 # #            'ndarray',

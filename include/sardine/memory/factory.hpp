@@ -21,6 +21,11 @@ namespace sardine::memory
 
         virtual json::object make_manifest(const sardine::interface::mapping_descriptor& mapping) const;
 
+        // Same as above but with an explicit backing-region size (in bytes),
+        // used when the region must be larger than the mapping's own span — e.g.
+        // a sub-view whose parent allocation is bigger than the view itself.
+        json::object make_manifest(const sardine::interface::mapping_descriptor& mapping, size_t data_byte_size) const;
+
     };
 
     // // A non-owning view into memory that was claimed from a manifest.

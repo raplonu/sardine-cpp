@@ -11,7 +11,7 @@ The project is mid-refactor. The **core C++ lib** and **Python wrappers** are th
 ### C++ core (first build)
 
 ```sh
-conan build . -b missing
+conan build . -b missing # add `-s build_type=Debug` to configure/build in debug mode.
 ```
 
 This runs conan install + cmake configure + build in one step. Uses the default conan profile — no custom profile needed.
@@ -19,32 +19,38 @@ This runs conan install + cmake configure + build in one step. Uses the default 
 ### C++ core (subsequent builds)
 
 ```sh
-cmake --build --preset conan-release
+cmake --build --preset conan-release # or conan-debug
 ```
 
 ### Python wrappers
 
-Built via scikit-build-core (planned migration to conan-py-build). Install with:
+Built via scikit-build-core. The project uses **uv** for Python package management — never use bare `pip`.
+
+The active Python environment is `.venv` (managed by uv). Always install into it:
 
 ```sh
-pip install --no-build-isolation -e .
+uv pip install -ve . --no-build-isolation -C build-dir=build/wheel
 ```
 
-scikit-build-core passes additional CMake flags to enable the Python bindings.
+The `-C build-dir=build/wheel` flag reuses the conan/cmake build directory so the C++ extension is not recompiled from scratch on every install.
 
 ## Testing
 
 ### C++ unit tests
 
 ```sh
-ctest --preset conan-release
+ctest --preset conan-release # or conan-debug
 # or directly:
-./build/Release/test/sardinetest
+./build/Release/test/sardinetest # or ./build/Debug/test/sardinetest
 ```
 
 ### Python tests
 
-Not yet set up — planned addition.
+```sh
+pytest test/sardine/
+```
+
+Run `pytest` directly — do **not** use `uv run pytest`. `uv run` triggers a separate environment sync that rebuilds the package from scratch, bypassing the devenv-installed extension.
 
 ## Linting
 

@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <gmock/gmock.h>
 #include <config.hpp>
 
 #include <sardine/sardine.hpp>
@@ -23,15 +24,16 @@ namespace
 
         sequenced::context ctx;
 
-        auto host = region::host::open_or_create_shm<int>(shm_name, ring_size * 1);
-
         auto ring_m = sardine::make_manifest<sequenced::view<int&>>(ring::ring_issuer(region::host::shm_issuer{shm_name}, ring_size, ring::next_policy::check_next));
 
         auto p_res = ctx.from_manifest<sequenced::producer<int&>>(ring_m);
         auto c_res = ctx.from_manifest<sequenced::consumer<int&>>(ring_m);
 
-        ASSERT_TRUE(p_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(p_res.error()));
-        ASSERT_TRUE(c_res) << "fail to open from " << ring_m << "because " << fmt::to_string(emu::pretty(c_res.error()));
+        ASSERT_TRUE(p_res) << "fail to open from " << ring_m << "because " << emu::pretty(p_res.error());
+        ASSERT_TRUE(c_res) << "fail to open from " << ring_m << "because " << emu::pretty(c_res.error());
+
+        // shm should already exist, so we open it.
+        auto host = region::host::open_shm<int>(shm_name);
 
         auto p = p_res.value();
         auto c = c_res.value();
@@ -79,6 +81,65 @@ namespace
         ASSERT_EQ(p.view(), 42);
         ASSERT_EQ(c.view(), 41);
 
+    }
+
+    TEST(ProducerConsumer, RingSpanProCon)
+    {
+        constexpr auto shm_name = "ProducerConsumer.RingSpanProCon";
+        auto _ = sardine_test::shm_remover(shm_name);
+
+        constexpr auto idx_shm_name = "ProducerConsumer.RingSpanProCon.Idx";
+        auto __ = sardine_test::shm_remover(idx_shm_name);
+
+        constexpr size_t ring_size = 4;
+        constexpr size_t span_size = 3;
+
+        sequenced::context ctx;
+
+        auto ring_m = sardine::make_manifest<sequenced::view<std::span<int>>>(
+            ring::ring_issuer(region::host::shm_issuer{shm_name}, ring_size, ring::next_policy::check_next),
+            span_size);
+
+        auto p_res = ctx.from_manifest<sequenced::producer<std::span<int>>>(ring_m);
+        auto c_res = ctx.from_manifest<sequenced::consumer<std::span<int>>>(ring_m);
+
+        ASSERT_TRUE(p_res) << "fail to open from " << ring_m << " because " << emu::pretty(p_res.error());
+        ASSERT_TRUE(c_res) << "fail to open from " << ring_m << " because " << emu::pretty(c_res.error());
+
+        // shm should already exist, so we open it.
+        auto host = region::host::open_shm<int>(shm_name);
+
+        // slot i contains {i*10, i*10+1, i*10+2}
+        for (size_t i = 0; i < ring_size; ++i)
+            for (size_t j = 0; j < span_size; ++j)
+                host[i * span_size + j] = static_cast<int>(i * 10 + j);
+
+        auto p = p_res.value();
+        auto c = c_res.value();
+
+        // Producer starts at slot 1: {10, 11, 12}, consumer at slot 0: {0, 1, 2}
+        ASSERT_THAT(p.view(), testing::ElementsAre(10, 11, 12));
+        ASSERT_THAT(c.view(), testing::ElementsAre(0, 1, 2));
+
+        std::ranges::fill(p.view(), 41);
+        p.send(ctx);
+
+        // Producer now at slot 2: {20, 21, 22}, consumer still at slot 0
+        ASSERT_THAT(p.view(), testing::ElementsAre(20, 21, 22));
+        ASSERT_THAT(c.view(), testing::ElementsAre(0, 1, 2));
+
+        c.recv(ctx);
+
+        // Consumer now at slot 1 (written by producer), producer unchanged
+        ASSERT_THAT(c.view(), testing::ElementsAre(41, 41, 41));
+        ASSERT_THAT(p.view(), testing::ElementsAre(20, 21, 22));
+
+        p.revert(ctx);
+        c.revert(ctx);
+
+        // Both reverted: producer back to slot 1, consumer back to slot 0
+        ASSERT_THAT(p.view(), testing::ElementsAre(41, 41, 41));
+        ASSERT_THAT(c.view(), testing::ElementsAre(0, 1, 2));
     }
 
 } // namespace

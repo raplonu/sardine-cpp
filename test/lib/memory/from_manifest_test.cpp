@@ -49,7 +49,7 @@ TEST(FromManifestPrimary, ScalarRoundTrip)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<int&>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     int& value = r.value().value;
 
@@ -69,8 +69,8 @@ TEST(FromManifestPrimary, ScalarCachedRoundTrip)
     auto ctx = sardine::context{};
     auto r1  = ctx.from_manifest<memory::request<int&>>(manifest);
     auto r2  = ctx.from_manifest<memory::request<int&>>(manifest);
-    ASSERT_TRUE(r1) << "from_manifest failed: " << fmt::to_string(emu::pretty(r1.error()));
-    ASSERT_TRUE(r2) << "from_manifest failed: " << fmt::to_string(emu::pretty(r2.error()));
+    ASSERT_TRUE(r1) << "from_manifest failed: " << emu::pretty(r1.error());
+    ASSERT_TRUE(r2) << "from_manifest failed: " << emu::pretty(r2.error());
 
     int& v1 = r1.value().value;
     const int& v2 = r2.value().value;
@@ -91,7 +91,7 @@ TEST(FromManifestPrimary, PointerYieldsAddress)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<int*>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     int* ptr = r.value().value;
     auto shm  = host::open_shm<int>(shm_name);
@@ -113,7 +113,7 @@ TEST(FromManifestPrimary, ConstScalarReadsMutableBacking)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<const int&>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     const int& value = r.value().value;
     EXPECT_EQ(value, 314);
@@ -133,8 +133,8 @@ TEST(FromManifestPrimary, ContextKeepsMemoryAliveAcrossClaims)
     auto r1 = ctx.from_manifest<memory::request<int&>>(manifest);
     auto r2 = ctx.from_manifest<memory::request<int&>>(manifest);
 
-    ASSERT_TRUE(r1) << fmt::to_string(emu::pretty(r1.error()));
-    ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
+    ASSERT_TRUE(r1) << emu::pretty(r1.error());
+    ASSERT_TRUE(r2) << emu::pretty(r2.error());
 
     int& v1 = r1.value().value;
     const int& v2 = r2.value().value;
@@ -203,8 +203,8 @@ TEST(FromManifestAware, RequestAndPlainValue)
 
     auto r1 = ctx.from_manifest<sardine_test::RequestField>(manifest);
     auto r2 = ctx.from_manifest<sardine_test::RequestField>(manifest);
-    ASSERT_TRUE(r1) << fmt::to_string(emu::pretty(r1.error()));
-    ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
+    ASSERT_TRUE(r1) << emu::pretty(r1.error());
+    ASSERT_TRUE(r2) << emu::pretty(r2.error());
 
     auto a = r1.value();
     auto b = r2.value();
@@ -228,8 +228,8 @@ TEST(FromManifestAware, ManagedFnViaCache)
 
     auto r1 = ctx.from_manifest<sardine_test::ManagedFnField>(manifest);
     auto r2 = ctx.from_manifest<sardine_test::ManagedFnField>(manifest);
-    ASSERT_TRUE(r1) << fmt::to_string(emu::pretty(r1.error()));
-    ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
+    ASSERT_TRUE(r1) << emu::pretty(r1.error());
+    ASSERT_TRUE(r2) << emu::pretty(r2.error());
 
     auto v1 = r1.value();
     auto v2 = r2.value();
@@ -258,8 +258,8 @@ TEST(FromManifestAware, EmplaceViaManaged)
 
     auto r1 = ctx.from_manifest<sardine_test::EmplaceField>(manifest);
     auto r2 = ctx.from_manifest<sardine_test::EmplaceField>(manifest);
-    ASSERT_TRUE(r1) << fmt::to_string(emu::pretty(r1.error()));
-    ASSERT_TRUE(r2) << fmt::to_string(emu::pretty(r2.error()));
+    ASSERT_TRUE(r1) << emu::pretty(r1.error());
+    ASSERT_TRUE(r2) << emu::pretty(r2.error());
 
     auto v1 = r1.value();
     auto v2 = r2.value();
@@ -278,7 +278,7 @@ TEST(FromManifestAware, PlainValuesOnly)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<sardine_test::PlainValues>(manifest);
-    ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << emu::pretty(r.error());
 
     auto v = r.value();
     EXPECT_EQ(v.n, 13);
@@ -299,7 +299,7 @@ TEST(FromManifestAware, MultipleElementsInOneManifest)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<sardine_test::MultiBranch>(manifest);
-    ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << emu::pretty(r.error());
 
     auto v = r.value();
     EXPECT_FALSE(v.flag);
@@ -324,7 +324,7 @@ TEST(FromManifestAware, RecursiveManifestAwareResolution)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<sardine_test::NestedField>(manifest);
-    ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << emu::pretty(r.error());
 
     auto field = r.value();
     EXPECT_EQ(field.scale, 10);
@@ -422,7 +422,7 @@ TEST(FromManifestSpan, AliasesBackingMemory)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<std::span<int>>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     const std::span<int> sp = r.value().value;
     ASSERT_EQ(sp.size(), 4u);
@@ -447,7 +447,7 @@ TEST(FromManifestSpan, ConstElementReadsMutableBacking)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<std::span<const int>>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     const std::span<const int> sp = r.value().value;
     ASSERT_EQ(sp.size(), 3u);
@@ -465,7 +465,7 @@ TEST(FromManifestSpan, ClaimSpanDirectly)
 
     auto ctx = sardine::context{};
     auto c   = ctx.from_manifest<memory::request<std::span<int>>>(manifest);
-    ASSERT_TRUE(c) << "claim failed: " << fmt::to_string(emu::pretty(c.error()));
+    ASSERT_TRUE(c) << "claim failed: " << emu::pretty(c.error());
 
     const std::span<int> sp = c.value().value;
     ASSERT_EQ(sp.size(), 2u);
@@ -484,7 +484,7 @@ TEST(FromManifestMdspan, ContiguousRowMajorRoundTrip)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<md2_t>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     const md2_t md = r.value().value;
     ASSERT_EQ(md.rank(), 2u);
@@ -513,7 +513,7 @@ TEST(FromManifestMdspan, StridedRoundTripPreservesStrides)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<memory::request<md1s_t>>(manifest);
-    ASSERT_TRUE(r) << "from_manifest failed: " << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << "from_manifest failed: " << emu::pretty(r.error());
 
     const md1s_t md = r.value().value;
     ASSERT_EQ(md.rank(), 1u);
@@ -540,7 +540,7 @@ TEST(FromManifestSpan, NestedRequestSpanInManifestAwareType)
 
     auto ctx = sardine::context{};
     auto r   = ctx.from_manifest<sardine_test::SpanRequestField>(manifest);
-    ASSERT_TRUE(r) << fmt::to_string(emu::pretty(r.error()));
+    ASSERT_TRUE(r) << emu::pretty(r.error());
 
     auto field = r.value();
     ASSERT_EQ(field.values.size(), 5u);

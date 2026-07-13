@@ -8,6 +8,10 @@ The project is mid-refactor. The **core C++ lib** and **Python wrappers** are th
 
 ## Building
 
+### Activating
+
+To work with the project, just enable the virtual env inside `.venv`. If missing, create one with `uv`.
+
 ### C++ core (first build)
 
 ```sh

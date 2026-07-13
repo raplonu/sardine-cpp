@@ -37,6 +37,19 @@ static_assert(cpts::manifest_aware<sardine_test::MultiBranch>);
 static_assert(not cpts::not_manifest_aware<sardine_test::RequestField>);
 
 // =====================================================================
+// minimal_context_of<T>: recursively the most-derived of a type's
+// from_manifest arguments' minimal contexts; host-only types stay at the
+// sardine::context floor.
+// =====================================================================
+
+static_assert(std::same_as<minimal_context_of<memory::request<int&>>,       sardine::context>);
+static_assert(std::same_as<minimal_context_of<bool>,                        sardine::context>);
+static_assert(std::same_as<minimal_context_of<sardine_test::RequestField>,  sardine::context>);
+static_assert(std::same_as<minimal_context_of<sardine_test::EmplaceField>,  sardine::context>);
+static_assert(std::same_as<minimal_context_of<sardine_test::NestedField>,   sardine::context>);
+static_assert(std::same_as<minimal_context_of<sardine_test::MultiBranch>,   sardine::context>);
+
+// =====================================================================
 // Primary default_claim_mapper<T>: plain (not manifest-aware) types
 // =====================================================================
 

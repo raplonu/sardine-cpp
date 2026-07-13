@@ -9,8 +9,6 @@
 #include <emu/type_name.hpp>
 #include <emu/utility.hpp>
 
-#include <boost/callable_traits/args.hpp>
-
 #include <pybind11/pybind11.h>
 #include <type_traits>
 
@@ -43,31 +41,19 @@ namespace sardine
             cls.def_static("__make_manifest__", &T::make_manifest);
         }
 
-        // Mirrors __make_manifest__ above, but for reading. T::from_manifest's
-        // own signature tells us what it needs: if it takes (Ctx&, json::value)
-        // directly, Ctx is a hard requirement (e.g. a packaged producer/
-        // consumer/box bypassing the detail::converter machinery) and we must
-        // bind exactly that type — ctx.from_manifest<T> uses C++23 deducing-
-        // this, so the context's *static* type at the call site is what
-        // determines dispatch (no virtual dispatch involved), and a lambda
-        // bound with the wrong static type would fail to compile/resolve.
-        // Otherwise T::from_manifest's arguments are independently resolved
-        // via detail::converter, and its reader is templated over any
-        // cpts::context, so a base sardine::context& works for every concrete
-        // context (including sequenced::context, via a safe implicit upcast).
+        // Mirrors __make_manifest__ above, but for reading. Bind the context
+        // parameter to T's minimal_context_type — the least-derived context
+        // able to resolve T, computed recursively from its from_manifest
+        // arguments (see manifest_reader / from_manifest_minimal_context_t).
+        // ctx.from_manifest<T> uses C++23 deducing-this, so the context's
+        // *static* type at the call site drives dispatch (no virtual dispatch).
+        // Binding minimal_context_type& means a more-derived Python context
+        // (e.g. sequenced.Context for a T needing only sardine::context) still
+        // binds via a safe upcast, while a T that genuinely needs a derived
+        // context correctly rejects a base one.
         if constexpr (cpts::has_from_manifest<T>) {
-            using Fn = decltype(&T::from_manifest);
-            using args_tuple = boost::callable_traits::args_t<Fn>;
-
-            static_assert(std::tuple_size_v<args_tuple> == 2, "T::from_manifest must take exactly two arguments: a context and a json::value");
-
-            using first_arg  = std::remove_cvref_t<std::tuple_element_t<0, args_tuple>>;
-            using second_arg = std::remove_cvref_t<std::tuple_element_t<1, args_tuple>>;
-
-            static_assert(cpts::context<first_arg>, "T::from_manifest must take a context as its first argument");
-            static_assert(std::same_as<second_arg, json::value>, "T::from_manifest must take a json::value as its second argument");
-
-            cls.def_static("__from_manifest__", [](first_arg& ctx, const json::value& manifest) -> T {
+            using ctx_t = minimal_context_of<T>;
+            cls.def_static("__from_manifest__", [](ctx_t& ctx, const json::value& manifest) -> T {
                 return ctx.template from_manifest_or_throw<T>(manifest);
             });
         }

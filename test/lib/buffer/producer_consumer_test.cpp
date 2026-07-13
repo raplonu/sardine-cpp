@@ -12,6 +12,11 @@ using namespace sardine;
 namespace
 {
 
+    // Packaged (producer/consumer/box) types require their exact context, so
+    // their minimal context is sequenced::context, not the sardine::context floor.
+    static_assert(std::same_as<minimal_context_of<sequenced::producer<int&>>, sequenced::context>);
+    static_assert(std::same_as<minimal_context_of<sequenced::consumer<int&>>, sequenced::context>);
+
     TEST(ProducerConsumer, RingIntegerProCon)
     {
         constexpr auto shm_name = "ProducerConsumer.RingIntegerProCon";

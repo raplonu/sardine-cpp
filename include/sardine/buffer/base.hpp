@@ -182,6 +182,10 @@ namespace spe
         using value_type = typename T::value_type;
         using package_type = buffer::package<context_type>;
 
+        // Packaged types (producer/consumer/box) require their exact context.
+        using minimal_context_type = context_type;
+
+        //TODO: check if ctx needs to be templatized.
         static auto from_manifest(context_type& ctx, const json::value& jv) -> result<T> {
             const auto manifest = SARDINE_JSON_UNWRAP(jv.try_as_object());
 

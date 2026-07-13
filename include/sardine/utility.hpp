@@ -1,15 +1,113 @@
 #pragma once
 
 #include <sardine/type.hpp>
+#include <sardine/fwd.hpp>
 
 #include <fmt/format.h>
 
 #include <boost/interprocess/shared_memory_object.hpp>
 #include <boost/hana/core/make.hpp>
+#include <boost/callable_traits/args.hpp>
 
 #include <type_traits>
 #include <stdexcept>
 #include <ranges>
+#include <tuple>
+
+namespace sardine
+{
+
+    // Forward declaration so the metaprogramming below can query each argument's
+    // reader without pulling in <sardine/manifest/mapper.hpp> (which includes this
+    // header). Only instantiated later, once the real specializations are visible.
+namespace spe
+{
+    template<typename T>
+    struct manifest_reader;
+}
+
+    // --- minimal context type computation ---------------------------------
+    //
+    // Each type resolvable from a manifest has a `minimal_context_type`: the
+    // least-derived context able to resolve it. A reader may declare one; if it
+    // does not, sardine::context (the floor) is assumed — so only readers needing
+    // a *more derived* context (e.g. sequenced buffers) have to opt in. A
+    // manifest-aware type resolves each argument of its static `from_manifest`
+    // recursively, so its own minimal context is the *most derived* of its
+    // arguments' minimal contexts. All those contexts must sit on a single
+    // inheritance line; otherwise no context satisfies every argument.
+
+namespace detail
+{
+    // minimal_context_of<T>: the reader's declared minimal_context_type, or
+    // sardine::context when it declares none.
+    template<typename T, typename = void>
+    struct minimal_context_of_impl
+    {
+        using type = context;
+    };
+
+    template<typename T>
+    struct minimal_context_of_impl<T, std::void_t<typename spe::manifest_reader<T>::minimal_context_type>>
+    {
+        using type = typename spe::manifest_reader<T>::minimal_context_type;
+    };
+
+    // The more-derived of two context types, asserting they are comparable.
+    template<typename A, typename B>
+    struct more_derived_context
+    {
+        static_assert(std::is_base_of_v<A, B> or std::is_base_of_v<B, A>,
+            "sardine: incompatible minimal context types — two from_manifest "
+            "arguments require context types that are not on a single inheritance "
+            "line (e.g. sequenced vs cuda). They must form a strict chain.");
+
+        using type = std::conditional_t<std::is_base_of_v<A, B>, B, A>;
+    };
+
+} // namespace detail
+
+    template<typename T>
+    using minimal_context_of = typename detail::minimal_context_of_impl<T>::type;
+
+    // Fold a pack of context types to the most derived; sardine::context is the
+    // identity/floor, so an empty pack (or all-plain arguments) yields context.
+    template<typename... Cs>
+    struct most_derived_context
+    {
+        using type = context;
+    };
+
+    template<typename C, typename... Rest>
+    struct most_derived_context<C, Rest...>
+    {
+        using type = typename detail::more_derived_context<
+            C, typename most_derived_context<Rest...>::type>::type;
+    };
+
+    template<typename... Cs>
+    using most_derived_context_t = typename most_derived_context<Cs...>::type;
+
+namespace detail
+{
+    template<typename ArgsTuple>
+    struct from_manifest_minimal_context;
+
+    template<typename... Args>
+    struct from_manifest_minimal_context<std::tuple<Args...>>
+    {
+        using type = most_derived_context_t< minimal_context_of<std::remove_cvref_t<Args>>... >;
+    };
+
+} // namespace detail
+
+    // The minimal context required to resolve a type whose static `from_manifest`
+    // is `Fn`: the most derived of the minimal contexts of each of its arguments.
+    template<typename Fn>
+    using from_manifest_minimal_context_t =
+        typename detail::from_manifest_minimal_context< boost::callable_traits::args_t<Fn> >::type;
+
+} // namespace sardine
 
 namespace sardine
 {

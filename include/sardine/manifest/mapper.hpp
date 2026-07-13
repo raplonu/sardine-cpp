@@ -3,6 +3,7 @@
 #include <sardine/concepts.hpp>
 #include <sardine/type.hpp>
 #include <sardine/type/json.hpp>
+#include <sardine/utility.hpp>
 
 namespace sardine
 {
@@ -69,6 +70,9 @@ namespace spe
     template<cpts::has_from_manifest T>
     struct default_manifest_reader<T>
     {
+        // Recursively the most derived of the arguments' minimal contexts.
+        using minimal_context_type = from_manifest_minimal_context_t<decltype(&T::from_manifest)>;
+
         template<cpts::context Ctx>
         static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<T> {
             auto array = SARDINE_JSON_UNWRAP(jv.try_as_array()).get(); //TODO: find something cleaner
@@ -81,6 +85,9 @@ namespace spe
     template<cpts::has_json_from T>
     struct default_manifest_reader<T>
     {
+        // Plain JSON values need nothing from the context.
+        using minimal_context_type = sardine::context;
+
         template<cpts::context Ctx>
         static auto from_manifest(const Ctx&, const json::value& jv) -> result<T> {
             return json::as_sardine_result(try_value_to<T>(jv));

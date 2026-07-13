@@ -21,8 +21,8 @@ def test_region_host_local_create_accepts_uuid():
     assert len(view) == 128
 
 
-@pytest.mark.skip(reason="memoryview outlives the container that owns the mmap; write segfaults")
 def test_region_host_local_roundtrip():
     tag = uuid.uuid4()
-    _sardine.region.host.local.create(tag, 128)[0] = 42
+    region = _sardine.region.host.local.create(tag, 128)  # keep alive: local memory lives only while a handle exists
+    region[0] = 42
     assert _sardine.region.host.local.open(tag)[0] == 42

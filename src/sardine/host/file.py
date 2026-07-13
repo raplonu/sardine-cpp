@@ -2,8 +2,9 @@
 from sardine._sardine.region.host import file as bytes
 
 import numpy as np
+import numpy.typing as npt
 
-def open(name: str, dtype = float, read_only: bool = False) -> np.ndarray:
+def open(name: str, dtype: npt.DTypeLike = float, read_only: bool = False) -> np.ndarray:
     """
     @brief Opens a file-backed memory-mapped region.
 
@@ -16,7 +17,7 @@ def open(name: str, dtype = float, read_only: bool = False) -> np.ndarray:
 
     return np.frombuffer(memory_v, dtype=dtype)
 
-def create(name: str, size: int, dtype = float, read_only: bool = False) -> np.ndarray:
+def create(name: str, size: int, dtype: npt.DTypeLike = float, read_only: bool = False) -> np.ndarray:
     """
     @brief Creates a file-backed memory-mapped region.
 
@@ -32,7 +33,7 @@ def create(name: str, size: int, dtype = float, read_only: bool = False) -> np.n
 
     return np.frombuffer(memory_v, dtype=dtype)
 
-def open_or_create(name: str, size: int, dtype = float, read_only: bool = False) -> np.ndarray:
+def open_or_create(name: str, size: int, dtype: npt.DTypeLike = float, read_only: bool = False) -> np.ndarray:
     """
     @brief Opens or creates a file-backed memory-mapped region.
 

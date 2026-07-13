@@ -116,9 +116,13 @@ namespace sardine::region::host
         return try_emplace_invoke(ressource_identifier{.name = abs_str, .r_kind = ressource_kind::file} , [s = abs_str, size] {
             {
                 std::filebuf fbuf;
+                // Open the file in read/write mode, truncating it to zero length if it already exists, and in binary mode.
                 fbuf.open(s.c_str(), std::ios_base::in | std::ios_base::out
                                     | std::ios_base::trunc | std::ios_base::binary);
+                // Seek to the position size - 1 from the beginning of the file.
                 fbuf.pubseekoff(static_cast<std::streamoff>(size) - 1, std::ios_base::beg);
+                // actually extend the file; seek alone leaves size at 0, causing mmap EINVAL
+                fbuf.sputc(0);
             }
             auto res = boost::interprocess::file_mapping(s.c_str(), boost::interprocess::read_write);
             return new mapped_memory_handle(m_region(res, boost::interprocess::read_write));
@@ -130,9 +134,12 @@ namespace sardine::region::host
         return try_emplace_invoke(ressource_identifier{.name = abs_str, .r_kind = ressource_kind::file} , [s = abs_str, size] {
             {
                 std::filebuf fbuf;
+                // Open the file in read/write mode, truncating it to zero length if it already exists, and in binary mode.
                 fbuf.open(s.c_str(), std::ios_base::in | std::ios_base::out
                                     | std::ios_base::trunc | std::ios_base::binary);
+                // Seek to the position size - 1 from the beginning of the file.
                 fbuf.pubseekoff(static_cast<std::streamoff>(size) - 1, std::ios_base::beg);
+                // actually extend the file; seek alone leaves size at 0, causing mmap EINVAL
                 fbuf.sputc(0);
             }
             auto res = boost::interprocess::file_mapping(s.c_str(), boost::interprocess::read_write);

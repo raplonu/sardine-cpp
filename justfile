@@ -40,12 +40,15 @@ cpp-build build_type="release":
 python-build:
     uv pip install -ve . --no-build-isolation -C build-dir=build/wheel
 
-# Run tests
+# Run tests (C++ suite only; use `just python-test` for Python)
 test build_type="release":
     just cpp-test {{build_type}}
 
 cpp-test build_type="release":
     ctest --preset conan-{{build_type}}
+
+python-test *args:
+    uv run --no-sync pytest {{args}}
 
 package:
     cibuildwheel --platform linux --output-dir wheelhouse

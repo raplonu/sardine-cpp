@@ -37,7 +37,7 @@ namespace
 
     //     auto maybe_d_span2 = sardine::from_url<std::span<int>>(*maybe_url);
 
-    //     ASSERT_TRUE(maybe_d_span2) << "Could not open url: " << fmt::to_string(emu::pretty(maybe_d_span2.error())) << " url: " << maybe_url.value();
+    //     ASSERT_TRUE(maybe_d_span2) << "Could not open url: " << emu::pretty(maybe_d_span2.error()) << " url: " << maybe_url.value();
 
     //     auto d_span2 = maybe_d_span2.value();
 

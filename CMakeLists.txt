@@ -125,16 +125,17 @@ else() # When building the python wheel
     pybind11_add_module(_sardine
         src/python/_sardine.cpp
         src/python/dlpack.cpp
-        # src/python/context.cpp
+        src/python/context.cpp
+        src/python/memory.cpp
         # src/python/mapping.cpp
         # src/python/buffer.cpp
         # src/python/package.cpp
 
-        # src/python/managed.cpp
 
+        src/python/region/managed.cpp
         src/python/region/host.cpp
 
-        # src/python/utility/sync.cpp
+        src/python/utility/sync.cpp
     )
 
     # TODO: check if needed.

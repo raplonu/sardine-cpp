@@ -37,14 +37,16 @@ namespace sardine::json
         if      (py::isinstance<py::str>(obj))
             return value(obj.cast<std::string>());
 
+        // bool must be checked before int: Python's bool is a subclass of int,
+        // so py::isinstance<py::int_> also matches True/False.
+        else if (py::isinstance<py::bool_>(obj))
+            return value(obj.cast<bool>());
+
         else if (py::isinstance<py::int_>(obj))
             return value(obj.cast<long long>());
 
         else if (py::isinstance<py::float_>(obj))
             return value(obj.cast<double>());
-
-        else if (py::isinstance<py::bool_>(obj))
-            return value(obj.cast<bool>());
 
         else if (py::isinstance<py::dict>(obj))
             return as_json_dict(obj.cast<py::dict>());
@@ -116,7 +118,7 @@ struct type_caster<sardine::json::value> {
 
     // Conversion part 2 (C++ -> Python)
     static handle cast(sardine::json::value src, return_value_policy, handle) {
-        return sardine::json::as_pyobject(src);
+        return sardine::json::as_pyobject(src).release();
     }
 
     PYBIND11_TYPE_CASTER(sardine::json::value, _("boost::json::value"));
@@ -134,7 +136,7 @@ struct type_caster<sardine::json::object> {
 
     // Conversion part 2 (C++ -> Python)
     static handle cast(sardine::json::object src, return_value_policy, handle) {
-        return sardine::json::as_pyobject(src);
+        return sardine::json::as_pyobject(src).release();
     }
 
     PYBIND11_TYPE_CASTER(sardine::json::object, _("boost::json::object"));
@@ -152,7 +154,7 @@ struct type_caster<sardine::json::array> {
 
     // Conversion part 2 (C++ -> Python)
     static handle cast(sardine::json::array src, return_value_policy, handle) {
-        return sardine::json::as_pyobject(src);
+        return sardine::json::as_pyobject(src).release();
     }
 
     PYBIND11_TYPE_CASTER(sardine::json::array, _("boost::json::array"));

@@ -1,11 +1,15 @@
 #pragma once
 
 #include <pybind11/pytypes.h>
-#include <sardine/manifest.hpp>
+#include <sardine/concepts.hpp>
+#include <sardine/context.hpp>
+#include <sardine/mapping_descriptor/type_mapper.hpp>
 #include <sardine/python/cast/json.hpp>
 
 #include <emu/type_name.hpp>
 #include <emu/utility.hpp>
+
+#include <boost/callable_traits/args.hpp>
 
 #include <pybind11/pybind11.h>
 #include <type_traits>
@@ -33,16 +37,38 @@ namespace sardine
 
         using mapper_t = sardine::type_mapper<requested_type>;
 
-        // cls.def_static("__make_manifest__", T::make_manifest);
+        // Only types that opt in (via a static T::make_manifest) get the method;
+        // sardine.make_manifest() in Python falls back to TypeError otherwise.
+        if constexpr (cpts::has_make_manifest<T>) {
+            cls.def_static("__make_manifest__", &T::make_manifest);
+        }
 
-        if constexpr (cpts::needs_context<T>) {
-            using context_type = sardine::context_type<T>;
-            cls.def_static("__from_manifest__", [](context_type& ctx, const json::array& manifest) -> T {
-                return sardine::from_manifest_or_throw<T>(ctx, manifest);
-            });
-        } else {
-            cls.def_static("__from_manifest__", [](const json::array& manifest) -> T {
-                return sardine::memory::from_manifest_or_throw<T>(manifest);
+        // Mirrors __make_manifest__ above, but for reading. T::from_manifest's
+        // own signature tells us what it needs: if it takes (Ctx&, json::value)
+        // directly, Ctx is a hard requirement (e.g. a packaged producer/
+        // consumer/box bypassing the detail::converter machinery) and we must
+        // bind exactly that type — ctx.from_manifest<T> uses C++23 deducing-
+        // this, so the context's *static* type at the call site is what
+        // determines dispatch (no virtual dispatch involved), and a lambda
+        // bound with the wrong static type would fail to compile/resolve.
+        // Otherwise T::from_manifest's arguments are independently resolved
+        // via detail::converter, and its reader is templated over any
+        // cpts::context, so a base sardine::context& works for every concrete
+        // context (including sequenced::context, via a safe implicit upcast).
+        if constexpr (cpts::has_from_manifest<T>) {
+            using Fn = decltype(&T::from_manifest);
+            using args_tuple = boost::callable_traits::args_t<Fn>;
+
+            static_assert(std::tuple_size_v<args_tuple> == 2, "T::from_manifest must take exactly two arguments: a context and a json::value");
+
+            using first_arg  = std::remove_cvref_t<std::tuple_element_t<0, args_tuple>>;
+            using second_arg = std::remove_cvref_t<std::tuple_element_t<1, args_tuple>>;
+
+            static_assert(cpts::context<first_arg>, "T::from_manifest must take a context as its first argument");
+            static_assert(std::same_as<second_arg, json::value>, "T::from_manifest must take a json::value as its second argument");
+
+            cls.def_static("__from_manifest__", [](first_arg& ctx, const json::value& manifest) -> T {
+                return ctx.template from_manifest_or_throw<T>(manifest);
             });
         }
 

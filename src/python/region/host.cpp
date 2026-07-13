@@ -1,9 +1,9 @@
 #include <emu/assert.hpp>
 #include <sardine/region/host.hpp>
-#include <sardine/region/host/manager.hpp>
 
 #include <emu/pybind11/cast/span.hpp>
 #include <emu/pybind11/cast/cstring_view.hpp>
+#include <sardine/python/cast/uuid.hpp>
 
 #include <pybind11/stl.h>
 
@@ -22,7 +22,6 @@ namespace sardine
 
         {
             auto shm = m.def_submodule("shm", "shm submodule");
-
 
             shm.def("open", [](std::string name, bool read_only) -> py::memoryview {
                 auto data = region::host::open_shm(name, read_only);
@@ -168,6 +167,36 @@ namespace sardine
             //         py::str() // dummy handle to avoid copying the data.
             //     );
             // }, py::arg("name"), py::arg("shape"), py::arg("dtype"));
+        }
+        {
+            auto local = m.def_submodule("local", "local (anonymous shared memory) submodule");
+
+            local.def("open", [](uuid tag) -> py::memoryview {
+                auto data = region::host::open_local(tag);
+                return py::memoryview::from_memory(
+                    reinterpret_cast<void*>(data.data()),
+                    static_cast<py::ssize_t>(data.size()),
+                    /*readonly=*/false
+                );
+            }, py::arg("tag"));
+
+            local.def("create", [](uuid tag, std::size_t size) -> py::memoryview {
+                auto data = region::host::create_local(tag, size);
+                return py::memoryview::from_memory(
+                    reinterpret_cast<void*>(data.data()),
+                    static_cast<py::ssize_t>(data.size()),
+                    /*readonly=*/false
+                );
+            }, py::arg("tag"), py::arg("size"));
+
+            local.def("open_or_create", [](uuid tag, std::size_t size) -> py::memoryview {
+                auto data = region::host::open_or_create_local(tag, size);
+                return py::memoryview::from_memory(
+                    reinterpret_cast<void*>(data.data()),
+                    static_cast<py::ssize_t>(data.size()),
+                    /*readonly=*/false
+                );
+            }, py::arg("tag"), py::arg("size"));
         }
 
     }

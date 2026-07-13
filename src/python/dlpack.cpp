@@ -1,7 +1,7 @@
 #include <emu/detail/dlpack_types.hpp>
 #include <emu/pybind11/numpy.hpp>
 
-#include <sardine/type.hpp>
+#include <sardine/type/dlpack.hpp>
 
 #include <pybind11/pybind11.h>
 #include <pybind11/numpy.h>
@@ -13,6 +13,8 @@ namespace sardine
 {
 
     void register_dlpack_types(py::module_ m) {
+        using namespace sardine::dlpack;
+
 
         py::enum_<device_type_t>(m, "DeviceType")
             .value("CPU", kDLCPU)

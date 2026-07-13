@@ -24,6 +24,7 @@ dependencies = [
 [project.optional-dependencies]
 milk = ["cosmic-sardine-milk"]
 cuda = ["cosmic-sardine-cuda"]
+test = ["pytest>=8"]
 
 [project.scripts]
 sardine-cli = "sardine_cli.cli:main"
@@ -36,26 +37,20 @@ cosmic-sardine-milk = { workspace = true }
 members = ["cuda", "milk", "project_name", "example/python-hello-world/python-hello-world"]
 
 [build-system]
-requires = ["scikit-build-core >=0.10.3", "pybind11 >= 2.13.6", "conan >= 2.8.0", "cmake >= 3.28"]
-build-backend = "scikit_build_core.build"
+requires = ["conan-py-build >=0.5.3", "conan >= 2.8.0"]
+build-backend = "conan_py_build.build"
 
-[tool.scikit-build]
-# path to the wrapper CMakeLists.txt file
-editable.rebuild = true
+[tool.conan-py-build]
+conanfile-path = "."
+# Enable the pybind11 extension in the sardine recipe. Applied to both
+# `conan build` and `conan export-pkg` invocations by the backend.
+extra-arguments = ["-o", "&:python_module=True"]
 
-# Setuptools-style build caching in build directory
-build-dir = "build/{wheel_tag}"
+[tool.conan-py-build.wheel]
+packages = ["src/sardine", "src/sardine_cli"]
 
-#TODO: audit the 2 following options
-# Protect the configuration against future changes in scikit-build-core
-minimum-version = "0.10"
-# Build stable ABI wheels for CPython 3.12+
-wheel.py-api = "cp312"
-wheel.packages = ["src/sardine", "src/sardine_cli"]
-
-[tool.scikit-build.cmake.define]
-# Use conan for dependencies directly in CMake
-CMAKE_PROJECT_TOP_LEVEL_INCLUDES = "cmake/conan_provider.cmake"
+[tool.pytest.ini_options]
+testpaths = ["test/sardine"]
 
 [tool.cibuildwheel]
 # before-all = "uname -a"

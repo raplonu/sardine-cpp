@@ -2,19 +2,17 @@ cmake_minimum_required(VERSION 3.27)
 
 project(sardine VERSION 0.1.0 LANGUAGES CXX)
 
-option(CONAN_ARGS "Additional conan args" "")
-
 # Always generates compile_commands.json. Used by clangd and other tools.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Only when building the python module
-if(SKBUILD)
-    set(CONAN_INSTALL_ARGS "--build=missing;--options=sardine/*:python_module=True;")
-    if (CONAN_ARGS)
-        set(CONAN_INSTALL_ARGS "${CONAN_INSTALL_ARGS};${CONAN_ARGS}")
-    endif()
-    # We install all the libs next to each other in the sardine package.
-    # Let them simply link together when installed.
+# Toggled on by conanfile.py (via CMakeToolchain cache variable) when the
+# Python wheel is being built. When ON we additionally build the pybind11
+# extension and install everything under the `sardine` python package.
+option(SARDINE_BUILD_PYTHON_MODULE "Build the _sardine Python extension" OFF)
+
+if(SARDINE_BUILD_PYTHON_MODULE)
+    # Extension and shared libs live next to each other in the sardine package
+    # so the loader can resolve them with $ORIGIN.
     set(CMAKE_INSTALL_RPATH "$ORIGIN")
 endif()
 
@@ -107,24 +105,26 @@ target_link_libraries(sardine PUBLIC
     emu::core
 )
 
-if (NOT SKBUILD)
+if (NOT SARDINE_BUILD_PYTHON_MODULE)
 
     # Only install the headers when building the C++ library.
     install(TARGETS sardine
         FILE_SET HEADERS
     )
 
-else() # When building with scikit-build
+else() # When building the python wheel
 
-    # in this configuration, pybind11 can't find the python interpreter by itself.
-    find_package(Python 3.8
-        REQUIRED COMPONENTS Interpreter Development.Module
-        OPTIONAL_COMPONENTS Development.SABIModule)
+    # Pybind11 needs help locating the Python interpreter/development module
+    # when driven from conan-py-build.
+    set(PYBIND11_FINDPYTHON ON)
+    # find_package(Python 3.10
+    #     REQUIRED COMPONENTS Interpreter Development.Module
+    #     OPTIONAL_COMPONENTS Development.SABIModule)
     find_package(pybind11 CONFIG REQUIRED)
 
     pybind11_add_module(_sardine
         src/python/_sardine.cpp
-        # src/python/dlpack.cpp
+        src/python/dlpack.cpp
         # src/python/context.cpp
         # src/python/mapping.cpp
         # src/python/buffer.cpp
@@ -132,26 +132,26 @@ else() # When building with scikit-build
 
         # src/python/managed.cpp
 
-        # src/python/region/host.cpp
+        src/python/region/host.cpp
 
-        src/python/utility/sync.cpp
+        # src/python/utility/sync.cpp
     )
 
+    # TODO: check if needed.
     set_target_properties(_sardine PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     target_include_directories(_sardine PUBLIC include)
 
-    target_compile_features(_sardine PUBLIC cxx_std_20)
+    target_compile_features(_sardine PUBLIC cxx_std_23)
 
     target_link_libraries(_sardine PRIVATE sardine emu::python)
 
-    # Install the python module in the sardine python package.
+    # Install the python extension and the sardine shared library side by side
+    # inside the wheel's `sardine/` package. conan-py-build handles RPATH
+    # patching and bundling of the remaining runtime dependencies from
+    # `.conan-libs/`.
     install(TARGETS _sardine LIBRARY DESTINATION sardine)
-
-    # We also copy every shared libraries to the destination
-    install(TARGETS sardine DESTINATION sardine)
-    file(GLOB SHARED_LIBS "${CMAKE_BINARY_DIR}/[!_]*.so*")
-    install(FILES ${SHARED_LIBS} DESTINATION sardine)
+    install(TARGETS sardine LIBRARY DESTINATION sardine)
 
 endif()
 

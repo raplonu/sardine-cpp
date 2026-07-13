@@ -6,24 +6,24 @@ find_package(GTest REQUIRED)
 include(GoogleTest)
 
 add_executable(sardinetest
-    src/main.cpp
+    lib/main.cpp
 
     # Core sardine features
     # src/mapping_test.cpp
-    src/json_test.cpp
+    lib/json_test.cpp
     # src/view_test.cpp
-    src/sync/barrier_test.cpp
-    src/sync/spin_lock_test.cpp
+    lib/sync/barrier_test.cpp
+    lib/sync/spin_lock_test.cpp
 
     # Memory package: regions, claiming, mappers
-    src/memory/from_manifest_test.cpp
-    src/region/host_test.cpp
-    src/region/managed_test.cpp
-    src/region/cache_test.cpp
+    lib/memory/from_manifest_test.cpp
+    lib/region/host_test.cpp
+    lib/region/managed_test.cpp
+    lib/region/cache_test.cpp
 
     # Buffer layer
-    src/buffer/box_test.cpp
-    src/buffer/producer_consumer_test.cpp
+    lib/buffer/box_test.cpp
+    lib/buffer/producer_consumer_test.cpp
 )
 
 target_include_directories(sardinetest PRIVATE include)

@@ -47,7 +47,7 @@ namespace interface
 
         virtual const sardine::interface::mapping_descriptor& mapping() const = 0;
     };
-    
+
 } // namespace interface
 
     template<typename Ctx>

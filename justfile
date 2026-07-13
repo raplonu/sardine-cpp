@@ -14,7 +14,7 @@ cpp-install *args:
 
 # Install sardine-python
 python-install *args:
-    pip install .  {{args}}
+    pip install . --no-build-isolation -C build-dir=build/wheel {{args}}
 
 # Install sardine in developer mode (editable) in conan and pip
 dev *args:
@@ -28,7 +28,7 @@ cpp-dev *args:
     -@cp build/*/compile_commands.json build/
 
 python-dev *args:
-    pip install -ve . --no-build-isolation {{args}}
+    uv pip install -ve . --no-build-isolation -C build-dir=build/wheel {{args}}
 
 build build_type="release":
     just cpp-build {{build_type}}
@@ -38,7 +38,7 @@ cpp-build build_type="release":
     cmake --build --preset "conan-{{build_type}}"
 
 python-build:
-    pip install -ve . --no-build-isolation -Ceditable.rebuild=true
+    uv pip install -ve . --no-build-isolation -C build-dir=build/wheel
 
 # Run tests
 test build_type="release":

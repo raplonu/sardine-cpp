@@ -1,17 +1,6 @@
 
 from .utils import *
-
-# from .host import shm, file
-# from .managed import Managed
-
-# from . import cache
-
-# # from . import milk
-
-# from .url import from_url, query, url_of
-
-# from . import sync
-
+from . import _sardine
 
 # # __all__ = ['from_url', 'url_of', 'query',
 # #            'ndarray',

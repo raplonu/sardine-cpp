@@ -1,10 +1,10 @@
-#include <sardine/manifest.hpp>
-#include <sardine/error.hpp>
+// #include <sardine/manifest.hpp>
+// #include <sardine/error.hpp>
 // #include <sardine/mapper.hpp>
 // #include <sardine/python/cast/url.hpp>
 // #include <sardine/sink.hpp>
 
-#include <emu/pybind11.hpp>
+// #include <emu/pybind11.hpp>
 
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
@@ -18,13 +18,13 @@ namespace py = pybind11;
 namespace sardine
 {
     void register_dlpack_types(py::module_ m);
-    void register_context(py::module_ m);
-    void register_mapping(py::module_ m);
-    void register_buffer(py::module_ m);
-    void register_package(py::module_ m);
+//     void register_context(py::module_ m);
+//     void register_mapping(py::module_ m);
+//     void register_buffer(py::module_ m);
+//     void register_package(py::module_ m);
 
-    void register_shm_managed(py::module_ m);
-    void register_shm_sync(py::module_ m);
+//     void register_shm_managed(py::module_ m);
+//     void register_shm_sync(py::module_ m);
     void register_region_host(py::module_ m);
 
 
@@ -32,6 +32,7 @@ namespace sardine
 
 PYBIND11_MODULE(_sardine, m) {
     using namespace sardine;
+    fmt::print("Hello sardine !!\n");
 
 #if !defined(NDEBUG)
     fmt::print("info: sardine is module compiled in debug mode\n");
@@ -39,14 +40,16 @@ PYBIND11_MODULE(_sardine, m) {
 
     m.doc() = "pybind11 _sardine plugin";
 
-    // register_dlpack_types(m);
+
+
+    register_dlpack_types(m);
     // register_context(m);
     // register_mapping(m);
     // register_buffer(m);
     // register_package(m);
 
-    // auto region = m.def_submodule("region", "region submodule");
-    // register_region_host(region.def_submodule("host", "host region submodule"));
+    auto region = m.def_submodule("region", "region submodule");
+    register_region_host(region.def_submodule("host", "host region submodule"));
 
     // register_shm_managed(m.def_submodule("managed", "managed submodule"));
     // register_shm_sync(m.def_submodule("sync", "sync submodule"));

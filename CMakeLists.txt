@@ -52,7 +52,6 @@ target_sources(sardine
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/cast/json.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/managed_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/type_mapper.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/manifest_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/sardine_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host/utility.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/manager.hpp

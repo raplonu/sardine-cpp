@@ -59,8 +59,7 @@ namespace spe
         // Memory requests resolve against any context.
         using minimal_context_type = sardine::context;
 
-        template<cpts::context Ctx>
-        static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<memory::request<T>> {
+        static auto from_manifest(sardine::context& ctx, const json::value& jv) -> result<memory::request<T>> {
             const auto manifest = SARDINE_JSON_UNWRAP(jv.try_as_object());
 
             using type = T;

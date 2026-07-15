@@ -43,10 +43,10 @@ namespace sardine
         ;
 
         sardine_register(semaphore);
-        // register_managed(semaphore)
-        //     .add_init([](create_proxy& proxy, int init_value) -> semaphore_t& {
-        //         return proxy.create<semaphore_t>(init_value);
-        //     }, "init_value"_a = 0);
+        register_managed(semaphore)
+            .add_init([](create_proxy proxy, int init_value) -> semaphore_t& {
+                return proxy.create<semaphore_t>(init_value);
+            }, "init_value"_a = 0);
 
         // #########
         // # Mutex #
@@ -69,8 +69,8 @@ namespace sardine
         ;
 
         sardine_register(mutex);
-        // register_managed(mutex)
-        //     .add_default();
+        register_managed(mutex)
+            .add_default();
 
         // ############
         // # SpinLock #
@@ -91,10 +91,10 @@ namespace sardine
         ;
 
         sardine_register(spin_lock);
-        // register_managed(spin_lock)
-        //     .add_init([](create_proxy& proxy, LockState init_value, bool sleep) -> SpinLock {
-        //         return SpinLock(&proxy.create<lock_state>(init_value), sleep);
-        //     }, "init_value"_a = LockState::Locked, "sleep"_a = false);
+        register_managed(spin_lock)
+            .add_init([](create_proxy proxy, LockState init_value, bool sleep) -> SpinLock {
+                return SpinLock(&proxy.create<lock_state>(init_value), sleep);
+            }, "init_value"_a = LockState::Locked, "sleep"_a = false);
 
         // ###########
         // # Barrier #
@@ -125,7 +125,7 @@ namespace sardine
 
         // sardine_register(barrier);
         // // register_managed(barrier)
-        // //     .add_init([](create_proxy& proxy, py::list py_waiters, py::list py_notifiers) -> Barrier& {
+        // //     .add_init([](create_proxy proxy, py::list py_waiters, py::list py_notifiers) -> Barrier& {
         // //         auto waiters = py::cast<std::vector<WaiterConfig>>(py_waiters);
         // //         auto notifiers = py::cast<std::vector<NotifierConfig>>(py_notifiers);
 

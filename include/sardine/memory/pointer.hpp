@@ -56,6 +56,7 @@ namespace memory
     {
         using factory_type = Factory;
         using value_type   = boost::callable_traits::return_type_t<Factory>;
+        using args_tuple    = boost::callable_traits::args_t<Factory>;
 
         region::managed::return_type<value_type> value;
     };
@@ -109,20 +110,23 @@ namespace spe
     struct default_manifest_reader<RequestFn>
     {
         using value_type = typename RequestFn::value_type;
+        using args_tuple = typename RequestFn::args_tuple;
+
+        // Recursively the most derived of the arguments' minimal contexts.
+        using minimal_context_type = typename detail::from_manifest_minimal_context<args_tuple>::type;
 
         template<cpts::context Ctx>
             requires cpts::managed_request_fn<RequestFn>
         static auto from_manifest(Ctx& ctx, const json::value& jv) -> result<RequestFn> {
-            using Factory = typename RequestFn::factory_type;
-            using value_t = typename RequestFn::value_type;
+            using factory_type = typename RequestFn::factory_type;
 
             const auto manifest = SARDINE_JSON_UNWRAP(jv.try_as_object());
 
             auto ptr   = EMU_UNWRAP(json::try_access_value_to<memory::pointer>(manifest, region::managed::ptr_key));
             auto args  = EMU_UNWRAP(json::try_access_value_to<json::array>(manifest, region::managed::args_key));
 
-            auto value = EMU_UNWRAP(json::convert_and_call(Factory{}, detail::converter{ctx}, args));
-            auto [ref, region] = std::move(ptr).template open_or_create<value_t>(std::move(value));
+            auto value = EMU_UNWRAP(json::convert_and_call(factory_type{}, detail::converter{ctx}, args));
+            auto [ref, region] = std::move(ptr).template open_or_create<value_type>(std::move(value));
 
             ctx.keep_alive(std::move(region));
 

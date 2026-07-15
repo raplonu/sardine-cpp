@@ -88,8 +88,7 @@ namespace spe
         // Plain JSON values need nothing from the context.
         using minimal_context_type = sardine::context;
 
-        template<cpts::context Ctx>
-        static auto from_manifest(const Ctx&, const json::value& jv) -> result<T> {
+        static auto from_manifest(const sardine::context&, const json::value& jv) -> result<T> {
             return json::as_sardine_result(try_value_to<T>(jv));
         }
     };

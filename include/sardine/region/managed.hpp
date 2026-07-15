@@ -206,7 +206,7 @@ namespace spe
     {
 
         template<typename... Args>
-        static auto create(managed_t& shm, char_ptr_holder_t name, Args&&... args) -> decltype(auto) {
+        static auto create(managed_t& shm, char_ptr_holder_t name, Args&&... args) -> T& {
             auto& seg = shm.segment_manager();
             allocator<std::byte> alloc(&seg);
 

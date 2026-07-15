@@ -18,7 +18,7 @@ namespace sardine::buffer::native
         void send(Ctx&) override {}
         void revert(Ctx&) override {}
 
-        span_b bytes() override { return shm_data; }
+        span_b bytes() const override { return shm_data; }
 
     };
 
@@ -34,7 +34,7 @@ namespace sardine::buffer::native
         void recv(Ctx&) {}
         void revert(Ctx&) {}
 
-        span_b bytes() override { return shm_data; }
+        span_b bytes() const override { return shm_data; }
 
     };
 

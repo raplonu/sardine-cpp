@@ -126,10 +126,13 @@ namespace sardine::ring
 
         view(const view&) = default;
 
-        span_b bytes() {
+        span_b bytes() const {
             return shm_data.subspan(idx.idx * stride + offset, size);
         }
     };
+
+namespace detail
+{
 
     struct producer : view, sequenced::interface::producer
     {
@@ -151,7 +154,7 @@ namespace sardine::ring
             idx.revert_send();
         }
 
-        span_b bytes() override { return base_t::bytes(); }
+        span_b bytes() const override { return base_t::bytes(); }
 
     };
 
@@ -171,22 +174,29 @@ namespace sardine::ring
             idx.revert_recv();
         }
 
-        span_b bytes() override { return base_t::bytes(); }
+        span_b bytes() const override { return base_t::bytes(); }
 
     };
 
+} // namespace detail
 
-    struct sequenced_package : sequenced::interface::package
+
+    // Concrete package: owns the two concrete endpoints and the mapping, and
+    // hands them out by their concrete type. The registration macro adapts it to
+    // interface::package (via buffer::interface_package) for the polymorphic path.
+    struct package
     {
+        using context_type = sequenced::context;
+
         span_b shm_data;
         default_mapping_descriptor mapping_;
 
-        ring::producer prod;
-        ring::consumer cons;
+        detail::producer prod;
+        detail::consumer cons;
 
         capsule keep_alive;
 
-        sequenced_package(
+        package(
             span_b shm_data, default_mapping_descriptor mapping,
             index idx,
             size_t size, size_t offset, size_t stride,
@@ -199,12 +209,36 @@ namespace sardine::ring
             , keep_alive(std::move(capsule))
         {}
 
-        const sardine::interface::mapping_descriptor& mapping() const override { return mapping_; }
+        const sardine::interface::mapping_descriptor& mapping() const { return mapping_; }
 
-        sequenced::interface::producer& producer() override { return prod; }
-        sequenced::interface::consumer& consumer() override { return cons; }
+        detail::producer& producer() { return prod; }
+        detail::consumer& consumer() { return cons; }
+
+        // package_type entry point used by the reader: resolve the ring package
+        // directly from a manifest (no registry, no downcast).
+        static result<package> from_manifest(sequenced::context& ctx, const json::object& manifest, const claim_info& info);
 
     };
+
+    // The concrete traits bundle: one type selects the ring producer/consumer/box
+    // triad, e.g. ring::producer<int&>.
+    struct traits
+    {
+        using context_type = sequenced::context;
+        using package_type  = ring::package;
+        using producer      = ring::detail::producer;
+        using consumer      = ring::detail::consumer;
+    };
+
+    // Public, statically-typed spellings of the ring triad.
+    template<typename T>
+    using producer = sequenced::detail::producer<T, ring::traits>;
+
+    template<typename T>
+    using consumer = sequenced::detail::consumer<T, ring::traits>;
+
+    template<typename T>
+    using box = sequenced::detail::box<T, ring::traits>;
 
     struct ring_issuer : sequenced::issuer
     {

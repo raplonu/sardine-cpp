@@ -15,7 +15,7 @@ namespace interface
     {
         virtual ~view() = default;
 
-        virtual span_b bytes() = 0;
+        virtual span_b bytes() const = 0;
     };
 
     template <typename Ctx>
@@ -49,6 +49,28 @@ namespace interface
     };
 
 } // namespace interface
+
+    // Adapts any concrete package (one exposing concrete producer()/consumer()/
+    // mapping() and a context_type) to the polymorphic interface::package. The
+    // concrete producer/consumer implicitly upcast to the interface refs. This
+    // lets a scheme build a single concrete package that the registry stores
+    // behind the interface, while a concrete reader can recover `actual`.
+    template<typename ActualPackage>
+    struct interface_package : interface::package<typename ActualPackage::context_type>
+    {
+        using context_type = typename ActualPackage::context_type;
+
+        ActualPackage actual;
+
+        interface_package(ActualPackage actual)
+            : actual(std::move(actual))
+        {}
+
+        interface::producer<context_type>& producer() override { return actual.producer(); }
+        interface::consumer<context_type>& consumer() override { return actual.consumer(); }
+
+        const sardine::interface::mapping_descriptor& mapping() const override { return actual.mapping(); }
+    };
 
     template<typename Ctx>
     using s_package = std::shared_ptr< interface::package<Ctx> >;

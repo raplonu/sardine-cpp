@@ -24,6 +24,7 @@ add_executable(sardinetest
     # Buffer layer
     buffer/box_test.cpp
     buffer/producer_consumer_test.cpp
+    buffer/ring_producer_consumer_test.cpp
 )
 
 target_include_directories(sardinetest PRIVATE include)

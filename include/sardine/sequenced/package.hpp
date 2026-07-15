@@ -48,8 +48,16 @@ namespace interface
 /// Note: extern "C" is used to prevent name mangling. thus, it is then possible when compiling a static library
 /// to force the linker to keep the symbols using the "-Wl,-u,NAME" flag with NAME being the name of the constructor.
 
-#define SARDINE_REGISTER_SEQUENCED_PACKAGE_FACTORY(NAME, SCHEME, CREATOR) \
-    extern "C" __attribute__ ((constructor)) void NAME() {                \
-        EMU_DEBUG_LOGGER("Registering sequenced factory: {}", SCHEME);       \
-        ::sardine::sequenced::register_package_factory(SCHEME, CREATOR);  \
+/// CREATOR builds a *concrete* package (result<ActualPackage>); the macro adapts
+/// it into an interface_package so the registry can store it behind the interface.
+#define SARDINE_REGISTER_SEQUENCED_PACKAGE_FACTORY(NAME, SCHEME, CREATOR)                       \
+    extern "C" __attribute__ ((constructor)) void NAME() {                                     \
+        EMU_DEBUG_LOGGER("Registering sequenced factory: {}", SCHEME);                          \
+        ::sardine::sequenced::register_package_factory(SCHEME,                                  \
+            [](::sardine::sequenced::context& ctx, const ::sardine::json::object& manifest,     \
+               const ::sardine::claim_info& info) -> ::sardine::result<::sardine::sequenced::s_package> { \
+                return CREATOR(ctx, manifest, info).map([](auto pkg) -> ::sardine::sequenced::s_package { \
+                    return std::make_shared<::sardine::buffer::interface_package<decltype(pkg)>>(std::move(pkg)); \
+                });                                                                             \
+            });                                                                                \
     }

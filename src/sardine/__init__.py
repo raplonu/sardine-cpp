@@ -1,6 +1,8 @@
 
 from .utils import *
 from . import _sardine
+from .context import Context
+from . import sequenced
 from .manifest import make_manifest
 from .mapping import Mapping
 

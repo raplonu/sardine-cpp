@@ -50,6 +50,13 @@ namespace interface
 
 } // namespace interface
 
+namespace detail
+{
+
+
+
+} // namespace detail
+
     // Adapts any concrete package (one exposing concrete producer()/consumer()/
     // mapping() and a context_type) to the polymorphic interface::package. The
     // concrete producer/consumer implicitly upcast to the interface refs. This

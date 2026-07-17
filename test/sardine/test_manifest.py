@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 
 import sardine
-from sardine import Mapping
-from sardine._sardine import Context, memory as memory_mod, sequenced, sync as sync_mod
+from sardine import Context, Mapping, sequenced
+from sardine._sardine import memory as memory_mod, sync as sync_mod
 from sardine._sardine.region import host as host_mod
 
 

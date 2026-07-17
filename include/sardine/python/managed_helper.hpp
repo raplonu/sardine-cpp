@@ -55,7 +55,8 @@ namespace detail
     void register_creates_impl(
         pybind11::class_<T> cls,
         Fn fn, std::type_identity<std::tuple<create_proxy, Args...>>,
-        pybind11::return_value_policy policy,
+        pybind11::return_value_policy managed_policy,
+        pybind11::return_value_policy cache_policy,
         const Extra &...extra
     ) {
         using namespace pybind11::literals;
@@ -65,40 +66,41 @@ namespace detail
                 [fn](Args... args) -> decltype(auto) {
                     auto proxy = create_proxy(create_kind::cache, nullptr, "");
                     return fn(proxy, args...);
-            }, policy, extra...)
+            }, cache_policy, extra...)
             // .def_static("__cache_create_from_uuid__",
             //     [fn](uuid tag, Args... args) -> decltype(auto) {
             //         auto proxy = create_proxy(create_kind::cache, nullptr, "");
             //         return fn(proxy, args...);
-            // }, policy, extra...)
+            // }, managed_policy, extra...)
             .def_static("__shm_create__",
                 [fn](region::managed_t& shm, cstring_view name, Args... args) -> decltype(auto) {
                     auto proxy = create_proxy(create_kind::create, &shm, name);
                     return fn(proxy, args...);
 
-            }, policy, "shm"_a, "name"_a, extra...)
+            }, managed_policy, "shm"_a, "name"_a, extra...)
             .def_static("__shm_force_create__",
                 [fn](region::managed_t& shm, cstring_view name, Args... args) -> decltype(auto) {
                     auto proxy = create_proxy(create_kind::force_create, &shm, name);
                     return fn(proxy, args...);
 
-            }, policy, "shm"_a, "name"_a, extra...)
+            }, managed_policy, "shm"_a, "name"_a, extra...)
             .def_static("__shm_open_or_create__",
                 [fn](region::managed_t& shm, cstring_view name, Args... args) -> decltype(auto) {
                     auto proxy = create_proxy(create_kind::open_or_create, &shm, name);
                     return fn(proxy, args...);
 
-            }, policy, "shm"_a, "name"_a, extra...);
+            }, managed_policy, "shm"_a, "name"_a, extra...);
     }
 
     template<typename T, typename Fn, typename... Extra>
     void register_creates(
         pybind11::class_<T> cls,
         Fn fn,
-        pybind11::return_value_policy policy,
+        pybind11::return_value_policy managed_policy,
+        pybind11::return_value_policy cache_policy,
         const Extra &...extra
     ) {
-        register_creates_impl(cls, fn, std::type_identity<boost::callable_traits::args_t<Fn>>{}, policy, extra...);
+        register_creates_impl(cls, fn, std::type_identity<boost::callable_traits::args_t<Fn>>{}, managed_policy, cache_policy, extra...);
     }
 
 } // namespace detail
@@ -106,11 +108,12 @@ namespace detail
     template<typename T>
     struct manager_helper {
         pybind11::class_<T> cls;
-        pybind11::return_value_policy policy;
+        pybind11::return_value_policy managed_policy;
+        pybind11::return_value_policy cache_policy;
 
         template<typename... Extra>
         manager_helper& add_default(const Extra &...extra) {
-            detail::register_creates(cls, detail::default_initializer<T>, policy, extra...);
+            detail::register_creates(cls, detail::default_initializer<T>, managed_policy, cache_policy, extra...);
             return *this;
         }
 
@@ -119,20 +122,29 @@ namespace detail
             Init&& initializer,
             const Extra &...extra
         ) {
-            detail::register_creates(cls, initializer, policy, extra...);
+            detail::register_creates(cls, initializer, managed_policy, cache_policy, extra...);
             return *this;
         }
     };
 
+    // Note: cache_policy defaults to `reference` rather than `reference_internal`.
+    // `reference_internal` implies keep_alive<0, 1>, tying the returned object's
+    // lifetime to its first constructor argument -- correct for __shm_*create__,
+    // where argument 1 is the owning shm handle, but meaningless for
+    // __cache_create__ (whose first argument, if any, is just the type's own
+    // constructor parameter). Cache-backed objects don't need this: the backing
+    // managed segment is kept alive by the process-wide cache_manager singleton
+    // for the life of the process, regardless of any Python reference.
     template<typename T>
     manager_helper<T> register_managed(
         pybind11::class_<T> cls,
-        pybind11::return_value_policy policy = pybind11::return_value_policy::reference_internal
+        pybind11::return_value_policy policy = pybind11::return_value_policy::reference_internal,
+        pybind11::return_value_policy cache_policy = pybind11::return_value_policy::reference
     ) {
         cls
             .def_static("__shm_open__", [](region::managed_t& shm, cstring_view name) -> decltype(auto) {
                 return shm.open<T>(name.c_str());
-            }, policy)
+            }, managed_policy)
             .def_static("__shm_exist__", [](region::managed_t& shm, cstring_view name) -> bool {
                 return shm.exist<T>(name.c_str());
             })
@@ -141,7 +153,7 @@ namespace detail
             });
         ;
 
-        return {cls, policy};
+        return {cls, managed_policy, cache_policy};
     }
 
 } // namespace sardine

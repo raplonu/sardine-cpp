@@ -19,6 +19,7 @@ add_executable(sardinetest
     memory/from_manifest_test.cpp
     region/host_test.cpp
     region/managed_test.cpp
+    region/managed_tensor_test.cpp
     region/cache_test.cpp
 
     # Buffer layer

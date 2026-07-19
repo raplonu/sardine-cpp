@@ -10,6 +10,7 @@ namespace sardine::dlpack
     using emu::dlpack::data_type_code_t;
     using emu::dlpack::device_t, emu::dlpack::device_type_t;
     using emu::dlpack::data_type_t, emu::dlpack::data_type_ext_t;
+    using emu::dlpack::tensor_t;
 
     // identifiers from within device_t
     inline constexpr auto device_type_id = "device_type";

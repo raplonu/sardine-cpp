@@ -25,6 +25,8 @@ namespace sardine
 //     void register_package(py::module_ m);
 
     void register_shm_managed(py::module_ m);
+    void register_managed_tensor(py::module_ m);
+    void register_cache_tensor(py::module_ m);
     void register_region_host(py::module_ m);
     void register_shm_sync(py::module_ m);
 
@@ -52,7 +54,11 @@ PYBIND11_MODULE(_sardine, m) {
 
     auto region = m.def_submodule("region", "region submodule");
     register_region_host(region.def_submodule("host", "host region submodule"));
-    register_shm_managed(region.def_submodule("managed", "managed submodule"));
+    auto managed = region.def_submodule("managed", "managed submodule");
+    register_shm_managed(managed);
+    register_managed_tensor(managed);
+
+    register_cache_tensor(m.def_submodule("cache", "cache submodule"));
 
     register_shm_sync(m.def_submodule("sync", "sync submodule"));
 

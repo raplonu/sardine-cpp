@@ -41,7 +41,7 @@ namespace sardine::region::managed
     using bi::offset_ptr;
 
     template<typename T>
-    using unique_ptr = bi::managed_unique_ptr<T, shared_memory>;
+    using unique_ptr = typename bi::managed_unique_ptr<T, shared_memory>::type;
 
     // struct shared_memory_handle
     // {

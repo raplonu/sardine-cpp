@@ -132,6 +132,7 @@ else() # When building the python wheel
 
 
         src/python/region/managed.cpp
+        src/python/region/managed_tensor.cpp
         src/python/region/host.cpp
 
         src/python/utility/sync.cpp

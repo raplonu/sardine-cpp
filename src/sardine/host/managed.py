@@ -1,8 +1,25 @@
 from typing import Any, Type, TypeVar, Union
 
+import numpy as np
+
 from sardine._sardine.region import managed as mngd
 
 T = TypeVar('T')
+
+
+def _ndarray_args(shape, dtype=float, order='C'):
+    """Normalize (shape, dtype, order) for the ndarray managed-shm bindings.
+
+    shape may be an int or a sequence of ints; dtype is anything np.dtype accepts;
+    order is 'C' (row-major) or 'F' (column-major). Returns
+    (list[int], np.dtype, fortran: bool) as the C++ binding expects.
+    """
+    if isinstance(shape, int):
+        shape = (shape,)
+    order = str(order).upper()
+    if order not in ('C', 'F'):
+        raise ValueError(f"order must be 'C' or 'F', got {order!r}")
+    return [int(d) for d in shape], np.dtype(dtype), order == 'F'
 
 class Managed:
     """
@@ -41,6 +58,8 @@ class Managed:
         @return An instance of the requested type.
         @throws TypeError if the requested type is not supported by the module.
         """
+        if type is np.ndarray:
+            return mngd.ndarray_shm_open(self._managed_handle, name)
         return type.__shm_open__(self._managed_handle, name)
 
     def exists(self, type : Type[T], name: str) -> bool:
@@ -51,6 +70,8 @@ class Managed:
         @param name The name of the file to check.
         @return True if the file exists, False otherwise.
         """
+        if type is np.ndarray:
+            return mngd.ndarray_shm_exist(self._managed_handle, name)
         return type.__shm_exists__(self._managed_handle, name)
 
     def destroy(self, type : Type[T], name: str) -> None:
@@ -60,6 +81,9 @@ class Managed:
         @param type The type to destroy.
         @param name The name of the file to destroy.
         """
+        if type is np.ndarray:
+            mngd.ndarray_shm_destroy(self._managed_handle, name)
+            return
         type.__shm_destroy__(self._managed_handle, name)
 
     def create(self, type : Type[T], name: str, *args, **kwargs) -> T:
@@ -72,6 +96,9 @@ class Managed:
         @return An instance of the requested type.
         @throws TypeError if the requested type is not supported by the module.
         """
+        if type is np.ndarray:
+            shape, dtype, fortran = _ndarray_args(*args, **kwargs)
+            return mngd.ndarray_shm_create(self._managed_handle, name, shape, dtype, fortran)
         return type.__shm_create__(self._managed_handle, name, *args, **kwargs)
 
     def force_create(self, type : Type[T], name: str, *args, **kwargs) -> T:
@@ -84,6 +111,9 @@ class Managed:
         @return An instance of the requested type.
         @throws TypeError if the requested type is not supported by the module.
         """
+        if type is np.ndarray:
+            shape, dtype, fortran = _ndarray_args(*args, **kwargs)
+            return mngd.ndarray_shm_force_create(self._managed_handle, name, shape, dtype, fortran)
         return type.__shm_force_create__(self._managed_handle, name, *args, **kwargs)
 
     def open_or_create(self, type : Type[T], name: str, *args, **kwargs) -> T:
@@ -96,6 +126,9 @@ class Managed:
         @return An instance of the requested type.
         @throws TypeError if the requested type is not supported by the module.
         """
+        if type is np.ndarray:
+            shape, dtype, fortran = _ndarray_args(*args, **kwargs)
+            return mngd.ndarray_shm_open_or_create(self._managed_handle, name, shape, dtype, fortran)
         return type.__shm_open_or_create__(self._managed_handle, name, *args, **kwargs)
 
 

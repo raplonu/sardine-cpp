@@ -29,7 +29,7 @@ target_sources(sardine
         src/lib/region/managed.cpp
         src/lib/buffer/ring.cpp
         src/lib/buffer/base.cpp
-        src/lib/buffer/factory.cpp
+        src/lib/buffer/issuer.cpp
         src/lib/memory_converter.cpp
         src/lib/error.cpp
         src/lib/type/dlpack.cpp
@@ -48,52 +48,54 @@ target_sources(sardine
         BASE_DIRS
             ${CMAKE_CURRENT_SOURCE_DIR}/include
         FILES
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sardine.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/cast/uuid.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/cast/json.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/managed_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/type_mapper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/sardine_helper.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/managed_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host/utility.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/manager.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/utility.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/tensor.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/cache.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility/sync/sync.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility/sync/barrier.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility/sync/spin_lock.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/config.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/interface.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/native.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/base.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/factory.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/package.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/utility.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/ring.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/request.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type/dlpack.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/interface.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/poly.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/issuer.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer/base.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type/json_fwd.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type/json.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/concepts.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sequenced.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sequenced/factory.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type/dlpack.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sequenced/package.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/logger.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapping_descriptor/default_mapping.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapping_descriptor/interface.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/mapping_descriptor/type_mapper.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory/pointer.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory/package.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory/interface.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory/package.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory/pointer.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory/factory.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sardine.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/config.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/logger.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/type.hpp
-            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/error.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/claim_info.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/context.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/error.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/fwd.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/manifest/mapper.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/manifest_mapper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory_converter.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sardine.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/memory.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/utility.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/sequenced.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/buffer.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/concepts.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/ring.hpp
 )
 
 target_compile_features(sardine PUBLIC cxx_std_23)

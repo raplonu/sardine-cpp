@@ -4,7 +4,7 @@
 #include <sardine/sardine.hpp>
 #include <sardine/sequenced.hpp>
 #include <sardine/region/host.hpp>
-#include <sardine/buffer/ring.hpp>
+#include <sardine/ring.hpp>
 
 using namespace sardine;
 

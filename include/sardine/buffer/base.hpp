@@ -1,15 +1,10 @@
 #pragma once
 
-// #include <sardine/type.hpp>
-// #include <sardine/context.hpp>
-// #include <sardine/mapper.hpp>
-// #include <sardine/mapper/base.hpp>
+#include <sardine/manifest/mapper.hpp>
 #include <sardine/buffer/utility.hpp>
 #include <sardine/mapping_descriptor/type_mapper.hpp>
-#include <sardine/buffer/request.hpp>
-
 #include <sardine/buffer/interface.hpp>
-#include <sardine/buffer/package.hpp>
+#include <sardine/buffer/issuer.hpp>
 #include <sardine/type/json_fwd.hpp>
 
 #include <emu/type_traits.hpp>
@@ -17,68 +12,18 @@
 namespace sardine
 {
 
+namespace buffer
+{
+
+// namespace detail
+// {
+
     template<typename T>
     struct view : type_mapper < T >
     {
         using mapper_t = type_mapper< T >;
         using value_type = typename mapper_t::type;
     };
-
-namespace detail
-{
-
-    // --- Endpoints & traits -----------------------------------------------
-    //
-    // An "endpoint" is a thin runtime handle over a buffer scheme: bytes() plus
-    // send/recv and revert. A "traits" bundles the coherent set of types for one
-    // buffering implementation — context_type, package_type, and the producer /
-    // consumer endpoints — and is the second template parameter of the reader-
-    // side producer/consumer/box wrappers. The reader drives resolution via
-    // traits::package_type::from_manifest and reads mapping from the package, so
-    // endpoints carry neither.
-    //
-    // poly:: is the polymorphic implementation (package_type = buffer::package,
-    // resolved through the registry; endpoints forward through the interface).
-    // ring:: is the concrete counterpart (see buffer/ring.hpp): same shape, so a
-    // single traits type selects the whole producer/consumer/box triad.
-
-    namespace poly
-    {
-        template<typename Ctx>
-        struct producer
-        {
-            buffer::interface::producer<Ctx>* prod;
-
-            producer(buffer::interface::producer<Ctx>& prod) : prod(&prod) {}
-
-            span_b bytes() const { return prod->bytes(); }
-            void send(Ctx& ctx) { prod->send(ctx); }
-            void revert(Ctx& ctx) { prod->revert(ctx); }
-        };
-
-        template<typename Ctx>
-        struct consumer
-        {
-            buffer::interface::consumer<Ctx>* cons;
-
-            consumer(buffer::interface::consumer<Ctx>& cons) : cons(&cons) {}
-
-            span_b bytes() const { return cons->bytes(); }
-            void recv(Ctx& ctx) { cons->recv(ctx); }
-            void revert(Ctx& ctx) { cons->revert(ctx); }
-        };
-
-        template<typename Ctx>
-        struct traits
-        {
-            using context_type = Ctx;
-            using package_type  = buffer::package<Ctx>;
-            using producer      = poly::producer<Ctx>;
-            using consumer      = poly::consumer<Ctx>;
-        };
-    } // namespace poly
-
-    // --- Reader-side wrappers ---------------------------------------------
 
     template <typename T, typename Traits>
     struct producer : type_mapper< T >
@@ -170,7 +115,7 @@ namespace detail
         }
     };
 
-} // namespace detail
+// } // namespace detail
 
 namespace cpts
 {
@@ -180,11 +125,13 @@ namespace cpts
     // created from user data, only resolved from a manifest once the underlying
     // endpoint has been claimed.
     template<typename T>
-    concept packaged = emu::cpts::specialization_of<T, detail::producer>
-                    or emu::cpts::specialization_of<T, detail::consumer>
-                    or emu::cpts::specialization_of<T, detail::box>;
+    concept packaged = emu::cpts::specialization_of<T, producer>
+                    or emu::cpts::specialization_of<T, consumer>
+                    or emu::cpts::specialization_of<T, box>;
 
 } // namespace cpts
+
+} // namespace buffer
 
 namespace spe
 {
@@ -195,7 +142,7 @@ namespace spe
     // mirror memory::request<T>'s maker but drive a buffer::issuer rather
     // than a memory::issuer (any sequenced/ring issuer derives from it).
     template<typename T>
-    struct default_manifest_maker<view<T>>
+    struct default_manifest_maker<buffer::view<T>>
     {
         template<cpts::pointer_or_reference TT = T, typename ValueType = emu::rm_ptr<emu::rm_ref<TT>>>
         static auto make_manifest(const buffer::issuer& issuer, size_t offset = 0, bool is_const = emu::is_const<ValueType>)
@@ -224,9 +171,9 @@ namespace spe
     // The package is kept alive in the context, so the endpoint stays valid.
 
     template<typename T, typename Traits>
-    struct default_manifest_reader< detail::producer<T, Traits> >
+    struct default_manifest_reader< buffer::producer<T, Traits> >
     {
-        using target = detail::producer<T, Traits>;
+        using target = buffer::producer<T, Traits>;
         using value_type = typename target::value_type;
         using package_type = typename Traits::package_type;
 
@@ -251,9 +198,9 @@ namespace spe
     };
 
     template<typename T, typename Traits>
-    struct default_manifest_reader< detail::consumer<T, Traits> >
+    struct default_manifest_reader< buffer::consumer<T, Traits> >
     {
-        using target = detail::consumer<T, Traits>;
+        using target = buffer::consumer<T, Traits>;
         using value_type = typename target::value_type;
         using package_type = typename Traits::package_type;
 
@@ -277,9 +224,9 @@ namespace spe
     };
 
     template<typename T, typename Traits>
-    struct default_manifest_reader< detail::box<T, Traits> >
+    struct default_manifest_reader< buffer::box<T, Traits> >
     {
-        using target = detail::box<T, Traits>;
+        using target = buffer::box<T, Traits>;
         using value_type = typename target::value_type;
         using package_type = typename Traits::package_type;
 
@@ -310,40 +257,40 @@ namespace spe
 } // namespace sardine
 
 template<typename T, typename Impl, typename CharT>
-struct fmt::formatter<sardine::detail::producer<T, Impl>, CharT> {
+struct fmt::formatter<sardine::buffer::producer<T, Impl>, CharT> {
 
     constexpr auto parse(format_parse_context& ctx) {
         return ctx.begin();
     }
 
     template<typename FormatContext>
-    auto format(const sardine::detail::producer<T, Impl>& value, FormatContext& ctx) {
+    auto format(const sardine::buffer::producer<T, Impl>& value, FormatContext& ctx) {
         return fmt::format_to(ctx.out(), "producer({})", emu::info(value.view()));
     }
 };
 
 template<typename T, typename Impl, typename CharT>
-struct fmt::formatter<sardine::detail::consumer<T, Impl>, CharT> {
+struct fmt::formatter<sardine::buffer::consumer<T, Impl>, CharT> {
 
     constexpr auto parse(format_parse_context& ctx) {
         return ctx.begin();
     }
 
     template<typename FormatContext>
-    auto format(const sardine::detail::consumer<T, Impl>& value, FormatContext& ctx) {
+    auto format(const sardine::buffer::consumer<T, Impl>& value, FormatContext& ctx) {
         return fmt::format_to(ctx.out(), "consumer({})", emu::info(value.view()));
     }
 };
 
 template<typename T, typename Traits, typename CharT>
-struct fmt::formatter<sardine::detail::box<T, Traits>, CharT> {
+struct fmt::formatter<sardine::buffer::box<T, Traits>, CharT> {
 
     constexpr auto parse(format_parse_context& ctx) {
         return ctx.begin();
     }
 
     template<typename FormatContext>
-    auto format(const sardine::detail::box<T, Traits>& box, FormatContext& ctx) {
+    auto format(const sardine::buffer::box<T, Traits>& box, FormatContext& ctx) {
         return fmt::format_to(ctx.out(), "value({})", emu::info(box.value));
     }
 };

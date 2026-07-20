@@ -3,9 +3,8 @@
 #include <sardine/logger.hpp>
 #include <sardine/type.hpp>
 #include <sardine/buffer/interface.hpp>
-#include <sardine/buffer/package.hpp>
 #include <sardine/claim_info.hpp>
-
+#include <sardine/buffer/poly.hpp>
 #include <sardine/context.hpp>
 
 #include <functional>
@@ -22,19 +21,17 @@ namespace sardine::sequenced
 
     };
 
+    // The polymorphic traits, pinned to the sequenced context.
+    using poly = buffer::poly::traits<sequenced::context>;
+
 namespace interface
 {
-    using view = buffer::interface::view;
     using producer = buffer::interface::producer<sequenced::context>;
     using consumer = buffer::interface::consumer<sequenced::context>;
-
-    using package = buffer::interface::package<sequenced::context>;
 
 } // namespace interface
 
     using s_package = buffer::s_package<sequenced::context>;
-
-    using package = buffer::package<sequenced::context>;
 
     using package_factory = std::function<result<s_package>(sequenced::context& ctx, const json::object&, const claim_info& info)>;
 
@@ -50,14 +47,14 @@ namespace interface
 
 /// CREATOR builds a *concrete* package (result<ActualPackage>); the macro adapts
 /// it into an interface_package so the registry can store it behind the interface.
-#define SARDINE_REGISTER_SEQUENCED_PACKAGE_FACTORY(NAME, SCHEME, CREATOR)                       \
-    extern "C" __attribute__ ((constructor)) void NAME() {                                     \
-        EMU_DEBUG_LOGGER("Registering sequenced factory: {}", SCHEME);                          \
-        ::sardine::sequenced::register_package_factory(SCHEME,                                  \
-            [](::sardine::sequenced::context& ctx, const ::sardine::json::object& manifest,     \
+#define SARDINE_REGISTER_SEQUENCED_PACKAGE_FACTORY(NAME, SCHEME, CREATOR)                                 \
+    extern "C" __attribute__ ((constructor)) void NAME() {                                                \
+        EMU_DEBUG_LOGGER("Registering sequenced factory: {}", SCHEME);                                    \
+        ::sardine::sequenced::register_package_factory(SCHEME,                                            \
+            [](::sardine::sequenced::context& ctx, const ::sardine::json::object& manifest,               \
                const ::sardine::claim_info& info) -> ::sardine::result<::sardine::sequenced::s_package> { \
                 return CREATOR(ctx, manifest, info).map([](auto pkg) -> ::sardine::sequenced::s_package { \
-                    return std::make_shared<::sardine::buffer::interface_package<decltype(pkg)>>(std::move(pkg)); \
-                });                                                                             \
-            });                                                                                \
+                    return ::sardine::buffer::detail::make_shared_package(std::move(pkg));                \
+                });                                                                                       \
+            });                                                                                           \
     }

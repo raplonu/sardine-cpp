@@ -1,5 +1,4 @@
 #include <sardine/sequenced/package.hpp>
-
 #include <sardine/type.hpp>
 #include <sardine/error.hpp>
 #include <sardine/type/json.hpp>

@@ -1,8 +1,8 @@
-#include <sardine/buffer/factory.hpp>
+#include <sardine/buffer/issuer.hpp>
 
 namespace sardine::buffer
 {
-    
+
     json::object issuer::make_manifest(const interface::mapping_descriptor& mapping) const {
         return json::object{
             {scheme_key, scheme()},

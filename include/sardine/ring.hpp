@@ -3,12 +3,12 @@
 #include <sardine/type.hpp>
 #include <sardine/type/json_fwd.hpp>
 #include <sardine/sequenced.hpp>
+#include <sardine/buffer/issuer.hpp>
 #include <sardine/memory.hpp>
 #include <sardine/memory/factory.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
 #include <sardine/region/cache.hpp>
-#include <sardine/region/managed.hpp>
 
 #include <functional>
 
@@ -105,6 +105,9 @@ namespace sardine::ring
 
     };
 
+namespace detail
+{
+
     struct view
     {
 
@@ -131,13 +134,10 @@ namespace sardine::ring
         }
     };
 
-namespace detail
-{
-
-    struct producer : view, sequenced::interface::producer
+    struct producer : detail::view, sequenced::interface::producer
     {
 
-        using base_t = ring::view;
+        using base_t = detail::view;
 
         producer(base_t view)
             : base_t(std::move(view))
@@ -158,9 +158,9 @@ namespace detail
 
     };
 
-    struct consumer : view, sequenced::interface::consumer
+    struct consumer : detail::view, sequenced::interface::consumer
     {
-        using base_t = ring::view;
+        using base_t = detail::view;
 
         consumer(base_t view)
             : base_t(std::move(view))
@@ -177,9 +177,6 @@ namespace detail
         span_b bytes() const override { return base_t::bytes(); }
 
     };
-
-} // namespace detail
-
 
     // Concrete package: owns the two concrete endpoints and the mapping, and
     // hands them out by their concrete type. The registration macro adapts it to
@@ -220,27 +217,29 @@ namespace detail
 
     };
 
+} // namespace detail
+
     // The concrete traits bundle: one type selects the ring producer/consumer/box
     // triad, e.g. ring::producer<int&>.
     struct traits
     {
         using context_type = sequenced::context;
-        using package_type  = ring::package;
+        using package_type  = ring::detail::package;
         using producer      = ring::detail::producer;
         using consumer      = ring::detail::consumer;
     };
 
     // Public, statically-typed spellings of the ring triad.
     template<typename T>
-    using producer = sequenced::detail::producer<T, ring::traits>;
+    using producer = buffer::producer<T, ring::traits>;
 
     template<typename T>
-    using consumer = sequenced::detail::consumer<T, ring::traits>;
+    using consumer = buffer::consumer<T, ring::traits>;
 
     template<typename T>
-    using box = sequenced::detail::box<T, ring::traits>;
+    using box = buffer::box<T, ring::traits>;
 
-    struct ring_issuer : sequenced::issuer
+    struct ring_issuer : buffer::issuer
     {
         // Produces the payload sub-manifest given the total byte size, which is only
         // known at manifest time. The concrete payload issuer is captured by value, so

@@ -12,7 +12,7 @@ namespace sardine::cpts
     // Enforces that contexts derive from context so converters can query device ids
     // uniformly through the base interface.
     template<typename Ctx>
-    concept context = std::derived_from<Ctx, context>;
+    concept context = std::derived_from<Ctx, sardine::context>;
 
     template<typename T>
     concept pointer_or_reference = emu::cpts::pointer<T> or emu::cpts::ref<T>;

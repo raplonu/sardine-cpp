@@ -67,6 +67,33 @@ cmake --preset conan-release -DCMAKE_CXX_CLANG_TIDY="clang-tidy;-warnings-as-err
 
 Clang-tidy covers the full project including all modules.
 
+## Include conventions
+
+All `#include` directives use angle brackets (`<...>`) — never `"..."` quotes, no exceptions.
+
+Includes are organized into three main groups, each separated by a single blank line:
+
+1. **This library** — headers from this project (`sardine/...`). In a `.cpp`, its own corresponding header comes first.
+2. **Third party** — one sub-group per library, each sub-group separated by a blank line. Our own libraries first (`emu`), then external third-party libraries (`boost`, ...).
+3. **Standard library** — C++ standard headers (`<memory>`, `<vector>`, ...).
+
+Example:
+
+```cpp
+#include <sardine/sequenced/package.hpp>
+#include <sardine/buffer.hpp>
+#include <sardine/type.hpp>
+
+#include <emu/associative_container.hpp>
+
+#include <boost/json.hpp>
+
+#include <memory>
+#include <vector>
+```
+
+Test files are the exception: the test framework/support group (`gtest`, `gmock`, `config.hpp`) comes first, then the sardine group, then third-party libraries, then std.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

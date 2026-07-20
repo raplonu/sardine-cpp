@@ -4,7 +4,6 @@
 #include <sardine/error.hpp>
 #include <sardine/mapping_descriptor/interface.hpp>
 #include <sardine/mapping_descriptor/default_mapping.hpp>
-#include <sardine/buffer/factory.hpp>
 
 #include <emu/type_traits.hpp>
 #include <emu/concepts.hpp>
@@ -18,38 +17,6 @@
 
 namespace sardine
 {
-
-// namespace mapper_cpts
-// {
-
-//     // A view is a non owning type that wrap over a pointer. It includes C++ reference and pointers.
-//     template<typename T>
-//     concept view = (emu::cpts::pointer<T> or emu::cpts::ref<T>)
-//         or (emu::cpts::any_view<T> and not emu::cpts::any_owning<T>)
-//         or (emu::cpts::any_string_view<T>);
-
-//     // Similar to a view, it also accept a emu::capsule that allow to extend value lifetime.
-//     // Only supported by emu library, under the any_owning concept.
-//     template<typename T>
-//     concept capsule_container = emu::cpts::any_owning<T>;
-
-//     // A copy container is a owning type that cannot old any external pointer.
-//     // It includes regular POD types, vector and string.
-//     template<typename T>
-//     concept copy_container = (not view<T> and not capsule_container<T>);
-
-//     template<typename T>
-//     concept contiguous = std::ranges::contiguous_range<T>;
-
-//     // Includes all types that use mapping to access data. For now, only md[span/container] model this concept.
-//     template<typename T>
-//     concept mapped = emu::cpts::any_mdspan<T>;
-
-//     // Concept that describe a single value type.
-//     template<typename T>
-//     concept scalar = (not contiguous<T>) and (not mapped<T>);
-
-// } // namespace mapper_cpts
 
 namespace detail
 {
@@ -124,11 +91,6 @@ namespace detail
                   /* is_const =  */ emu::is_const<T>
             );
         }
-
-        // static json::array make_manifest(const buffer::issuer& issuer, size_t offset = 0) {
-        //     auto t_mapper = type_mapper(offset);
-        //     return {issuer.make_manifest(t_mapper.mapping())};
-        // };
 
     };
 
@@ -215,11 +177,6 @@ namespace detail
                   /* is_const = */ emu::is_const<element_type>
             );
         }
-
-        // static json::array make_manifest(const buffer::issuer& issuer, size_t size, size_t offset = 0) {
-        //     auto t_mapper = type_mapper(size, offset);
-        //     return {issuer.make_manifest(t_mapper.mapping())};
-        // };
 
     };
 
@@ -314,10 +271,6 @@ namespace detail
             return sardine::from_mapping<type>(mapping_, offset_);
         }
 
-        // static json::array make_manifest(const buffer::issuer& issuer, const mapping_type& mapping, size_t offset = 0) {
-        //     auto t_mapper = type_mapper(mapping, offset);
-        //     return json::array{issuer.make_manifest(t_mapper.mapping())};
-        // };
     };
 
     template<typename T>

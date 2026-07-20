@@ -138,7 +138,7 @@ namespace detail
     template<typename T>
     manager_helper<T> register_managed(
         pybind11::class_<T> cls,
-        pybind11::return_value_policy policy = pybind11::return_value_policy::reference_internal,
+        pybind11::return_value_policy managed_policy = pybind11::return_value_policy::reference_internal,
         pybind11::return_value_policy cache_policy = pybind11::return_value_policy::reference
     ) {
         cls

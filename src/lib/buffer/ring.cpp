@@ -1,7 +1,6 @@
-#include <sardine/buffer/ring.hpp>
+#include <sardine/ring.hpp>
 #include <sardine/type/json.hpp>
-
-#include <sardine/sequenced/factory.hpp>
+#include <sardine/sequenced/package.hpp>
 #include <sardine/memory/package.hpp>
 #include <sardine/memory.hpp>
 
@@ -114,7 +113,7 @@ namespace sardine::ring
     // Single parser + builder for the ring scheme. Returns the concrete package;
     // the registration macro adapts it to the polymorphic interface, and the
     // reader lifts ring::detail::producer/consumer straight out of it.
-    result<package> make_package( sequenced::context& ctx, const json::object& manifest, const claim_info& info) {
+    result<detail::package> make_package( sequenced::context& ctx, const json::object& manifest, const claim_info& info) {
 
         auto ring_manifest = SARDINE_JSON_UNWRAP_TRY_ACCESS_VALUE_TO(manifest, data_key, json::object);
 
@@ -144,10 +143,10 @@ namespace sardine::ring
 
         auto bytes = s_pkg->bytes();
 
-        return package(bytes, std::move(mapping), std::move(idx), size, offset, stride, capsule(std::move(s_pkg)));
+        return detail::package(bytes, std::move(mapping), std::move(idx), size, offset, stride, capsule(std::move(s_pkg)));
     }
 
-    result<package> package::from_manifest( sequenced::context& ctx, const json::object& manifest, const claim_info& info) {
+    result<detail::package> detail::package::from_manifest( sequenced::context& ctx, const json::object& manifest, const claim_info& info) {
         // The reader passes the full {scheme, data} object (as the poly path
         // does); make_package parses the data sub-object the registry would have
         // pre-extracted.

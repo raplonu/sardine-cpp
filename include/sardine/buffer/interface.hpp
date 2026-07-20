@@ -50,26 +50,25 @@ namespace interface
 
 } // namespace interface
 
+    template<typename Ctx>
+    using s_package = std::shared_ptr< interface::package<Ctx> >;
+
 namespace detail
 {
-
-
-
-} // namespace detail
 
     // Adapts any concrete package (one exposing concrete producer()/consumer()/
     // mapping() and a context_type) to the polymorphic interface::package. The
     // concrete producer/consumer implicitly upcast to the interface refs. This
     // lets a scheme build a single concrete package that the registry stores
     // behind the interface, while a concrete reader can recover `actual`.
-    template<typename ActualPackage>
-    struct interface_package : interface::package<typename ActualPackage::context_type>
+    template<typename PackageImpl>
+    struct interface_package : interface::package<typename PackageImpl::context_type>
     {
-        using context_type = typename ActualPackage::context_type;
+        using context_type = typename PackageImpl::context_type;
 
-        ActualPackage actual;
+        PackageImpl actual;
 
-        interface_package(ActualPackage actual)
+        explicit interface_package(PackageImpl&& actual)
             : actual(std::move(actual))
         {}
 
@@ -79,7 +78,11 @@ namespace detail
         const sardine::interface::mapping_descriptor& mapping() const override { return actual.mapping(); }
     };
 
-    template<typename Ctx>
-    using s_package = std::shared_ptr< interface::package<Ctx> >;
+    template<typename PackageImpl>
+    inline s_package<typename PackageImpl::context_type> make_shared_package(PackageImpl&& actual) {
+        return std::make_shared<detail::interface_package<PackageImpl>>(std::move(actual));
+    }
+
+} // namespace detail
 
 } // namespace sardine::buffer

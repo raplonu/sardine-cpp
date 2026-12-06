@@ -29,6 +29,7 @@ namespace sardine
     void register_cache_tensor(py::module_ m);
     void register_region_host(py::module_ m);
     void register_shm_sync(py::module_ m);
+    void register_sequenced(py::module_ m);
 
 
 } // namespace sardine
@@ -61,6 +62,10 @@ PYBIND11_MODULE(_sardine, m) {
     register_cache_tensor(m.def_submodule("cache", "cache submodule"));
 
     register_shm_sync(m.def_submodule("sync", "sync submodule"));
+
+    // Must run after register_context (creates the sequenced submodule + Context)
+    // and register_region_host (registers the memory issuers the ring wraps).
+    register_sequenced(m);
 
 
     // m.def("bytes_from_url", [](url url) -> py::memoryview {

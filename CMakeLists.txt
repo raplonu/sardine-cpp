@@ -53,6 +53,7 @@ target_sources(sardine
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/type_mapper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/sardine_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/managed_helper.hpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/python/buffer_helper.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/host/utility.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/manager.hpp
             ${CMAKE_CURRENT_SOURCE_DIR}/include/sardine/region/managed/utility.hpp
@@ -136,6 +137,8 @@ else() # When building the python wheel
         src/python/region/managed.cpp
         src/python/region/managed_tensor.cpp
         src/python/region/host.cpp
+
+        src/python/sequenced.cpp
 
         src/python/utility/sync.cpp
     )

@@ -1,3 +1,5 @@
+#pragma once
+
 #include <sardine/config.hpp>
 
 #include <pybind11/pybind11.h>
@@ -42,8 +44,17 @@ namespace sardine::json
         else if (py::isinstance<py::bool_>(obj))
             return value(obj.cast<bool>());
 
-        else if (py::isinstance<py::int_>(obj))
-            return value(obj.cast<long long>());
+        else if (py::isinstance<py::int_>(obj)) {
+            // Python ints are unbounded; prefer int64 but fall back to uint64 so
+            // large unsigned sentinels round-trip losslessly (e.g. a manifest's
+            // stride == size_t std::dynamic_extent, which exceeds int64 range).
+            try {
+                return value(obj.cast<long long>());
+            } catch (...) {
+                PyErr_Clear();
+                return value(obj.cast<unsigned long long>());
+            }
+        }
 
         else if (py::isinstance<py::float_>(obj))
             return value(obj.cast<double>());
